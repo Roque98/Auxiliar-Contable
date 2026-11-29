@@ -32,6 +32,13 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
   },
   {
+    // Mi negocio: el balance general vivo (activo = pasivo + capital) hasta la póliza y la ficha de cada proveedor.
+    // Cliente y despacho; el servidor decide qué clientes ve cada quien (Autorizador).
+    path: 'mi-negocio',
+    loadComponent: () => import('./mi-negocio/mi-negocio.component').then(c => c.MiNegocioComponent),
+    canActivate: [authGuard],
+  },
+  {
     // Mi información: facturas, dinero, control interno y todo (cada operación con sus tres patas). El servidor
     // decide qué clientes ve cada quien y quién sube (Autorizador).
     path: 'mi-informacion',

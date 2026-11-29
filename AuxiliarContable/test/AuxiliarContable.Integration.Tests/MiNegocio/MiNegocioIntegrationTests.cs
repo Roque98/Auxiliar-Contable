@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using AuxiliarContable.Contabilidad;
+using AuxiliarContable.MiNegocio;
+using AuxiliarContable.MotorFiscal;
+using AuxiliarContable.Organizaciones;
+using Shouldly;
+using Volo.Abp.Domain.Entities;
+using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Guids;
+using Xunit;
+
+namespace AuxiliarContable;
+
+/// <summary>
+/// «Mi negocio»: el balance general (Activo = Pasivo + Capital) y la ficha de cada proveedor, de las pólizas del
+/// cliente. Lo ve quien pertenece al cliente; lo ajeno no existe (404). Datos inventados.
+/// </summary>
+public class MiNegocioIntegrationTests : ConJerarquiaTestBase
+{
+    private const string Proveedor = "AAA010101AAA";
+
+    private readonly IMiNegocioAppService _negocio;
+    private Guid _cliente;
+
+    private static DateTime Dia => new(DateTime.Now.Year, DateTime.Now.Month, 1);
+    private static string Periodo => $"{Dia:yyyy-MM}";
+
+    public MiNegocioIntegrationTests(PostgresFixture fixture) : base(fixture)
+    {
+        _negocio = GetRequiredService<IMiNegocioAppService>();
+    }
+
+    public override async Task InitializeAsync()
+    {
+        await base.InitializeAsync();
+        _cliente = await CrearOrganizacionAsync("Tienda Mi Negocio");
+        await WithUnitOfWorkAsync(() => GetRequiredService<MembresiasDeOrganizacion>().AgregarAsync(_cliente, Usuario.Id, RolEnOrganizacion.Miembro));
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var guids = GetRequiredService<IGuidGenerator>();
+            var apertura = new SaldosDeApertura(guids.Create(), _cliente);
+            apertura.Poner(Dia.Year, 1, JsonSerializer.Serialize(new List<SaldoDeApertura>
+            {
+                new() { Cuenta = "102.01", Deudor = 50000 }, new() { Cuenta = "301.01", Acreedor = 50000 },
+            }));
+            await GetRequiredService<IRepository<SaldosDeApertura, Guid>>().InsertAsync(apertura);
+            var mes = new PolizasDelMes(guids.Create(), _cliente, Dia.Year, Dia.Month);
+            mes.Guardar(JsonSerializer.Serialize(new ResultadoContable
+            {
+                Polizas =
+                [
+                    new PolizaContable
+                    {
+                        Tipo = "Diario", Numero = 1, Fecha = $"{Periodo}-02", Concepto = "Mayorista de prueba · mercancía", Rfc = Proveedor,
+                        Movimientos =
+                        [
+                            new MovimientoContable { Cuenta = "115.01", Debe = 10000 }, new MovimientoContable { Cuenta = "118.01", Debe = 1600 },
+                            new MovimientoContable { Cuenta = "201.01", Haber = 11600 },
+                        ],
+                    },
+                    new PolizaContable
+                    {
+                        Tipo = "Egresos", Numero = 2, Fecha = $"{Periodo}-12", Concepto = "Pago · Mayorista de prueba · transferencia", Rfc = Proveedor,
+                        Movimientos = [new MovimientoContable { Cuenta = "201.01", Debe = 5800 }, new MovimientoContable { Cuenta = "102.01", Haber = 5800 }],
+                    },
+                    new PolizaContable
+                    {
+                        Tipo = "Ingresos", Numero = 3, Fecha = $"{Periodo}-15", Concepto = "Cliente de prueba · venta", Rfc = "BBB010101BBB",
+                        Movimientos =
+                        [
+                            new MovimientoContable { Cuenta = "102.01", Debe = 23200 }, new MovimientoContable { Cuenta = "401.01", Haber = 20000 },
+                            new MovimientoContable { Cuenta = "208.01", Haber = 3200 },
+                        ],
+                    },
+                ],
+            }), DateTime.UtcNow, null);
+            await GetRequiredService<IRepository<PolizasDelMes, Guid>>().InsertAsync(mes);
+        });
+    }
+
+    [Fact]
+    public async Task El_balance_cuadra_y_el_proveedor_tiene_su_ficha()
+    {
+        var b = await ComoAsync(Usuario, () => _negocio.GetBalanceAsync(_cliente, Dia.Year, Dia.Month));
+        b.HayContabilidad.ShouldBeTrue();
+        // Activo: banco 50,000 − 5,800 + 23,200 = 67,400; inventario 10,000; IVA acreditable pendiente 1,600
+        b.Activo.ShouldBe(79000m);
+        // Pasivo: proveedor 5,800 + IVA trasladado 3,200; capital: 50,000 + resultado 20,000
+        b.Pasivo.ShouldBe(9000m);
+        b.Capital.ShouldBe(70000m);
+        b.Diferencia.ShouldBe(0m);
+        b.Secciones.Single(s => s.Clave == "capital").Rubros.ShouldContain(r => r.Clave == "resultado_del_ejercicio" && r.Saldo == 20000m);
+
+        var lista = await ComoAsync(Usuario, () => _negocio.GetProveedoresAsync(_cliente, Dia.Year, Dia.Month));
+        var p = lista.Proveedores.First();
+        (p.Rfc, p.Nombre, p.ComprasDelAnio, p.Saldo, p.Tipo, p.DiasPromedioDePago).ShouldBe((Proveedor, "Mayorista de prueba", 10000m, 5800m, "insumo", (int?)10));
+        p.Concentracion.ShouldBe(100m);
+
+        var ficha = await ComoAsync(Usuario, () => _negocio.GetProveedorAsync(_cliente, Dia.Year, Dia.Month, Proveedor.ToLowerInvariant()));
+        ficha.Lugar.ShouldBe(1);
+        ficha.Antiguedad.Sum(t => t.Importe).ShouldBe(5800m);
+        ficha.Operaciones.Select(o => o.Tipo).ShouldBe(["pago", "compra"]);
+        ficha.Clasificacion.ShouldHaveSingleItem().Cuentas.ShouldHaveSingleItem().ShouldStartWith("115.01");
+    }
+
+    [Fact]
+    public async Task Lo_de_otro_cliente_no_existe()
+    {
+        var otro = await CrearOrganizacionAsync("Otra tienda");
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetBalanceAsync(otro, Dia.Year, Dia.Month)));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetProveedorAsync(_cliente, Dia.Year, Dia.Month, "ZZZ010101ZZZ")));
+    }
+}

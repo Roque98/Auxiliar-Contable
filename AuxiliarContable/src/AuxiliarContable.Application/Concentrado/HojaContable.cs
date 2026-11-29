@@ -46,10 +46,10 @@ public class HojaContable : ITransientDependency
 
     public sealed record CuentaDelCatalogo(string Codigo, string Nombre, string Naturaleza, string Seccion, string Rubro, string Nif);
 
-    private sealed record Mov(int Clave, string Fecha, PolizaContable Poliza, MovimientoContable M);
+    internal sealed record Mov(int Clave, string Fecha, PolizaContable Poliza, MovimientoContable M);
 
     /// <summary>Lo contabilizado hasta el mes: saldos de apertura y movimientos de cada mes (clave AAAAMM).</summary>
-    private sealed record Libro(List<SaldoDeApertura> Apertura, int? ClaveApertura, List<Mov> Movimientos, int Meses, DateTime? Ultima,
+    internal sealed record Libro(List<SaldoDeApertura> Apertura, int? ClaveApertura, List<Mov> Movimientos, int Meses, DateTime? Ultima,
         List<string> Avisos);
 
     public static CuentaDelCatalogo? DelCatalogo(string codigo) => Catalogo.Value.GetValueOrDefault(codigo);
@@ -209,7 +209,7 @@ public class HojaContable : ITransientDependency
 
     // ------------------------------------------------------------------------------------------- ayudas
 
-    private async Task<Libro> LibroAsync(Guid organizacionId, int anio, int mes)
+    internal async Task<Libro> LibroAsync(Guid organizacionId, int anio, int mes)
     {
         var clave = anio * 100 + mes;
         var apertura = await _aperturas.FirstOrDefaultAsync(a => a.OrganizacionId == organizacionId);
@@ -252,7 +252,7 @@ public class HojaContable : ITransientDependency
     }
 
     /// <summary>Sumas de cargos y abonos por cuenta (con la apertura si se pide).</summary>
-    private static Dictionary<string, (decimal Debe, decimal Haber)> Saldos(Libro libro, int? desdeClave, bool conApertura)
+    internal static Dictionary<string, (decimal Debe, decimal Haber)> Saldos(Libro libro, int? desdeClave, bool conApertura)
     {
         var s = new Dictionary<string, (decimal Debe, decimal Haber)>();
         void Suma(string c, decimal d, decimal h) => s[c] = s.TryGetValue(c, out var x) ? (x.Debe + d, x.Haber + h) : (d, h);
@@ -286,7 +286,7 @@ public class HojaContable : ITransientDependency
     }
 
     /// <summary>El concepto de la póliza empieza con la contraparte: «Proveedor · descripción» o «Pago · Proveedor · …».</summary>
-    private static string NombreDelTercero(string concepto)
+    internal static string NombreDelTercero(string concepto)
     {
         var partes = concepto.Split(" · ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var i = partes.Length > 1 && partes[0] == "Pago" ? 1 : 0;

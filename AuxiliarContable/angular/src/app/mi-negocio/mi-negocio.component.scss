@@ -1,0 +1,84 @@
+/* Mi negocio: el balance que se abre en ramas y la ficha del proveedor. Primero el teléfono: todo se apila. */
+:host { display: block; }
+
+h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0; }
+
+.mn-cabecera { display: flex; flex-direction: column; gap: var(--ig-esp-1); margin-bottom: var(--ig-esp-3); }
+.mn-nota { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); }
+.mn-etiqueta { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); text-transform: uppercase; letter-spacing: 0.04em; }
+.mn-exito { color: var(--ig-exito-texto); }
+
+.mn-barra { display: flex; flex-wrap: wrap; gap: var(--ig-esp-3); margin-bottom: var(--ig-esp-4); align-items: flex-end; }
+.mn-campo { display: flex; flex-direction: column; gap: var(--ig-esp-1); font-size: var(--ig-texto-sm); min-width: 0; }
+.mn-esqueleto { height: 12rem; }
+.mn-migas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ig-esp-1); margin: var(--ig-esp-3) 0; font-size: var(--ig-texto-sm); }
+
+.mn-subtitulo { font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); margin: 0 0 var(--ig-esp-1);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ig-esp-2); }
+.mn-subtitulo-chico { font-size: var(--ig-texto-md); font-weight: var(--ig-peso-semi); margin: var(--ig-esp-4) 0 var(--ig-esp-2); }
+.mn-cifra-grande { margin: 0; font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-fuerte); }
+.mn-cifra { margin: 0; font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-fuerte); }
+
+.mn-cabeza { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ig-esp-3); margin-bottom: var(--ig-esp-2); }
+.mn-total-derecha { display: flex; flex-direction: column; gap: var(--ig-esp-1); }
+
+/* La ecuación: en el teléfono un término debajo de otro; en pantalla ancha en una línea */
+.mn-ecuacion { display: flex; flex-direction: column; gap: var(--ig-esp-2); margin-top: var(--ig-esp-3); }
+.mn-termino { min-width: 0; }
+.mn-signo { font-size: var(--ig-titulo-2); color: var(--ig-texto-secundario); align-self: flex-start; }
+.mn-ecuacion-pie { flex-basis: 100%; }
+
+.mn-secciones { display: grid; grid-template-columns: 1fr; gap: var(--ig-esp-3); margin-top: var(--ig-esp-3); }
+.mn-seccion { min-width: 0; }
+
+.mn-lista { list-style: none; margin: var(--ig-esp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--ig-esp-1); }
+.mn-sublista { margin: 0 0 var(--ig-esp-2) var(--ig-esp-4); }
+
+.mn-fila {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: var(--ig-esp-3);
+  width: 100%; padding: var(--ig-esp-2) var(--ig-esp-3); text-align: left; color: inherit;
+  background: var(--ig-fondo);
+  border: var(--ig-borde);
+  border-radius: var(--ig-radio-md);
+  cursor: pointer;
+  min-width: 0;
+}
+.mn-fila:hover:not(:disabled) { box-shadow: var(--ig-sombra-sutil); }
+.mn-fila:focus-visible { outline: none; box-shadow: var(--ig-anillo-foco); }
+.mn-fila:disabled { cursor: default; }
+.mn-fila-fija { cursor: default; }
+.mn-quien { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.mn-quien small, .mn-cifras small { color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); }
+.mn-cifras { display: flex; flex-direction: column; align-items: flex-end; text-align: right; flex-shrink: 0; }
+.mn-cargo-abono { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; font-size: var(--ig-texto-sm); }
+.mn-proveedor .ig-etiqueta { align-self: flex-start; margin-top: 2px; }
+.mn-barra-peso { display: block; height: 4px; max-width: 100%; margin-top: var(--ig-esp-1); border-radius: 2px; background: var(--ig-acento); }
+
+.mn-indicadores { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--ig-esp-3); margin-top: var(--ig-esp-3); }
+.mn-indicadores small { color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); }
+
+.mn-antiguedad { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--ig-esp-2); }
+.mn-antiguedad li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--ig-esp-2);
+  border: var(--ig-borde);
+  border-radius: var(--ig-radio-md);
+  font-size: var(--ig-texto-sm);
+}
+.mn-antiguedad .mn-vencido { border-color: var(--ig-alerta-texto); color: var(--ig-alerta-texto); }
+
+.mn-grafica { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ig-esp-1); }
+.mn-grafica li { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: var(--ig-esp-2); align-items: center; font-size: var(--ig-texto-sm); }
+.mn-grafica-barras { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mn-barra-compra, .mn-barra-pago { display: block; height: 8px; border-radius: 2px; min-width: 1px; }
+.mn-barra-compra { background: var(--ig-acento); }
+.mn-barra-pago { background: var(--ig-exito-texto); }
+.mn-muestra { display: inline-block; width: 1rem; vertical-align: middle; }
+
+@media (min-width: 48rem) {
+  .mn-ecuacion { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: var(--ig-esp-4); }
+  .mn-signo { align-self: flex-end; }
+  .mn-secciones { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

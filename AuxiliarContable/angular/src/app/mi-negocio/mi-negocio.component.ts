@@ -1,0 +1,203 @@
+import { CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { ConcentradoService, CuentaContableDto, FacturaExplicadaDto } from '../concentrado/concentrado.service';
+import { mesPorOmision } from '../concentrado/concentrado';
+import { MESES } from '../documentos/documentos.service';
+import { mensajeDeError } from '../invitaciones/invitaciones.service';
+import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
+import { BalanceGeneralDto, FichaDeProveedorDto, MiNegocioService, ProveedoresDto } from './mi-negocio.service';
+
+type Pestana = 'balance' | 'proveedores';
+
+/** Un paso de la bajada: una cuenta, un proveedor o una factura. */
+type Nivel =
+  | { tipo: 'cuenta'; nombre: string; cuenta: CuentaContableDto }
+  | { tipo: 'proveedor'; nombre: string; ficha: FichaDeProveedorDto }
+  | { tipo: 'factura'; nombre: string; factura: FacturaExplicadaDto };
+
+/**
+ * «Mi negocio»: el balance general vivo (Activo = Pasivo + Capital). Cada rubro se abre en sus cuentas, cada cuenta en
+ * quién tiene el saldo y sus pólizas; un proveedor abre su ficha (qué se le compra, crédito o contado, días de pago,
+ * antigüedad del saldo, peso en las compras, lista 69-B) y de ahí la factura. Cliente y despacho.
+ */
+@Component({
+  selector: 'app-mi-negocio',
+  standalone: true,
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet],
+  templateUrl: './mi-negocio.component.html',
+  styleUrls: ['./mi-negocio.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MiNegocioComponent implements OnInit {
+  private readonly api = inject(MiNegocioService);
+  private readonly concentrado = inject(ConcentradoService);
+  private readonly perfiles = inject(PerfilFiscalService);
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  readonly meses = MESES;
+  readonly anios = Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - i);
+  readonly clientes = signal<ClienteVisibleDto[] | null>(null);
+  readonly clienteId = signal<string | null>(null);
+  anio = mesPorOmision(new Date()).anio;
+  mes = mesPorOmision(new Date()).mes;
+
+  readonly pestana = signal<Pestana>('balance');
+  readonly balance = signal<BalanceGeneralDto | null>(null);
+  readonly proveedores = signal<ProveedoresDto | null>(null);
+  readonly niveles = signal<Nivel[]>([]);
+  readonly nivel = computed(() => this.niveles().at(-1) ?? null);
+  readonly abiertos = signal<Set<string>>(new Set());
+  readonly cargando = signal(false);
+  readonly error = signal<string | null>(null);
+
+  /** Para las barras: el mes con más compras o pagos es el 100 %. */
+  readonly maximoDelMes = computed(() => {
+    const n = this.nivel();
+    return n?.tipo === 'proveedor' ? Math.max(1, ...n.ficha.porMes.map(m => Math.max(m.compras, m.pagos))) : 1;
+  });
+
+  ngOnInit(): void {
+    const q = this.ruta.snapshot.queryParamMap;
+    const anio = Number(q.get('anio'));
+    const mes = Number(q.get('mes'));
+    if (anio > 2000 && mes >= 1 && mes <= 12) {
+      this.anio = anio;
+      this.mes = mes;
+    }
+    if (q.get('vista') === 'proveedores') {
+      this.pestana.set('proveedores');
+    }
+    this.perfiles.clientes().subscribe({
+      next: lista => {
+        this.clientes.set(lista);
+        const elegido = lista.find(c => c.id === q.get('cliente')) ?? (lista.length === 1 ? lista[0] : null);
+        if (elegido) {
+          this.elegir(elegido.id);
+        }
+      },
+      error: e => this.error.set(mensajeDeError(e, 'No se pudo cargar la lista de clientes.')),
+    });
+  }
+
+  elegir(id: string): void {
+    this.clienteId.set(id);
+    void this.router.navigate([], { queryParams: { cliente: id }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.cargar();
+  }
+
+  cambiarMes(): void {
+    void this.router.navigate([], { queryParams: { anio: this.anio, mes: this.mes }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.cargar();
+  }
+
+  cambiarPestana(p: Pestana): void {
+    this.pestana.set(p);
+    this.niveles.set([]);
+    void this.router.navigate([], { queryParams: { vista: p }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.cargar();
+  }
+
+  cargar(): void {
+    const id = this.clienteId();
+    if (!id) {
+      return;
+    }
+    this.niveles.set([]);
+    this.error.set(null);
+    this.cargando.set(true);
+    const listo = () => this.cargando.set(false);
+    const fallo = (e: unknown) => {
+      this.error.set(mensajeDeError(e, 'No se pudo cargar la información.'));
+      listo();
+    };
+    if (this.pestana() === 'balance') {
+      this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
+    } else {
+      this.api.proveedores(id, this.anio, this.mes).subscribe({ next: p => { this.proveedores.set(p); listo(); }, error: fallo });
+    }
+  }
+
+  alternar(clave: string): void {
+    const s = new Set(this.abiertos());
+    if (s.has(clave)) {
+      s.delete(clave);
+    } else {
+      s.add(clave);
+    }
+    this.abiertos.set(s);
+  }
+
+  abrirCuenta(clave: string): void {
+    const id = this.clienteId();
+    if (!id) {
+      return;
+    }
+    this.cargando.set(true);
+    this.concentrado.cuenta(id, this.anio, this.mes, clave).subscribe({
+      next: c => this.empujar({ tipo: 'cuenta', nombre: `${c.clave} · ${c.nombre}`, cuenta: c }),
+      error: e => this.fallo(e, 'No se pudo abrir la cuenta.'),
+    });
+  }
+
+  /** Un saldo de proveedores (201) o de anticipos a proveedores (120) abre la ficha del proveedor. */
+  esDeProveedor(cuenta: string): boolean {
+    return cuenta.startsWith('201') || cuenta.startsWith('120');
+  }
+
+  abrirProveedor(rfc: string): void {
+    const id = this.clienteId();
+    if (!id) {
+      return;
+    }
+    this.cargando.set(true);
+    this.api.proveedor(id, this.anio, this.mes, rfc).subscribe({
+      next: f => this.empujar({ tipo: 'proveedor', nombre: f.nombre, ficha: f }),
+      error: e => this.fallo(e, 'No hay compras ni saldo de este proveedor en el periodo.'),
+    });
+  }
+
+  /** La factura con su porqué fiscal; se busca en el mes de la póliza. */
+  abrirFactura(uuid: string | null | undefined, fecha: string): void {
+    const id = this.clienteId();
+    if (!id || !uuid) {
+      return;
+    }
+    const [a, m] = fecha.split('-').map(Number);
+    this.cargando.set(true);
+    this.concentrado.factura(id, a || this.anio, m || this.mes, uuid).subscribe({
+      next: f => this.empujar({ tipo: 'factura', nombre: 'Factura', factura: f }),
+      error: e => this.fallo(e, 'Esa factura no está en el cálculo del mes; búscala en Mi información por su UUID.'),
+    });
+  }
+
+  volverA(i: number): void {
+    this.niveles.set(this.niveles().slice(0, i + 1));
+  }
+
+  nombreDelMes(m: number): string {
+    return MESES[m - 1]?.toLowerCase() ?? '';
+  }
+
+  /** Para la barra de un mes: % del mes con más movimiento. */
+  ancho(importe: number): number {
+    return Math.round((importe / this.maximoDelMes()) * 100);
+  }
+
+  etiquetaDe69B(nivel: string | null | undefined): string {
+    return nivel === 'grave' ? 'ig-etiqueta-error' : nivel === 'alerta' ? 'ig-etiqueta-alerta' : 'ig-etiqueta-tinta';
+  }
+
+  private empujar(n: Nivel): void {
+    this.niveles.set([...this.niveles(), n]);
+    this.cargando.set(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  private fallo(e: unknown, texto: string): void {
+    this.error.set(mensajeDeError(e, texto));
+    this.cargando.set(false);
+  }
+}

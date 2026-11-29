@@ -58,6 +58,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string ExplicarOperacion = "explicar_operacion";
     public const string PolizasDelMes = "polizas_del_mes";
     public const string ImpuestosDelMes = "impuestos_del_mes";
+    public const string ProveedoresDelCliente = "proveedores_del_cliente";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
     public const string BuscarClaveSat = "buscar_clave_sat";
@@ -341,6 +342,7 @@ public class HerramientasDelAsistente : ITransientDependency
     private readonly Autorizador _autorizador;
     private readonly IRepository<Organizacion, Guid> _organizacionesRepo;
     private readonly IAsyncQueryableExecuter _async;
+    private readonly AuxiliarContable.MiNegocio.IMiNegocioAppService _negocio;
 
     public HerramientasDelAsistente(
         IPerfilFiscalAppService perfiles,
@@ -355,8 +357,10 @@ public class HerramientasDelAsistente : ITransientDependency
         RevisorDeClaves claves,
         Autorizador autorizador,
         IRepository<Organizacion, Guid> organizacionesRepo,
-        IAsyncQueryableExecuter ejecutor)
+        IAsyncQueryableExecuter ejecutor,
+        AuxiliarContable.MiNegocio.IMiNegocioAppService negocio)
     {
+        _negocio = negocio;
         _autorizador = autorizador;
         _organizacionesRepo = organizacionesRepo;
         _async = ejecutor;
@@ -491,6 +495,13 @@ public class HerramientasDelAsistente : ITransientDependency
                 "cliente le pidió al despacho solo lo resuelve el despacho; lo que el despacho le pidió al cliente, el cliente " +
                 "(p. ej. «ya subí el estado de cuenta»). Úsala SOLO cuando la persona lo diga.",
                 """{"type":"object","properties":{"solicitudId":{"type":"string","format":"uuid"},"estado":{"type":"string","enum":["atendida","rechazada"]},"respuesta":{"type":"string","maxLength":1000}},"required":["solicitudId","estado"]}"""),
+            new(ProveedoresDelCliente,
+                "Los proveedores del cliente activo, de sus pólizas (como en «Mi negocio»): a quién le compra, cuánto en el año " +
+                "(sin IVA), qué % de sus compras pesa cada uno, qué le compra (lo que vende o fabrica, gasto, activo fijo), qué parte " +
+                "es a crédito, en cuántos días le paga, cuánto le debe y si está en la lista 69-B del SAT. Con «rfc», la ficha de uno: " +
+                "antigüedad del saldo, compras y pagos de los últimos 12 meses, en qué cuentas quedó lo comprado y sus operaciones. " +
+                "Úsala para «¿a quién le compro más?», «¿cuánto le debo a…?», «¿mi proveedor es confiable?», «¿le pago a tiempo?».",
+                """{"type":"object","properties":{"rfc":{"type":"string","maxLength":13},"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             DeLeyes,
             DeSentencias,
         };
@@ -579,6 +590,7 @@ public class HerramientasDelAsistente : ITransientDependency
             ExplicarOperacion => "Revisó el porqué de una operación",
             PolizasDelMes => "Consultó las pólizas",
             ImpuestosDelMes => "Consultó los impuestos",
+            ProveedoresDelCliente => "Revisó a los proveedores",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
             PasarAMisLeyes => "Pasó la ley a «Mis leyes»",
@@ -805,6 +817,27 @@ public class HerramientasDelAsistente : ITransientDependency
         return pedido.Generar();
     }
 
+    /// <summary>Los proveedores del cliente o la ficha de uno (de «Mi negocio»), recortados: cada carácter cuesta tokens.</summary>
+    private async Task<string> ProveedoresAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var hoy = DateTime.Today;
+        var anio = Entero(entrada, "anio") ?? hoy.Year;
+        var mes = Entero(entrada, "mes") ?? (anio == hoy.Year ? hoy.Month : 12);
+        if (Opcional(entrada, "rfc") is { Length: > 0 } rfc)
+        {
+            var f = await _negocio.GetProveedorAsync(organizacionId, anio, mes, rfc);
+            f.Operaciones = f.Operaciones.Take(25).ToList();
+            return JsonSerializer.Serialize(f, Json);
+        }
+
+        var p = await _negocio.GetProveedoresAsync(organizacionId, anio, mes);
+        return JsonSerializer.Serialize(new
+        {
+            p.Anio, p.Mes, p.HayContabilidad, p.ComprasDelAnio, p.SaldoTotal, p.Lista69B, p.Avisos,
+            Proveedores = p.Proveedores.Take(40), Mas = Math.Max(0, p.Proveedores.Count - 40),
+        }, Json);
+    }
+
     private async Task<string> ArmarArchivoAsync(JsonElement entrada)
     {
         var archivo = await GenerarArchivoAsync(entrada);
@@ -916,6 +949,7 @@ public class HerramientasDelAsistente : ITransientDependency
                     })]),
                 SolicitudesPendientes => SolicitudesJson(await _solicitudes.GetPendientesDelDespachoAsync()),
                 GenerarArchivo => await ArmarArchivoAsync(uso.Entrada),
+                ProveedoresDelCliente => await ProveedoresAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),

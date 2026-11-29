@@ -1,0 +1,339 @@
+<header class="mn-cabecera">
+  <h1>Mi negocio</h1>
+  <p class="mn-nota">Lo que tienes, lo que debes y lo que es tuyo, de lo más grande a la factura. Toca cualquier renglón para abrirlo.</p>
+</header>
+
+<div class="mn-barra">
+  @if (clientes(); as lista) {
+    @if (lista.length > 1) {
+      <label class="mn-campo">
+        <span>Cliente</span>
+        <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
+          <option [ngValue]="null" disabled>Elige un cliente…</option>
+          @for (c of lista; track c.id) {
+            <option [ngValue]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </label>
+    } @else if (!lista.length) {
+      <p class="ig-ayuda">Todavía no perteneces a ningún cliente. Pide al despacho que te invite.</p>
+    }
+  }
+  <label class="mn-campo">
+    <span>Mes</span>
+    <select class="ig-control" [(ngModel)]="mes" (ngModelChange)="cambiarMes()">
+      @for (m of meses; track m; let i = $index) {
+        <option [ngValue]="i + 1">{{ m }}</option>
+      }
+    </select>
+  </label>
+  <label class="mn-campo">
+    <span>Año</span>
+    <select class="ig-control" [(ngModel)]="anio" (ngModelChange)="cambiarMes()">
+      @for (a of anios; track a) {
+        <option [ngValue]="a">{{ a }}</option>
+      }
+    </select>
+  </label>
+</div>
+
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+@if (clienteId()) {
+  <div class="ig-pestanas" role="tablist" aria-label="Mi negocio">
+    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'balance'" [attr.aria-selected]="pestana() === 'balance'"
+      (click)="cambiarPestana('balance')"><i class="bi bi-diagram-3" aria-hidden="true"></i> Balance general</button>
+    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'proveedores'" [attr.aria-selected]="pestana() === 'proveedores'"
+      (click)="cambiarPestana('proveedores')"><i class="bi bi-truck" aria-hidden="true"></i> Proveedores</button>
+  </div>
+
+  @if (niveles().length) {
+    <nav class="mn-migas" aria-label="Dónde estás">
+      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : 'Proveedores' }}</button>
+      @for (x of niveles(); track $index; let i = $index, last = $last) {
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        @if (last) {
+          <span>{{ x.nombre }}</span>
+        } @else {
+          <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(i)">{{ x.nombre }}</button>
+        }
+      }
+    </nav>
+  }
+
+  @if (cargando() && !balance() && !proveedores()) {
+    <div class="ig-esqueleto mn-esqueleto" aria-busy="true"></div>
+  }
+
+  @if (nivel(); as n) {
+    @switch (n.tipo) {
+      @case ('cuenta') {
+        @if (n.tipo === 'cuenta') {
+          <section class="ig-panel">
+            <div class="mn-cabeza">
+              <div>
+                <h2 class="mn-subtitulo">{{ n.cuenta.clave }} · {{ n.cuenta.nombre }}</h2>
+                @if (n.cuenta.nif) { <p class="mn-nota">Norma: NIF {{ n.cuenta.nif }} · naturaleza {{ n.cuenta.naturaleza === 'D' ? 'deudora' : 'acreedora' }}</p> }
+              </div>
+              <div class="mn-total-derecha">
+                <p class="mn-etiqueta">Saldo al cierre de {{ nombreDelMes(mes) }}</p>
+                <p class="mn-cifra-grande ig-cifra">{{ n.cuenta.saldoFinal | currency: 'MXN' : 'symbol-narrow' }}</p>
+              </div>
+            </div>
+            <p class="mn-nota">Al iniciar el mes {{ n.cuenta.saldoInicial | currency: 'MXN' : 'symbol-narrow' }} · cargos {{ n.cuenta.cargos | currency: 'MXN' : 'symbol-narrow' }} · abonos {{ n.cuenta.abonos | currency: 'MXN' : 'symbol-narrow' }}</p>
+
+            @if (n.cuenta.subcuentas.length) {
+              <h3 class="mn-subtitulo-chico">Subcuentas</h3>
+              <ul class="mn-lista">
+                @for (x of n.cuenta.subcuentas; track x.clave) {
+                  <li><button type="button" class="mn-fila" (click)="abrirCuenta(x.clave)">
+                    <span class="mn-quien">{{ x.nombre }}<small>{{ x.clave }}</small></span>
+                    <span class="ig-cifra">{{ x.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></button></li>
+                }
+              </ul>
+            }
+
+            @if (n.cuenta.terceros.length) {
+              <h3 class="mn-subtitulo-chico">De quién es el saldo</h3>
+              <ul class="mn-lista">
+                @for (t of n.cuenta.terceros; track t.rfc) {
+                  <li>
+                    @if (esDeProveedor(n.cuenta.clave)) {
+                      <button type="button" class="mn-fila" (click)="abrirProveedor(t.rfc)">
+                        <span class="mn-quien">{{ t.nombre || t.rfc }}<small>{{ t.rfc }} · ver ficha del proveedor</small></span>
+                        <span class="ig-cifra">{{ t.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></button>
+                    } @else {
+                      <div class="mn-fila mn-fila-fija">
+                        <span class="mn-quien">{{ t.nombre || t.rfc }}<small>{{ t.rfc }} · {{ t.movimientos }} movimiento(s)</small></span>
+                        <span class="ig-cifra">{{ t.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></div>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+
+            <h3 class="mn-subtitulo-chico">Pólizas{{ n.cuenta.movimientosRecortados ? ' (las más recientes)' : '' }}</h3>
+            @if (n.cuenta.movimientos.length) {
+              <ul class="mn-lista">
+                @for (m of n.cuenta.movimientos; track $index) {
+                  <li>
+                    <button type="button" class="mn-fila" [disabled]="!m.uuid" (click)="abrirFactura(m.uuid, m.fecha)">
+                      <span class="mn-quien">{{ m.concepto }}<small>{{ m.fecha }} · {{ m.poliza }} · {{ m.cuenta }}@if (m.archivo) { · {{ m.archivo }} }</small></span>
+                      <span class="ig-cifra mn-cargo-abono">
+                        @if (m.debe) { <span>Cargo {{ m.debe | currency: 'MXN' : 'symbol-narrow' }}</span> }
+                        @if (m.haber) { <span>Abono {{ m.haber | currency: 'MXN' : 'symbol-narrow' }}</span> }
+                      </span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="ig-vacio">Sin pólizas en el periodo.</p>
+            }
+          </section>
+        }
+      }
+      @case ('proveedor') {
+        @if (n.tipo === 'proveedor') {
+          <ng-container *ngTemplateOutlet="ficha; context: { $implicit: n.ficha }"></ng-container>
+        }
+      }
+      @case ('factura') {
+        @if (n.tipo === 'factura') {
+          <section class="ig-panel">
+            <h2 class="mn-subtitulo">{{ n.factura.factura.nombre || n.factura.factura.rfc }}</h2>
+            <p class="mn-nota">{{ n.factura.factura.rfc }} · {{ n.factura.factura.fecha }} · {{ n.factura.factura.total | currency: 'MXN' : 'symbol-narrow' }}
+              @if (n.factura.factura.metodo) { · {{ n.factura.factura.metodo }} }</p>
+            @if (n.factura.factura.concepto) { <p>{{ n.factura.factura.concepto }}</p> }
+            <p>{{ n.factura.resumen }}</p>
+            @for (m of n.factura.factura.motivos; track $index) {
+              <p class="mn-nota"><strong>{{ m.resultado }}:</strong> {{ m.hipotesis }} ({{ m.articulo }})</p>
+            }
+            @if (n.factura.origen; as o) {
+              <p class="mn-nota">Archivo {{ o.archivo }}: {{ o.quien }} el {{ o.entroUtc | date: 'dd/MM/yyyy HH:mm' }}@if (o.estatusSat) { · SAT: {{ o.estatusSat }} }.</p>
+            }
+            <p class="mn-nota">UUID {{ n.factura.factura.uuid }}</p>
+          </section>
+        }
+      }
+    }
+  } @else if (pestana() === 'balance') {
+    @if (balance(); as b) {
+      <section class="ig-panel mn-ecuacion" aria-label="Ecuación contable">
+        <div class="mn-termino"><p class="mn-etiqueta">Activo</p><p class="mn-cifra-grande ig-cifra">{{ b.activo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+        <span class="mn-signo" aria-hidden="true">=</span>
+        <div class="mn-termino"><p class="mn-etiqueta">Pasivo</p><p class="mn-cifra-grande ig-cifra">{{ b.pasivo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+        <span class="mn-signo" aria-hidden="true">+</span>
+        <div class="mn-termino"><p class="mn-etiqueta">Capital</p><p class="mn-cifra-grande ig-cifra">{{ b.capital | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+        <p class="mn-nota mn-ecuacion-pie">
+          Al cierre de {{ nombreDelMes(b.mes) }} {{ b.anio }}@if (b.hayContabilidad) {; sale de {{ b.desde }} y {{ b.mesesConPolizas }} mes(es) con pólizas}.
+          @if (b.diferencia === 0 && b.hayContabilidad) { <span class="mn-exito"><i class="bi bi-check-circle" aria-hidden="true"></i> Cuadra.</span> }
+        </p>
+      </section>
+      @for (a of b.avisos; track a) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+      }
+      @if (!b.hayContabilidad) {
+        <p class="ig-vacio">Todavía no hay contabilidad de este cliente hasta {{ nombreDelMes(b.mes) }}: el despacho genera las pólizas en la mesa de trabajo.</p>
+      }
+      <div class="mn-secciones">
+        @for (s of b.secciones; track s.clave) {
+          <section class="ig-panel mn-seccion">
+            <h2 class="mn-subtitulo">{{ s.nombre }} <span class="ig-cifra">{{ s.total | currency: 'MXN' : 'symbol-narrow' }}</span></h2>
+            <p class="mn-nota">{{ s.explicacion }}</p>
+            <ul class="mn-lista">
+              @for (r of s.rubros; track r.clave) {
+                <li>
+                  @if (r.virtual) {
+                    <div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ r.nombre }}<small>NIF {{ r.nif }}</small></span>
+                      <span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></div>
+                  } @else {
+                    <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has(r.clave)" (click)="alternar(r.clave)">
+                      <span class="mn-quien"><i class="bi" [class.bi-chevron-down]="abiertos().has(r.clave)" [class.bi-chevron-right]="!abiertos().has(r.clave)" aria-hidden="true"></i>
+                        {{ r.nombre }}<small>{{ r.clave }}@if (r.nif) { · NIF {{ r.nif }} }</small></span>
+                      <span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                    </button>
+                    @if (abiertos().has(r.clave)) {
+                      <ul class="mn-lista mn-sublista">
+                        @for (c of r.cuentas; track c.clave) {
+                          <li><button type="button" class="mn-fila" (click)="abrirCuenta(c.clave)">
+                            <span class="mn-quien">{{ c.nombre }}<small>{{ c.clave }}</small></span>
+                            <span class="ig-cifra">{{ c.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></button></li>
+                        }
+                      </ul>
+                    }
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    }
+  } @else if (proveedores(); as p) {
+    <section class="ig-panel mn-ecuacion">
+      <div class="mn-termino"><p class="mn-etiqueta">Compras de enero a {{ nombreDelMes(p.mes) }}</p><p class="mn-cifra-grande ig-cifra">{{ p.comprasDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+      <div class="mn-termino"><p class="mn-etiqueta">Les debes</p><p class="mn-cifra-grande ig-cifra">{{ p.saldoTotal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+      <div class="mn-termino"><p class="mn-etiqueta">Proveedores</p><p class="mn-cifra-grande ig-cifra">{{ p.proveedores.length }}</p></div>
+      <p class="mn-nota mn-ecuacion-pie">Compras sin IVA, de las pólizas. Lista 69-B del SAT:
+        @if (p.lista69B.disponible) { información al {{ p.lista69B.corte || 'último corte' }}. } @else { todavía no disponible. }</p>
+    </section>
+    @for (a of p.avisos; track a) {
+      <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+    }
+    @if (p.proveedores.length) {
+      <ul class="mn-lista">
+        @for (x of p.proveedores; track x.rfc) {
+          <li>
+            <button type="button" class="mn-fila mn-proveedor" (click)="abrirProveedor(x.rfc)">
+              <span class="mn-quien">{{ x.nombre }}
+                <small>{{ x.rfc }} · {{ x.tipoNombre }} · {{ x.porcentajeACredito | number: '1.0-0' }} % a crédito@if (x.diasPromedioDePago != null) { · le pagas en {{ x.diasPromedioDePago }} días }</small>
+                @if (x.situacion69B) { <span class="ig-etiqueta" [class]="'ig-etiqueta ' + etiquetaDe69B(x.nivel69B)">69-B: {{ x.situacion69B }}</span> }
+                <span class="mn-barra-peso" [style.width.%]="x.concentracion" aria-hidden="true"></span>
+              </span>
+              <span class="mn-cifras">
+                <span class="ig-cifra">{{ x.comprasDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span>
+                <small>{{ x.concentracion | number: '1.0-1' }} % de tus compras@if (x.saldo) { · debes {{ x.saldo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} }</small>
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    } @else if (p.hayContabilidad) {
+      <p class="ig-vacio">No hay compras con proveedores en el periodo.</p>
+    } @else {
+      <p class="ig-vacio">Todavía no hay contabilidad de este cliente: el despacho genera las pólizas en la mesa de trabajo.</p>
+    }
+  }
+} @else if (clientes()?.length) {
+  <p class="ig-vacio">Elige un cliente para ver su negocio.</p>
+}
+
+<ng-template #ficha let-f>
+  <section class="ig-panel">
+    <div class="mn-cabeza">
+      <div>
+        <h2 class="mn-subtitulo">{{ f.nombre }}</h2>
+        <p class="mn-nota">{{ f.rfc }} · {{ f.tipoNombre }} · el {{ f.lugar }}.º de {{ f.deCuantos }} proveedores por compras</p>
+      </div>
+      <div class="mn-total-derecha">
+        <p class="mn-etiqueta">Le debes al cierre de {{ nombreDelMes(f.mes) }}</p>
+        <p class="mn-cifra-grande ig-cifra">{{ f.saldo | currency: 'MXN' : 'symbol-narrow' }}</p>
+      </div>
+    </div>
+
+    @if (f.situacion69B) {
+      <div class="ig-alerta" [class.ig-alerta-error]="f.nivel69B === 'grave'" [class.ig-alerta-aviso]="f.nivel69B !== 'grave'" role="status">
+        <strong>Lista 69-B del SAT: {{ f.situacion69B }}.</strong> {{ f.explicacion69B }}
+        <a [href]="f.lista69B.pagina" target="_blank" rel="noopener">Ver la publicación del SAT</a>
+      </div>
+    } @else if (f.lista69B.disponible) {
+      <p class="mn-nota mn-exito"><i class="bi bi-shield-check" aria-hidden="true"></i> No está en la lista 69-B del SAT (información al {{ f.lista69B.corte || 'último corte' }}).</p>
+    }
+    @for (a of f.avisos; track a) {
+      <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+    }
+
+    <div class="mn-indicadores">
+      <div><p class="mn-etiqueta">Compras del año</p><p class="ig-cifra mn-cifra">{{ f.comprasDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>{{ f.concentracion | number: '1.0-1' }} % de todas tus compras</small></div>
+      <div><p class="mn-etiqueta">A crédito / de contado</p><p class="ig-cifra mn-cifra">{{ f.porcentajeACredito | number: '1.0-0' }} %</p><small>{{ f.comprasACredito | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} / {{ f.comprasDeContado | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
+      <div><p class="mn-etiqueta">Le pagas en promedio</p><p class="ig-cifra mn-cifra">{{ f.diasPromedioDePago != null ? f.diasPromedioDePago + ' días' : '—' }}</p><small>de la factura a crédito al pago</small></div>
+      <div><p class="mn-etiqueta">Pagado en el año</p><p class="ig-cifra mn-cifra">{{ f.pagadoEnElAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+    </div>
+
+    @if (f.saldo > 0) {
+      <h3 class="mn-subtitulo-chico">Antigüedad de lo que le debes</h3>
+      <ul class="mn-antiguedad">
+        @for (t of f.antiguedad; track t.tramo; let i = $index) {
+          <li [class.mn-vencido]="i >= 2 && t.importe > 0"><span>{{ t.tramo }}</span><span class="ig-cifra">{{ t.importe | currency: 'MXN' : 'symbol-narrow' }}</span></li>
+        }
+      </ul>
+    }
+
+    @if (f.porMes.length) {
+      <h3 class="mn-subtitulo-chico">Compras y pagos por mes (últimos 12)</h3>
+      <ul class="mn-grafica" aria-label="Compras y pagos por mes">
+        @for (m of f.porMes; track m.periodo) {
+          <li>
+            <span class="mn-grafica-mes">{{ m.periodo }}</span>
+            <span class="mn-grafica-barras">
+              <span class="mn-barra-compra" [style.width.%]="ancho(m.compras)" [attr.title]="'Compras ' + (m.compras | currency: 'MXN' : 'symbol-narrow')"></span>
+              <span class="mn-barra-pago" [style.width.%]="ancho(m.pagos)" [attr.title]="'Pagos ' + (m.pagos | currency: 'MXN' : 'symbol-narrow')"></span>
+            </span>
+            <span class="mn-grafica-cifra ig-cifra">{{ m.compras | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span>
+          </li>
+        }
+      </ul>
+      <p class="mn-nota"><span class="mn-muestra mn-barra-compra"></span> compras <span class="mn-muestra mn-barra-pago"></span> pagos</p>
+    }
+
+    @if (f.clasificacion.length) {
+      <h3 class="mn-subtitulo-chico">Qué le compras</h3>
+      <ul class="mn-lista">
+        @for (c of f.clasificacion; track c.tipo) {
+          <li class="mn-fila mn-fila-fija">
+            <span class="mn-quien">{{ c.nombre }} · {{ c.porcentaje | number: '1.0-1' }} %<small>{{ c.explicacion }}</small><small>{{ c.cuentas.join(' · ') }}</small></span>
+            <span class="ig-cifra">{{ c.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
+          </li>
+        }
+      </ul>
+    }
+
+    <h3 class="mn-subtitulo-chico">Compras y pagos{{ f.operacionesRecortadas ? ' (los más recientes)' : '' }}</h3>
+    <ul class="mn-lista">
+      @for (o of f.operaciones; track $index) {
+        <li>
+          <button type="button" class="mn-fila" [disabled]="!o.uuid" (click)="abrirFactura(o.uuid, o.fecha)">
+            <span class="mn-quien">
+              <span><span class="ig-etiqueta" [class.ig-etiqueta-acento]="o.tipo === 'compra'" [class.ig-etiqueta-exito]="o.tipo === 'pago'">{{ o.tipo === 'compra' ? (o.forma === 'credito' ? 'Compra a crédito' : 'Compra de contado') : o.tipo === 'pago' ? 'Pago' : 'Ajuste' }}</span> {{ o.concepto }}</span>
+              <small>{{ o.fecha }} · {{ o.poliza }}@if (o.archivo) { · {{ o.archivo }} }</small>
+            </span>
+            <span class="ig-cifra">{{ o.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+</ng-template>
