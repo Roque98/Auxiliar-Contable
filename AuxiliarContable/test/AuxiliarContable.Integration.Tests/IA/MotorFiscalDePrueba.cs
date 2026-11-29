@@ -82,6 +82,8 @@ public class MotorFiscalDePrueba : IMotorFiscal
         LeyesAnalizadas.Clear();
         AnalisisDeLeyes = AnalisisDeLeyesPorDefecto;
         PreguntasDeLeyes.Clear();
+        Clasificacion = null;
+        Clasificados.Clear();
         CatalogosPedidos.Clear();
         BusquedasEnLeyes.Clear();
         DomiciliosPedidos.Clear();
@@ -705,6 +707,17 @@ public class MotorFiscalDePrueba : IMotorFiscal
         "\"articulo\":\"5\",\"etiqueta\":\"Artículo 5\",\"pagina\":3,\"cita\":\"deberán obtener anualmente el dictamen de protección civil\",\"explicacion\":\"…\"}]}";
 
     public List<string> PreguntasDeLeyes { get; } = [];
+
+    /// <summary>Lo que contesta /documentos/clasificar (null = el motor no supo; se queda el tipo elegido).</summary>
+    public ClasificacionDeDocumento? Clasificacion { get; set; }
+
+    public List<string> Clasificados { get; } = [];
+
+    public Task<ClasificacionDeDocumento?> ClasificarDocumentoAsync(ArchivoParaElMotor archivo, CancellationToken cancellationToken = default)
+    {
+        Clasificados.Add(archivo.Nombre);
+        return Task.FromResult(Clasificacion);
+    }
 
     public Task<LecturaDeLeyDelMotor> IndexarLeyAsync(ArchivoParaElMotor ley, CancellationToken cancellationToken = default)
     {
