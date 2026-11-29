@@ -71,6 +71,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string SolicitudesPendientes = "solicitudes_pendientes";
     public const string GenerarArchivo = "generar_archivo";
     public const string ImpuestosEstatales = "impuestos_estatales";
+    public const string ProyectarNomina = "proyectar_nomina";
     public const string BuscarEnMisLeyes = "buscar_en_mis_leyes";
     public const string PasarAMisLeyes = "pasar_a_mis_leyes";
 
@@ -105,6 +106,16 @@ public class HerramientasDelAsistente : ITransientDependency
                 "p. ej. «sd * dias_aguinaldo / 365 * dias_trabajados», «BUSCARV(base, tarifa, 1, VERDADERO)», «SI(x>0; x; 0)»); " +
                 "sin valor ni fórmula es subtítulo. Nunca escribas celdas (B5): solo ids. En «nota» va de dónde sale (artículo). " +
                 "Desglosa paso a paso como lo explicaste en la conversación, y que los resultados coincidan con los que diste. " +
+                "UNA HOJA POR CÁLCULO: una de «Datos» (ingresos, tasas, salario, UMA: los supuestos en amarillo) y una hoja para " +
+                "cada contribución (IVA, ISR, Nómina, IMSS, INFONAVIT, ISN…), con su base, su tasa y su resultado ligados por " +
+                "ids (p. ej. «Total de ingresos» → «Tasa 7 %» → «IVA a pagar = ingresos * tasa_iva»); el resumen solo trae los " +
+                "resultados de cada hoja y su % de los ingresos («iva / ingresos», formato porcentaje). " +
+                "MES POR MES: si la piden, la hoja lleva «columnas» (Enero…Diciembre) y cada renglón «valores» (uno por mes) o una " +
+                "«formula» que se aplica a cada mes; un id de otra hoja con las mismas columnas es el MISMO mes, y cada renglón lleva " +
+                "su columna Total (que es lo que va al resumen). " +
+                "GRÁFICA al pie del resumen con «grafica»: «pastel» para cómo se reparte un total (a dónde se van los ingresos; " +
+                "sin el total ni los porcentajes), «columnas» o «barras» para comparar importes, «lineas» o «columnas» con «hoja» y " +
+                "«renglones» para ver los meses. " +
                 "Si una fórmula falla, te digo cuál; corrígela y vuelve a llamar. " +
                 "PDF O WORD FORMAL: «contenido» es el resumen tal cual de la conversación; en «formal» va, en hoja aparte, el " +
                 "documento formal listo para usarse (el finiquito o recibo para que la persona lo firme, una carta, un acuse): " +
@@ -123,12 +134,14 @@ public class HerramientasDelAsistente : ITransientDependency
                       "ref":{"type":"string","description":"El id del renglón de donde sale, o una cuenta con ids."},
                       "formato":{"type":"string","enum":["moneda","porcentaje","numero","entero","dias","factor","texto","fecha"]}},
                      "required":["concepto","ref"]}},
-                    "hojas":{"type":"array","minItems":1,"maxItems":6,"items":{"type":"object","properties":{
+                    "hojas":{"type":"array","minItems":1,"maxItems":10,"items":{"type":"object","properties":{
                       "nombre":{"type":"string","maxLength":31},
+                      "columnas":{"type":"array","minItems":2,"maxItems":13,"items":{"type":"string"},"description":"Solo para una hoja por meses: Enero…Diciembre."},
                       "renglones":{"type":"array","maxItems":200,"items":{"type":"object","properties":{
                         "id":{"type":"string","description":"Letras, números y _; empieza con letra. Solo si otra fórmula lo usa o va al resumen."},
                         "concepto":{"type":"string"},
                         "valor":{"type":["number","string"],"description":"Dato de entrada (número, o texto como un nombre o una fecha)."},
+                        "valores":{"type":"array","items":{"type":["number","string"]},"description":"En una hoja con columnas: un dato por columna."},
                         "formula":{"type":"string","description":"Cuenta con ids, en español o inglés (SUMA, SI, BUSCARV, REDONDEAR, MAX, MIN). Punto decimal."},
                         "formato":{"type":"string","enum":["moneda","porcentaje","numero","entero","dias","factor","texto","fecha"]},
                         "nota":{"type":"string","description":"Cómo se calcula y su fundamento."}},
@@ -140,7 +153,14 @@ public class HerramientasDelAsistente : ITransientDependency
                       "encabezados":{"type":"array","items":{"type":"string"}},
                       "filas":{"type":"array","maxItems":400,"items":{"type":"array","items":{"type":["number","string"]}}},
                       "nota":{"type":"string","description":"Fuente, p. ej. «Anexo 8 RMF 2026, tarifa mensual»."}},
-                     "required":["id","filas"]}}},
+                     "required":["id","filas"]}},
+                    "grafica":{"type":"object","properties":{
+                      "tipo":{"type":"string","enum":["pastel","columnas","barras","lineas"]},
+                      "titulo":{"type":"string","maxLength":80},
+                      "conceptos":{"type":"array","items":{"type":"string"},"description":"Conceptos del resumen que van en la gráfica (tal cual); sin ella, los importes que no son total."},
+                      "hoja":{"type":"string","description":"Solo para graficar los meses de una hoja con columnas."},
+                      "renglones":{"type":"array","items":{"type":"string"},"description":"Con «hoja»: los ids de los renglones que van como series."}},
+                     "required":["tipo"]}},
                    "required":["resumen","hojas"]}},
                  "required":["formato","contenido"]}
                 """);
@@ -154,6 +174,51 @@ public class HerramientasDelAsistente : ITransientDependency
                 "sale del domicilio fiscal del perfil o de lo que diga la persona. Lo municipal (predial, licencia de funcionamiento, " +
                 "anuncios, protección civil) está en leyes_que_le_aplican, con el domicilio del cliente.",
                 """{"type":"object","properties":{"estado":{"type":"string","minLength":2,"maxLength":60},"anio":{"type":"integer","minimum":2000,"maximum":2100}},"required":["estado"]}""");
+
+    /// <summary>La calculadora de nómina del motor para una plantilla hipotética o descrita en el chat: vale en las dos conversaciones.</summary>
+    private static readonly HerramientaDelModelo DeProyectarNomina = new(ProyectarNomina,
+                "Calcula el COSTO de una plantilla de trabajadores en un año con la calculadora de nómina del sistema (sin IA): " +
+                "sueldos, aguinaldo, vacaciones y prima vacacional (las de LEY van SIEMPRE, aunque no las mencionen), salario base " +
+                "de cotización con su factor de integración, ISR retenido, cuotas del IMSS por ramo (enfermedad y maternidad, " +
+                "invalidez y vida, riesgo de trabajo, guarderías), retiro, cesantía y vejez (tabla del año), INFONAVIT e impuesto " +
+                "sobre nóminas del estado, mes por mes y en el año, con el porcentaje sobre los ingresos si los das. ÚSALA SIEMPRE " +
+                "que pregunten cuánto cuesta tener trabajadores, cuánto se paga de IMSS, INFONAVIT o ISN, o una proyección de " +
+                "contribuciones con nómina: no calcules cuotas a mano. Otras percepciones (puntualidad, asistencia, despensa, bono, " +
+                "comisiones, horas extra) SOLO si la persona las dijo; la herramienta dice cómo grava cada una (ISR, SBC, ISN). " +
+                "Si no dicen el giro ni la prima de riesgo, no la pases: usa la mínima de ley y lo explica. Si no dicen el salario, " +
+                "pregunta; «el mínimo» es minimo=true. por_mes=true solo si piden la proyección mes por mes.",
+                """
+                {"type":"object","properties":{
+                  "anio":{"type":"integer","minimum":2023,"maximum":2030},
+                  "estado":{"type":"string","maxLength":60,"description":"Estado del centro de trabajo (impuesto sobre nóminas)."},
+                  "zona":{"type":"string","enum":["general","frontera"]},
+                  "prima_riesgo":{"type":"number","exclusiveMinimum":0,"maximum":15,"description":"% de la empresa, si lo dieron."},
+                  "clase_riesgo":{"type":"string","enum":["I","II","III","IV","V"],"description":"Solo si se sabe la clase por el giro."},
+                  "salario_minimo":{"type":"number","exclusiveMinimum":0,"description":"Solo si dieron el del año y el sistema no lo tiene."},
+                  "uma_diaria":{"type":"number","exclusiveMinimum":0},
+                  "ingresos_anuales":{"type":"number","minimum":0,"description":"Para el porcentaje sobre ingresos."},
+                  "por_mes":{"type":"boolean"},
+                  "grupos":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","properties":{
+                    "puesto":{"type":"string","maxLength":60},
+                    "cuantos":{"type":"integer","minimum":1,"maximum":5000},
+                    "salario_diario":{"type":"number","exclusiveMinimum":0},
+                    "minimo":{"type":"boolean","description":"Gana el salario mínimo del año."},
+                    "antiguedad_anios":{"type":"number","minimum":0,"maximum":60},
+                    "dias_aguinaldo":{"type":"integer","minimum":15,"maximum":365},
+                    "prima_vacacional_pct":{"type":"number","minimum":25,"maximum":200},
+                    "mes_vacaciones":{"type":"integer","minimum":1,"maximum":12},
+                    "otras":{"type":"array","maxItems":10,"items":{"type":"object","properties":{
+                      "tipo":{"type":"string","enum":["puntualidad","asistencia","despensa","bono","comisiones","horas_extra","otra"]},
+                      "concepto":{"type":"string","maxLength":60},
+                      "importe_mensual":{"type":"number","minimum":0},
+                      "importe_anual":{"type":"number","minimum":0},
+                      "mes":{"type":"integer","minimum":1,"maximum":12},
+                      "horas_dobles_mes":{"type":"number","minimum":0,"maximum":60},
+                      "horas_triples_mes":{"type":"number","minimum":0,"maximum":20}},
+                      "required":["tipo"]}}},
+                    "required":["cuantos"]}}},
+                 "required":["anio","grupos"]}
+                """);
 
     private static readonly HerramientaDelModelo DeRevisarClaves = new(RevisarClaves,
                 "¿Está bien la clave SAT de una factura? Con uuid revisa todos los conceptos de esa factura de su bóveda " +
@@ -307,6 +372,7 @@ public class HerramientasDelAsistente : ITransientDependency
             DeRevisarClaves,
             DeGenerarArchivo,
             DeImpuestosEstatales,
+            DeProyectarNomina,
             new(BuscarOperaciones,
                 "Busca en las operaciones del cliente activo (cada una junta su factura, su pago y su control interno). Filtros " +
                 "opcionales: texto (proveedor o cliente, concepto, UUID o referencia del pago), terminos (varias palabras: trae las " +
@@ -460,6 +526,7 @@ public class HerramientasDelAsistente : ITransientDependency
             QuitarPersona => "Quitó el acceso a una persona",
             GenerarArchivo => null,
             ImpuestosEstatales => "Consultó los impuestos del estado",
+            ProyectarNomina => "Calculó la nómina con la calculadora del sistema",
             ConsultarLeyes => "Consultó la ley",
             ConsultarSentencias => "Consultó sentencias",
             ConciliarMes => "Concilió el banco",
@@ -552,7 +619,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public static bool EnAmbas(string nombre) => nombre is BuscarClaveSat or RevisarClaves or LeyesQueLeAplican;
 
     /// <remarks>Armar un archivo tampoco toca la base ni a un cliente: va con ellas.</remarks>
-    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or LeerLey or GenerarArchivo or ImpuestosEstatales;
+    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or LeerLey or GenerarArchivo or ImpuestosEstatales or ProyectarNomina;
 
     /// <summary>Formato, nombre y contenido de un archivo que pidió armar el asistente, con su cálculo y su documento formal.</summary>
     public static ArchivoPedidoAlAsistente ArchivoPedido(JsonElement entrada)
@@ -568,6 +635,31 @@ public class HerramientasDelAsistente : ITransientDependency
         return new ArchivoPedidoAlAsistente(formato, Opcional(entrada, "nombre"), contenido,
             formato == AuxiliarContable.Exportaciones.FormatoDeArchivo.Excel ? AuxiliarContable.Exportaciones.CalculoDeArchivo.Leer(entrada) : null,
             formato is AuxiliarContable.Exportaciones.FormatoDeArchivo.Pdf or AuxiliarContable.Exportaciones.FormatoDeArchivo.Word ? Opcional(entrada, "formal") : null);
+    }
+
+    private async Task<string> ProyeccionDeNominaAsync(JsonElement entrada)
+    {
+        var pedido = JsonNode.Parse(entrada.GetRawText())!.AsObject();
+        var porMes = pedido["por_mes"]?.GetValueKind() == JsonValueKind.True;
+        pedido.Remove("por_mes");
+        string json;
+        try
+        {
+            json = await _motor.ProyectarNominaAsync(pedido.ToJsonString());
+        }
+        catch (MotorFiscalNoDisponibleException ex) when (ex.Data["Codigo"] is 422)
+        {
+            throw new UserFriendlyException("Datos de la plantilla no válidos: " + (ex.Data["Detalle"] as string ?? "revisa salario y cuántos."));
+        }
+
+        // Mes por mes solo si lo pidieron: son doce renglones que cuestan tokens en cada vuelta.
+        var nodo = JsonNode.Parse(json)!.AsObject();
+        if (!porMes)
+        {
+            nodo.Remove("meses");
+        }
+
+        return nodo.ToJsonString(Json);
     }
 
     private async Task<string> EstatalesAsync(JsonElement entrada)
@@ -714,6 +806,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 SolicitudesPendientes => SolicitudesJson(await _solicitudes.GetPendientesDelDespachoAsync()),
                 GenerarArchivo => ArmarArchivo(uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
+                ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 LeerLey => await _motor.LeerLeyAsync(Texto(uso.Entrada, "clave"), Entero(uso.Entrada, "desde") ?? 0, 3,
                     Opcional(uso.Entrada, "articulo")),
                 TarifaIsr => await _motor.TarifaIsrAsync(
@@ -765,6 +858,10 @@ public class HerramientasDelAsistente : ITransientDependency
                     ConsultarSentencias => "La librería de sentencias no está disponible en este momento. Dilo así y no cites tesis de memoria.",
                     ConciliarMes => "El motor fiscal no responde en este momento: no se pudo conciliar. Dilo así.",
                     TarifaIsr => "La tarifa de ISR no está disponible en este momento. Dilo así y no la escribas de memoria.",
+                    ProyectarNomina => "La calculadora de nómina no responde en este momento. Dilo así y no calcules las cuotas a mano.",
+                    // El encuadre es una ayuda: sin él se sigue con las demás herramientas (decía «la consulta de leyes no
+                    // está disponible» y el modelo dejaba de buscar).
+                    EncuadrarPregunta => "El encuadre no respondió a tiempo. Sigue sin él: consulta las leyes y las herramientas que necesites.",
                     _ => "La consulta de leyes no está disponible en este momento. Dilo así y no respondas de memoria sobre lo que dice la ley.",
                 },
                 EsError: true);
@@ -949,6 +1046,10 @@ public class HerramientasDelAsistente : ITransientDependency
             // Avisos del motor: «parte 1 de 3» (leer el resto) y decretos que aún no entran en vigor.
             aviso = r.NotaDeVigencia,
             texto = r.Texto.Length > MaxCaracteresPorArticulo ? r.Texto[..MaxCaracteresPorArticulo] + " […]" : r.Texto,
+            // Del artículo largo, la parte que coincidió (la fracción XVIII del art. 25 de la LIF no cabía en el recorte).
+            parteQueCoincide = r.Texto.Length > MaxCaracteresPorArticulo && !string.IsNullOrWhiteSpace(r.Pasaje)
+                ? (r.Pasaje.Length > 4000 ? r.Pasaje[..4000] + " […]" : r.Pasaje)
+                : null,
         }), Json);
     }
 

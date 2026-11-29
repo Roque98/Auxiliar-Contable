@@ -153,6 +153,13 @@ public interface IMotorFiscal
     Task<string> EncuadrarPreguntaAsync(PerfilParaEncuadre perfil, string pregunta, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Proyección anual de una plantilla (motor: <c>/nomina/proyeccion</c>), sin IA: prestaciones de ley siempre, las demás
+    /// solo si se dan, SBC, ISR retenido, IMSS por ramo, SAR, INFONAVIT e ISN, mes por mes. Solo datos de la plantilla
+    /// (salarios, cuántos, estado): nada que identifique a nadie. El JSON del motor.
+    /// </summary>
+    Task<string> ProyectarNominaAsync(string entradaJson, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Claves SAT (c_ClaveProdServ) candidatas por cómo se llama el producto o servicio, con la unidad sugerida y si las
     /// actividades de la constancia (nombres, sin RFC) lo describen según el Anexo 6 RMF. El JSON del motor.
     /// </summary>
@@ -361,7 +368,11 @@ public record ResultadoDeLey(
     string? UltimaReformaDof,
     string? NotaDeVigencia,
     string? Url,
-    string Texto);
+    string Texto)
+{
+    /// <summary>De un artículo largo, la pieza que coincidió con la pregunta (el texto completo no cabe al recortarlo).</summary>
+    public string? Pasaje { get; init; }
+}
 
 /// <summary>El motor no está configurado, no responde o respondió con error.</summary>
 public class MotorFiscalNoDisponibleException : AbpException
@@ -477,6 +488,9 @@ public class MotorFiscalSinConfigurar : IMotorFiscal, ISingletonDependency
         throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
 
     public Task<string> EncuadrarPreguntaAsync(PerfilParaEncuadre perfil, string pregunta, CancellationToken cancellationToken = default) =>
+        throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
+
+    public Task<string> ProyectarNominaAsync(string entradaJson, CancellationToken cancellationToken = default) =>
         throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
 
     public Task<string> BuscarClavesAsync(string descripcion, IReadOnlyList<string> actividades, int cuantas = 8, CancellationToken cancellationToken = default) =>
