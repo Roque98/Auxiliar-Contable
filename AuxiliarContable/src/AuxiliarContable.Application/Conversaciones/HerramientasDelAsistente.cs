@@ -117,6 +117,15 @@ public class HerramientasDelAsistente : ITransientDependency
                 "GRÁFICA al pie del resumen con «grafica»: «pastel» para cómo se reparte un total (a dónde se van los ingresos; " +
                 "sin el total ni los porcentajes), «columnas» o «barras» para comparar importes, «lineas» o «columnas» con «hoja» y " +
                 "«renglones» para ver los meses. " +
+                "NÓMINA: si la calculaste con proyectar_nomina, NO copies sus cifras a mano: manda «calculo.nomina» con «entrada» " +
+                "(lo mismo que le diste a proyectar_nomina) y el sistema agrega el papel de trabajo CON FÓRMULAS: Datos de la nómina " +
+                "(salario, trabajadores, prima de riesgo, UMA, tasas: en amarillo), Percepciones (con lo gravado y exento de ISR, y " +
+                "renglones para escribir horas extra, bonos o premios de cualquier mes), ISR retenido, IMSS e INFONAVIT (con el SBC), " +
+                "ISN y Costo de la nómina; si cambian un dato, todo se recalcula. Los meses van plegados (se ve el anual) salvo " +
+                "«mes_por_mes»: true, que solo pones si pidieron el detalle por mes. En tu resumen y tus hojas (IVA, ISR del negocio) " +
+                "liga sus totales por id: nom_percepciones, nom_imss_patron, nom_retiro, nom_cesantia, nom_infonavit, nom_isn_mes, " +
+                "nom_costo, nom_isr (y nom_ingresos si diste ingresos_anuales); tus ids no empiezan con «nom». Sin resumen tuyo, va " +
+                "el de la nómina con su gráfica. " +
                 "Si una fórmula falla, te digo cuál; corrígela y vuelve a llamar. " +
                 "PDF O WORD FORMAL: «contenido» es el resumen tal cual de la conversación; en «formal» va, en hoja aparte, el " +
                 "documento formal listo para usarse (el finiquito o recibo para que la persona lo firme, una carta, un acuse): " +
@@ -135,7 +144,7 @@ public class HerramientasDelAsistente : ITransientDependency
                       "ref":{"type":"string","description":"El id del renglón de donde sale, o una cuenta con ids."},
                       "formato":{"type":"string","enum":["moneda","porcentaje","numero","entero","dias","factor","texto","fecha"]}},
                      "required":["concepto","ref"]}},
-                    "hojas":{"type":"array","minItems":1,"maxItems":10,"items":{"type":"object","properties":{
+                    "hojas":{"type":"array","maxItems":10,"items":{"type":"object","properties":{
                       "nombre":{"type":"string","maxLength":31},
                       "columnas":{"type":"array","minItems":2,"maxItems":13,"items":{"type":"string"},"description":"Solo para una hoja por meses: Enero…Diciembre."},
                       "renglones":{"type":"array","maxItems":200,"items":{"type":"object","properties":{
@@ -161,8 +170,12 @@ public class HerramientasDelAsistente : ITransientDependency
                       "conceptos":{"type":"array","items":{"type":"string"},"description":"Conceptos del resumen que van en la gráfica (tal cual); sin ella, los importes que no son total."},
                       "hoja":{"type":"string","description":"Solo para graficar los meses de una hoja con columnas."},
                       "renglones":{"type":"array","items":{"type":"string"},"description":"Con «hoja»: los ids de los renglones que van como series."}},
-                     "required":["tipo"]}},
-                   "required":["resumen","hojas"]}},
+                     "required":["tipo"]},
+                    "nomina":{"type":"object","description":"El papel de trabajo de la nómina con fórmulas, armado por el sistema.","properties":{
+                      "entrada":{"type":"object","description":"Lo mismo que le diste a proyectar_nomina (anio, estado, zona, prima_riesgo, ingresos_anuales, grupos…)."},
+                      "mes_por_mes":{"type":"boolean","description":"true solo si pidieron ver mes por mes: los meses quedan abiertos y la gráfica es por mes."}},
+                     "required":["entrada"]}},
+                   "description":"Lleva «hojas» y «resumen», o «nomina» (con o sin hojas propias)."}},
                  "required":["formato","contenido"]}
                 """);
 
@@ -764,9 +777,37 @@ public class HerramientasDelAsistente : ITransientDependency
         return Recortado(nodo.ToJsonString(Json));
     }
 
-    private static string ArmarArchivo(JsonElement entrada)
+    /// <summary>
+    /// El archivo que pidió el asistente. Si lleva el papel de trabajo de la nómina, el motor vuelve a proyectar la plantilla
+    /// (sin IA, siempre igual) y con eso se arman sus hojas con fórmulas.
+    /// </summary>
+    public async Task<AuxiliarContable.Exportaciones.ArchivoGenerado> GenerarArchivoAsync(JsonElement entrada)
     {
-        var archivo = ArchivoPedido(entrada).Generar();
+        var pedido = ArchivoPedido(entrada);
+        if (pedido.Calculo?.Nomina is { } nomina)
+        {
+            var e = JsonNode.Parse(nomina.EntradaJson)!.AsObject();
+            e.Remove("por_mes");
+            e.Remove("mes_por_mes");
+            string json;
+            try
+            {
+                json = await _motor.ProyectarNominaAsync(e.ToJsonString());
+            }
+            catch (MotorFiscalNoDisponibleException ex) when (ex.Data["Codigo"] is 422)
+            {
+                throw new UserFriendlyException("La entrada de «calculo.nomina» no es válida: " + (ex.Data["Detalle"] as string ?? "revisa salario y cuántos."));
+            }
+
+            pedido = pedido with { Calculo = pedido.Calculo.ConNomina(json) };
+        }
+
+        return pedido.Generar();
+    }
+
+    private async Task<string> ArmarArchivoAsync(JsonElement entrada)
+    {
+        var archivo = await GenerarArchivoAsync(entrada);
         return JsonSerializer.Serialize(new
         {
             listo = true,
@@ -874,7 +915,7 @@ public class HerramientasDelAsistente : ITransientDependency
                         Respuesta = Opcional(uso.Entrada, "respuesta"),
                     })]),
                 SolicitudesPendientes => SolicitudesJson(await _solicitudes.GetPendientesDelDespachoAsync()),
-                GenerarArchivo => ArmarArchivo(uso.Entrada),
+                GenerarArchivo => await ArmarArchivoAsync(uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),

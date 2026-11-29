@@ -262,7 +262,7 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
             var pedido = mensaje.ATurno().Bloques.OfType<BloqueDeUsoDeHerramienta>()
                              .FirstOrDefault(b => b.Id == uso && b.Nombre == HerramientasDelAsistente.GenerarArchivo)
                          ?? throw new EntityNotFoundException(typeof(MensajeDeConversacion), mensajeId);
-            archivo = HerramientasDelAsistente.ArchivoPedido(pedido.Entrada).Generar();
+            archivo = await _herramientas.GenerarArchivoAsync(pedido.Entrada);
         }
         else
         {
@@ -304,9 +304,9 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
 
         try
         {
-            return HerramientasDelAsistente.ArchivoPedido(turno.Entrada).Generar();
+            return await _herramientas.GenerarArchivoAsync(turno.Entrada);
         }
-        catch (UserFriendlyException)
+        catch (Exception ex) when (ex is UserFriendlyException or MotorFiscal.MotorFiscalNoDisponibleException)
         {
             return null;    // el que falló ya se corrigió en otra llamada o no se usa: la copia de la tabla
         }
