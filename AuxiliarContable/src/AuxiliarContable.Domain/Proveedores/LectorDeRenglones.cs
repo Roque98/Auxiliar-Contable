@@ -53,7 +53,7 @@ public class LectorDeRenglones : DomainService
             {
                 Logger.LogWarning("No se pudo leer el XML del documento {Id} para sus renglones: {Mensaje}", d.Id, ex.Message);
                 d.MarcarRenglonesLeidos(Clock.Now.ToUniversalTime());
-                await _documentos.UpdateAsync(d);
+                await _documentos.UpdateAsync(d, autoSave: true);
                 continue;
             }
 
@@ -63,12 +63,12 @@ public class LectorDeRenglones : DomainService
                     .Select(c => new RenglonDeCfdi(GuidGenerator.Create(), d.OrganizacionId, d.Id, cfdi.Cabecera, c)).ToList();
                 if (renglones.Count > 0)
                 {
-                    await _renglones.InsertManyAsync(renglones);
+                    await _renglones.InsertManyAsync(renglones, autoSave: true);
                 }
             }
 
             d.MarcarRenglonesLeidos(Clock.Now.ToUniversalTime());
-            await _documentos.UpdateAsync(d);
+            await _documentos.UpdateAsync(d, autoSave: true);
         }
 
         return pendientes.Count;
