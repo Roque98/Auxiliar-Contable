@@ -45,7 +45,8 @@ public class ListaSat69B : ISingletonDependency
             return registros.Count;     // un archivo cortado o una página de error: se queda la lista anterior
         }
 
-        _registros = registros.ToFrozenDictionary(r => r.Rfc);
+        // Un RFC puede venir varias veces (presunto en un oficio, definitivo en otro): se queda el más grave.
+        _registros = registros.GroupBy(r => r.Rfc).ToFrozenDictionary(g => g.Key, g => g.MinBy(r => Gravedad(r.Situacion))!);
         Corte = corte;
         BajadaUtc = bajadaUtc;
         Disponible = true;
@@ -62,6 +63,15 @@ public class ListaSat69B : ISingletonDependency
         "Desvirtuado" => ("informativo", "Estuvo en la lista de presuntos, pero desvirtuó la presunción ante el SAT."),
         "Sentencia Favorable" => ("informativo", "Estuvo en la lista, pero obtuvo una sentencia favorable."),
         _ => ("informativo", situacion),
+    };
+
+    private static int Gravedad(string situacion) => situacion switch
+    {
+        "Definitivo" => 0,
+        "Presunto" => 1,
+        "Sentencia Favorable" => 2,
+        "Desvirtuado" => 3,
+        _ => 4,
     };
 
     internal static (List<Registro> Registros, string? Corte) Leer(byte[] csv)

@@ -96,9 +96,12 @@ public class AnalisisDeProveedoresTests
         }
 
         csv.AppendLine("1201,ZZZ010101ZZZ,\"NOMBRE CON\nSALTO\",Desvirtuado,500");
+        // El mismo RFC dos veces (como en el listado real): cuenta el más grave
+        csv.AppendLine("1202,XX0000000001,\"EMPRESA 1, S.A. DE C.V.\",Definitivo,500-05");
         var lista = new ListaSat69B();
         lista.Disponible.ShouldBeFalse();
-        lista.Cargar(Encoding.Latin1.GetBytes(csv.ToString()), DateTime.UtcNow).ShouldBe(1201);
+        lista.Cargar(Encoding.Latin1.GetBytes(csv.ToString()), DateTime.UtcNow).ShouldBe(1202);
+        lista.Buscar("XX0000000001")!.Situacion.ShouldBe("Definitivo");
         lista.Corte.ShouldBe("31 de diciembre de 2025");
         lista.Buscar(" xx0000000002 ")!.Situacion.ShouldBe("Definitivo");
         lista.Buscar("XX0000000001")!.Nombre.ShouldBe("EMPRESA 1, S.A. DE C.V.");
