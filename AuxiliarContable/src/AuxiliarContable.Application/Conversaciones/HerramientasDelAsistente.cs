@@ -72,6 +72,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string GenerarArchivo = "generar_archivo";
     public const string ImpuestosEstatales = "impuestos_estatales";
     public const string ProyectarNomina = "proyectar_nomina";
+    public const string CalcularRecargos = "calcular_recargos";
     public const string BuscarEnMisLeyes = "buscar_en_mis_leyes";
     public const string PasarAMisLeyes = "pasar_a_mis_leyes";
 
@@ -220,6 +221,22 @@ public class HerramientasDelAsistente : ITransientDependency
                  "required":["anio","grupos"]}
                 """);
 
+    private static readonly HerramientaDelModelo DeCalcularRecargos = new(CalcularRecargos,
+                "Actualización (art. 17-A CFF) y recargos (art. 21 CFF) de impuestos que no se pagaron a tiempo, al día en que se " +
+                "pagarían, con la calculadora del sistema (INPC y tasa de recargos oficiales). Úsala para «¿cuánto pago si me " +
+                "atrasé?», «¿cuánto debo de mi IVA de marzo?». Por adeudo: concepto, importe histórico y fecha_limite (el día en " +
+                "que vencía, p. ej. el 17 del mes siguiente). fecha_pago vacía = hoy. No calcules recargos a mano.",
+                """
+                {"type":"object","properties":{
+                  "adeudos":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"object","properties":{
+                    "concepto":{"type":"string","maxLength":80},
+                    "importe":{"type":"number","exclusiveMinimum":0},
+                    "fecha_limite":{"type":"string","format":"date"}},
+                    "required":["importe","fecha_limite"]}},
+                  "fecha_pago":{"type":"string","format":"date"}},
+                 "required":["adeudos"]}
+                """);
+
     private static readonly HerramientaDelModelo DeRevisarClaves = new(RevisarClaves,
                 "¿Está bien la clave SAT de una factura? Con uuid revisa todos los conceptos de esa factura de su bóveda " +
                 "(emitida o recibida); sin uuid, los conceptos que te dé (clave, unidad, descripción). Señala inconsistencias: " +
@@ -282,7 +299,16 @@ public class HerramientasDelAsistente : ITransientDependency
         "\"contraparte_residencia\":{\"type\":\"string\",\"maxLength\":3,\"description\":\"MEX o clave del país\"}," +
         "\"disparadores\":{\"type\":\"array\",\"items\":{\"type\":\"string\",\"enum\":[" +
         string.Join(",", AuxiliarContable.Normativa.NormativaAppService.ListaDeDisparadores.Select(d => "\"" + d.Clave + "\"")) +
-        "]}}},\"required\":[\"descripcion\"]}";
+        "]}}," +
+        "\"supuesto\":{\"type\":\"object\",\"description\":\"El caso que plantea la persona cuando no es su perfil (o no hay cliente): " +
+        "lo que dé manda sobre el perfil.\",\"properties\":{" +
+        "\"tipo_persona\":{\"type\":\"string\",\"enum\":[\"fisica\",\"moral\"]}," +
+        "\"regimenes\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"Clave o nombre: 626 RESICO, 612, 601…\"}," +
+        "\"actividades\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}," +
+        "\"estado\":{\"type\":\"string\"}," +
+        "\"tiene_trabajadores\":{\"type\":\"boolean\"}," +
+        "\"ejercicio\":{\"type\":\"integer\",\"minimum\":2014,\"maximum\":2030}}}" +
+        "},\"required\":[\"descripcion\"]}";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -373,6 +399,7 @@ public class HerramientasDelAsistente : ITransientDependency
             DeGenerarArchivo,
             DeImpuestosEstatales,
             DeProyectarNomina,
+            DeCalcularRecargos,
             new(BuscarOperaciones,
                 "Busca en las operaciones del cliente activo (cada una junta su factura, su pago y su control interno). Filtros " +
                 "opcionales: texto (proveedor o cliente, concepto, UUID o referencia del pago), terminos (varias palabras: trae las " +
@@ -427,7 +454,11 @@ public class HerramientasDelAsistente : ITransientDependency
                 "que resolver (chispazos) con sus fuentes, los artículos que aplican y fragmentos de la ley. Úsala para orientar " +
                 "ANTES de operar: requisitos para deducir, retenciones, IVA, a nombre de quién facturar. Razona con lo que trae, " +
                 "cita ley y artículo, y pregunta lo que los chispazos dejan abierto. descripcion: qué, con quién, monto aproximado " +
-                "y cómo se pagaría. disparadores: solo los que la persona dijo o son obvios.",
+                "y cómo se pagaría. disparadores: los que la persona dijo y los que el caso implica aunque no los diga (pagar " +
+                "sueldos = trabajadores; cobrar en efectivo = efectivo; vender inmuebles, autos, joyas o arrendar = posible " +
+                "actividad_vulnerable). ÚSALA TAMBIÉN para un CASO o una PROYECCIÓN con varias contribuciones («si una persona " +
+                "física RESICO gana 5 millones y tiene 5 trabajadores…»): amarra todas las leyes que aplican, incluidas las que la " +
+                "persona no mencionó. Si el caso no es su perfil (o no hay cliente), pásalo en «supuesto».",
                 EsquemaDeAnalizarOperacion),
             DeTarifa,
             DeLeerLey,
@@ -527,6 +558,7 @@ public class HerramientasDelAsistente : ITransientDependency
             GenerarArchivo => null,
             ImpuestosEstatales => "Consultó los impuestos del estado",
             ProyectarNomina => "Calculó la nómina con la calculadora del sistema",
+            CalcularRecargos => "Calculó actualización y recargos",
             ConsultarLeyes => "Consultó la ley",
             ConsultarSentencias => "Consultó sentencias",
             ConciliarMes => "Concilió el banco",
@@ -616,10 +648,10 @@ public class HerramientasDelAsistente : ITransientDependency
     /// <summary>Las que solo consultan al motor (sin base ni cliente): sirven en las dos conversaciones y pueden correr a la vez.</summary>
     /// <summary>Las de claves SAT: en la cartera van sin la constancia de un cliente.</summary>
     /// <remarks>Las leyes de un lugar también: sin cliente, con el estado y el municipio que dijeron.</remarks>
-    public static bool EnAmbas(string nombre) => nombre is BuscarClaveSat or RevisarClaves or LeyesQueLeAplican;
+    public static bool EnAmbas(string nombre) => nombre is BuscarClaveSat or RevisarClaves or LeyesQueLeAplican or AnalizarOperacion;
 
     /// <remarks>Armar un archivo tampoco toca la base ni a un cliente: va con ellas.</remarks>
-    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or LeerLey or GenerarArchivo or ImpuestosEstatales or ProyectarNomina;
+    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or LeerLey or GenerarArchivo or ImpuestosEstatales or ProyectarNomina or CalcularRecargos;
 
     /// <summary>Formato, nombre y contenido de un archivo que pidió armar el asistente, con su cálculo y su documento formal.</summary>
     public static ArchivoPedidoAlAsistente ArchivoPedido(JsonElement entrada)
@@ -635,6 +667,44 @@ public class HerramientasDelAsistente : ITransientDependency
         return new ArchivoPedidoAlAsistente(formato, Opcional(entrada, "nombre"), contenido,
             formato == AuxiliarContable.Exportaciones.FormatoDeArchivo.Excel ? AuxiliarContable.Exportaciones.CalculoDeArchivo.Leer(entrada) : null,
             formato is AuxiliarContable.Exportaciones.FormatoDeArchivo.Pdf or AuxiliarContable.Exportaciones.FormatoDeArchivo.Word ? Opcional(entrada, "formal") : null);
+    }
+
+    private async Task<string> RecargosAsync(JsonElement entrada)
+    {
+        var adeudos = new List<AdeudoParaElMotor>();
+        foreach (var a in entrada.ValueKind == JsonValueKind.Object && entrada.TryGetProperty("adeudos", out var l) && l.ValueKind == JsonValueKind.Array
+                     ? l.EnumerateArray().Take(50) : [])
+        {
+            var limite = Opcional(a, "fecha_limite");
+            if (limite is null || !DateTime.TryParse(limite, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var fl))
+            {
+                throw new UserFriendlyException("Cada adeudo lleva «fecha_limite» como AAAA-MM-DD (el día en que debió pagarse).");
+            }
+
+            adeudos.Add(new AdeudoParaElMotor(Opcional(a, "concepto") ?? $"Adeudo {adeudos.Count + 1}", Decimal(a, "importe") ?? throw new UserFriendlyException("Cada adeudo lleva su «importe»."), fl.Date));
+        }
+
+        if (adeudos.Count == 0)
+        {
+            throw new UserFriendlyException("Pasa al menos un adeudo: concepto, importe y fecha_limite.");
+        }
+
+        DateTime? pago = Opcional(entrada, "fecha_pago") is { } fp
+            && DateTime.TryParse(fp, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
+            ? d.Date : null;
+        var r = await _motor.AccesoriosAsync(adeudos, pago);
+        return JsonSerializer.Serialize(new
+        {
+            fechaDePago = r.Pago,
+            tasaMensualDeRecargos = r.Tasa,
+            adeudos = r.Adeudos.Select(x => new
+            {
+                concepto = x.Clave, x.Importe, fechaLimite = x.Limite, x.Meses, factorDeActualizacion = x.Factor,
+                x.Actualizacion, x.Recargos, x.Total, x.Fundamento, aviso = string.IsNullOrWhiteSpace(x.Aviso) ? null : x.Aviso,
+            }),
+            total = r.Adeudos.Sum(x => x.Total),
+            nota = "Las multas (arts. 81-82 CFF) van aparte; si paga antes de que el SAT lo requiera, por omitir la declaración no hay multa (art. 73 CFF).",
+        }, Json);
     }
 
     private async Task<string> ProyeccionDeNominaAsync(JsonElement entrada)
@@ -807,6 +877,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 GenerarArchivo => ArmarArchivo(uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
+                CalcularRecargos => await RecargosAsync(uso.Entrada),
                 LeerLey => await _motor.LeerLeyAsync(Texto(uso.Entrada, "clave"), Entero(uso.Entrada, "desde") ?? 0, 3,
                     Opcional(uso.Entrada, "articulo")),
                 TarifaIsr => await _motor.TarifaIsrAsync(
@@ -828,7 +899,9 @@ public class HerramientasDelAsistente : ITransientDependency
                             : throw new UserFriendlyException("«fecha» va como AAAA-MM-DD.")
                         : null,
                     Opcional(uso.Entrada, "contraparte_tipo"), Opcional(uso.Entrada, "contraparte_residencia"),
-                    Lista(uso.Entrada, "disparadores")),
+                    Lista(uso.Entrada, "disparadores"),
+                    uso.Entrada.ValueKind == JsonValueKind.Object && uso.Entrada.TryGetProperty("supuesto", out var sup)
+                        && sup.ValueKind == JsonValueKind.Object ? sup : null),
                 ResumenDeCartera => await CarteraAsync(uso.Entrada),
                 CrearCliente => await CrearClienteAsync(uso.Entrada),
                 InvitarPersona => await InvitarAsync(organizacionId, uso.Entrada),

@@ -778,9 +778,19 @@ public class ConsultasDelAsistente : ITransientDependency
     /// ni nombre (<see cref="AnalizadorNormativo.PerfilAsync"/>); el modelo del chat lo razona.
     /// </summary>
     public async Task<string> AnalizarOperacionAsync(Guid organizacionId, string descripcion, DateTime? fecha,
-        string? contraparteTipo, string? contraparteResidencia, IReadOnlyList<string> disparadores)
+        string? contraparteTipo, string? contraparteResidencia, IReadOnlyList<string> disparadores, JsonElement? supuesto = null)
     {
-        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        // Sin cliente (la cartera) o con un caso que plantea la persona («si una persona física RESICO…»): el perfil sale
+        // del supuesto. Con cliente, lo que dé el supuesto manda sobre su perfil.
+        if (organizacionId != Guid.Empty)
+        {
+            await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        }
+        else if (supuesto is null)
+        {
+            throw new UserFriendlyException("Sin cliente, pasa en «supuesto» el caso: tipo de persona, régimen, estado, si tiene trabajadores.");
+        }
+
         descripcion = descripcion.Trim();
         if (descripcion.Length < 10)
         {
@@ -794,7 +804,14 @@ public class ConsultasDelAsistente : ITransientDependency
         }
 
         var conocidos = NormativaAppService.ListaDeDisparadores.Select(d => d.Clave).ToHashSet();
-        var perfil = await _normativa.PerfilAsync(organizacionId, fecha?.Year);
+        var perfil = organizacionId == Guid.Empty || (supuesto is { } s0 && s0.TryGetProperty("tipo_persona", out _))
+            ? await PerfilOVacioAsync(organizacionId, fecha?.Year)
+            : await _normativa.PerfilAsync(organizacionId, fecha?.Year);
+        if (supuesto is { } s)
+        {
+            AplicarSupuesto(perfil, s);
+        }
+
         var operacion = new OperacionParaNormativa
         {
             Descripcion = descripcion,
@@ -806,6 +823,61 @@ public class ConsultasDelAsistente : ITransientDependency
         };
 
         return Compactar(await _motor.ExpedienteNormativoAsync(perfil, operacion));
+    }
+
+    private async Task<PerfilParaNormativa> PerfilOVacioAsync(Guid organizacionId, int? ejercicio)
+    {
+        if (organizacionId == Guid.Empty)
+        {
+            return new PerfilParaNormativa { Ejercicio = ejercicio };
+        }
+
+        try
+        {
+            return await _normativa.PerfilAsync(organizacionId, ejercicio);
+        }
+        catch (UserFriendlyException)
+        {
+            return new PerfilParaNormativa { Ejercicio = ejercicio };   // sin perfil fiscal: basta el supuesto
+        }
+    }
+
+    private static void AplicarSupuesto(PerfilParaNormativa perfil, JsonElement s)
+    {
+        static List<string> Lista(JsonElement e, string n) => e.TryGetProperty(n, out var l) && l.ValueKind == JsonValueKind.Array
+            ? [.. l.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : x.ToString()).Where(x => x.Length > 0).Take(10)]
+            : [];
+        if (s.TryGetProperty("tipo_persona", out var t) && t.ValueKind == JsonValueKind.String)
+        {
+            perfil.TipoPersona = t.GetString() == "moral" ? "Persona moral" : "Persona física";
+            perfil.Nombre = null;
+        }
+
+        if (Lista(s, "regimenes") is { Count: > 0 } reg)
+        {
+            perfil.Regimenes = reg;
+        }
+
+        if (Lista(s, "actividades") is { Count: > 0 } act)
+        {
+            perfil.Actividades = act;
+        }
+
+        if (s.TryGetProperty("estado", out var e) && e.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(e.GetString()))
+        {
+            perfil.Estado = e.GetString()!.Trim();
+            perfil.CodigoPostal = null;
+        }
+
+        if (s.TryGetProperty("tiene_trabajadores", out var tt) && tt.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            perfil.TieneTrabajadores = tt.ValueKind == JsonValueKind.True ? "Sí" : "No";
+        }
+
+        if (s.TryGetProperty("ejercicio", out var ej) && ej.TryGetInt32(out var anio))
+        {
+            perfil.Ejercicio = anio;
+        }
     }
 
     /// <summary>

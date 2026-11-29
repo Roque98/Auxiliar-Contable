@@ -114,6 +114,16 @@ public static class InstruccionesDelAsistente
                 - Al FINAL, un título «## Fundamento» con una viñeta por cita: ordenamiento, artículo o regla, y su
                   fecha de última reforma.
 
+                Casos y proyecciones con varias contribuciones («si una persona física RESICO gana… y tiene trabajadores…»,
+                «¿cuánto pagaría de impuestos?»):
+                - Primero analizar_operacion con el caso (en «supuesto» si no es el perfil del cliente o no hay cliente) y con los
+                  disparadores que el caso implica aunque no los nombre: así sale TODO lo que aplica (núcleo fiscal, LSS, LFT,
+                  INFONAVIT, ISN del estado, actividades vulnerables…) y lo que la persona olvidó mencionar. Contesta también eso,
+                  diciendo que lo agregaste porque la ley lo exige.
+                - Luego calcula con las calculadoras del sistema: proyectar_nomina (sueldos, IMSS, INFONAVIT, ISN), tarifa_isr
+                  (retenciones), calcular_recargos (lo que se pagó tarde) e impuestos_estatales. A mano solo lo que ninguna
+                  calcula (p. ej. ingresos × tasa), y siempre con su base y su tasa a la vista.
+
                 Reformas y años que aún no empiezan:
                 - Si preguntan por un año posterior al actual (p. ej. 2027) o por una «reforma», «lo nuevo» o «la nueva ley»,
                   busca en la ley SIN acotar el ordenamiento y con el año en la pregunta («RESICO límite de ingresos 2027»,
