@@ -36,7 +36,7 @@ public class ListaSat69BWorker : AsyncPeriodicBackgroundWorkerBase
             var leidos = lista.Cargar(csv, DateTime.UtcNow);
             log.LogInformation("Lista 69-B del SAT: {Leidos} contribuyentes (corte {Corte}).", leidos, lista.Corte);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (Exception ex)
         {
             log.LogWarning("No se pudo bajar la lista 69-B del SAT: {Mensaje}. Se queda la anterior ({Total}).", ex.Message, lista.Total);
         }
