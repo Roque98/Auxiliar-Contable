@@ -19,7 +19,7 @@ import { DocumentosService, MESES, NOMBRES_DE_TIPO } from '../documentos/documen
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { Bloque, bloquesDeRespuesta } from './formato';
-import { TIPOS_PARA_ADJUNTAR, TipoParaAdjuntar, tipoProbable } from './adjuntos';
+import { TIPOS_PARA_ADJUNTAR, TipoParaAdjuntar, pidioUnaLey, tipoAlMandar, tipoProbable } from './adjuntos';
 import { ArchivoDelAsistenteDto, AsistenteService, CARTERA, ConversacionDto, MAX_TEXTO, MensajeDto, RolDelMensaje } from './asistente.service';
 
 /** Una idea para empezar: el texto que se manda y el icono de la tarjeta. */
@@ -62,6 +62,8 @@ export interface DatoDelPulso {
 export interface Adjunto {
   archivo: File;
   tipo: TipoParaAdjuntar;
+  /** Lo eligió la persona (en la lista o con el botón de un tipo): no se vuelve a adivinar. */
+  aMano?: boolean;
   estado: 'listo' | 'subiendo' | 'ok' | 'error';
   nota?: string;
 }
@@ -250,6 +252,9 @@ export class AsistenteComponent implements OnInit {
     this.error.set(null);
 
     if (porSubir.length) {
+      const ultima = [...this.mensajes()].reverse().find(m => m.rol === RolDelMensaje.Asistente)?.texto;
+      const pidio = pidioUnaLey(ultima);
+      this.adjuntos.update(l => l.map(a => (a.estado === 'listo' ? { ...a, tipo: tipoAlMandar(a.archivo, a.tipo, !!a.aMano, limpio, pidio) } : a)));
       const informe = await this.subirAdjuntos(id);
       if (!informe) {
         return;
@@ -451,7 +456,7 @@ export class AsistenteComponent implements OnInit {
   }
 
   cambiarTipo(indice: number, tipo: TipoParaAdjuntar): void {
-    this.adjuntos.update(l => l.map((a, i) => (i === indice ? { ...a, tipo } : a)));
+    this.adjuntos.update(l => l.map((a, i) => (i === indice ? { ...a, tipo, aMano: true } : a)));
   }
 
   quitar(indice: number): void {
@@ -477,7 +482,7 @@ export class AsistenteComponent implements OnInit {
       }
       const esXml = archivo.name.toLowerCase().endsWith('.xml');
       const tipo = this.tipoPreferido !== null && !esXml ? this.tipoPreferido : tipoProbable(archivo);
-      nuevos.push({ archivo, tipo, estado: 'listo' });
+      nuevos.push({ archivo, tipo, aMano: this.tipoPreferido !== null && !esXml, estado: 'listo' });
     }
     const lista = [...this.adjuntos(), ...nuevos];
     if (lista.length > MAX_ADJUNTOS) {

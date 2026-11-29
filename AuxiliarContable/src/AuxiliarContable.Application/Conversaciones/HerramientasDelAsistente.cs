@@ -349,7 +349,10 @@ public class HerramientasDelAsistente : ITransientDependency
                 "Pasa a «Mis leyes» una ley estatal o reglamento municipal en PDF que la persona te mandó por el chat (con el clip), " +
                 "para que se lea y la puedas consultar con buscar_en_mis_leyes. «archivo»: el nombre del PDF tal como llegó. Di de " +
                 "qué estado y, si es municipal, de qué municipio (los de la plática; si no los sabes, pregúntalos). «materia»: de qué " +
-                "trata (anuncios, protección civil, hacienda…). Úsala cuando te manden un PDF que es una ley o un reglamento.",
+                "trata (anuncios, protección civil, hacienda…). Úsala cuando te manden un PDF que es una ley o un reglamento, AUNQUE " +
+                "al subirlo diga «estado de cuenta» u «otro» (el clip adivina el tipo por el nombre del archivo): la herramienta " +
+                "corrige el tipo. También sirve con un PDF que mandó antes en la plática. Nunca digas que no pudiste pasarlo sin " +
+                "haberla llamado; si falla, di el motivo que te dio.",
                 """{"type":"object","properties":{"archivo":{"type":"string","minLength":2,"maxLength":255},"ambito":{"type":"string","enum":["estatal","municipal"]},"estado":{"type":"string","minLength":2,"maxLength":60},"municipio":{"type":"string","minLength":2,"maxLength":80},"materia":{"type":"string","maxLength":60}},"required":["archivo","ambito","estado"]}"""),
             new(AnalizarOperacion,
                 "Arma lo que hay que revisar de una operación que el cliente PIENSA hacer o ya hizo («voy a comprar una camioneta», " +

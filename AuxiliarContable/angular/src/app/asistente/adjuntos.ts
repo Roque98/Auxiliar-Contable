@@ -33,3 +33,28 @@ export function tipoProbable(archivo: File): TipoParaAdjuntar {
   }
   return TipoDeDocumento.EstadoDeCuenta;
 }
+
+const HABLA_DE_LEY = /(^|[^a-záéíóúñ])(ley|leyes|reglamento|reglamentos|bando|gaceta|c[oó]digo|peri[oó]dico oficial|mis leyes)([^a-záéíóúñ]|$)/;
+
+/**
+ * Al mandar: si el clip adivinó por el nombre (un PDF «RCONSZCMO.pdf» sale como estado de cuenta) pero el mensaje dice que
+ * es una ley o un reglamento, o el asistente acaba de pedir uno, se manda como ley. Lo que la persona eligió a mano no cambia.
+ */
+export function tipoAlMandar(archivo: File, tipo: TipoParaAdjuntar, aMano: boolean, texto: string, pidioLey: boolean): TipoParaAdjuntar {
+  const esPdf = archivo.type === 'application/pdf' || archivo.name.toLowerCase().endsWith('.pdf');
+  if (aMano || !esPdf || (tipo !== TipoDeDocumento.EstadoDeCuenta && tipo !== TipoDeDocumento.Otro)) {
+    return tipo;
+  }
+  if (HABLA_DE_LEY.test(texto.toLowerCase())) {
+    return TipoDeDocumento.LeyLocal;
+  }
+  // Si el asistente pidió el reglamento y el nombre no dice que sea de un banco.
+  const deBanco = /estado|edo|cuenta|banc|bbva|banorte|santander|hsbc|banamex|scotia/.test(archivo.name.toLowerCase());
+  return pidioLey && !deBanco ? TipoDeDocumento.LeyLocal : tipo;
+}
+
+/** ¿La última respuesta del asistente pidió una ley o reglamento? */
+export function pidioUnaLey(ultimaRespuesta: string | undefined): boolean {
+  const t = (ultimaRespuesta ?? '').toLowerCase();
+  return /reglamento|ley de |bando/.test(t) && /m[aá]nd|p[aá]sa|clip|sube|«mis leyes»|mis leyes/.test(t);
+}

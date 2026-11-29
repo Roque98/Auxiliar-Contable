@@ -715,6 +715,20 @@ public class ConsultasDelAsistente : ITransientDependency
             throw new UserFriendlyException("La ley tiene que ser PDF (el que publica el periódico oficial, la gaceta o el municipio).");
         }
 
+        // Si el clip lo tomó por estado de cuenta (u otro), se corrige: si no, contaría como estado de cuenta del mes y
+        // la conciliación lo buscaría.
+        if (doc.Tipo == AuxiliarContable.Documentos.TipoDeDocumento.Cfdi)
+        {
+            throw new UserFriendlyException($"«{doc.NombreOriginal}» es una factura, no una ley.");
+        }
+
+        var reclasificado = doc.Tipo != AuxiliarContable.Documentos.TipoDeDocumento.LeyLocal;
+        if (reclasificado)
+        {
+            doc.Reclasificar(AuxiliarContable.Documentos.TipoDeDocumento.LeyLocal);
+            await _documentos.UpdateAsync(doc, autoSave: true);
+        }
+
         if (await _misLeyes.FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId && x.Sha256 == doc.Sha256) is { } ya)
         {
             return JsonSerializer.Serialize(new { listo = true, yaEstaba = true, ley = ya.Titulo ?? ya.NombreDelArchivo, lectura = Lectura(ya.Lectura) }, Json);
@@ -730,7 +744,8 @@ public class ConsultasDelAsistente : ITransientDependency
             ambito = amb == AmbitoDeLey.Municipal ? "municipal" : "estatal",
             lugar = mun ?? edo,
             lectura = Lectura(ley.Lectura),
-            nota = "Quedó en «Mis leyes». Se lee sola en unos minutos; cuando esté lista, búscala con buscar_en_mis_leyes.",
+            nota = "Quedó en «Mis leyes». Se lee sola en unos minutos; cuando esté lista, búscala con buscar_en_mis_leyes." +
+                   (reclasificado ? " Se había subido con otro tipo (p. ej. estado de cuenta): ya quedó como ley o reglamento." : ""),
         }, Json);
     }
 

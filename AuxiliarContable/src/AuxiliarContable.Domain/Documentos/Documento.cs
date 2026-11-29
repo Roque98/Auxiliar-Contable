@@ -83,6 +83,24 @@ public class Documento : FullAuditedAggregateRoot<Guid>
         Estado = EstadoDeDocumento.Recibido;
     }
 
+    /// <summary>
+    /// Corrige el tipo con que se subió (p. ej. un reglamento que el clip tomó por estado de cuenta). Un CFDI no cambia:
+    /// su tipo sale del XML, no de una suposición.
+    /// </summary>
+    public void Reclasificar(TipoDeDocumento tipo)
+    {
+        if (Tipo == TipoDeDocumento.Cfdi || tipo == TipoDeDocumento.Cfdi)
+        {
+            throw new BusinessException("Documentos:CfdiNoSeReclasifica");
+        }
+
+        if (Tipo != tipo)
+        {
+            Tipo = tipo;
+            FechaDelDocumento = tipo == TipoDeDocumento.EstadoDeCuenta ? FechaDelDocumento : null;
+        }
+    }
+
     public void FecharEn(DateTime fecha) => FechaDelDocumento = fecha;
 
     public void GuardarAnalisis(string json, DateTime utc)

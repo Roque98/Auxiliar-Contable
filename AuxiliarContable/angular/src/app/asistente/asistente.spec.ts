@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TipoDeDocumento } from '../documentos/tipos';
-import { tipoProbable } from './adjuntos';
+import { pidioUnaLey, tipoAlMandar, tipoProbable } from './adjuntos';
 
 const archivo = (nombre: string, tipo = '') => new File(['x'], nombre, { type: tipo });
 
@@ -29,5 +29,29 @@ describe('tipoProbable (qué es lo que adjuntaron al chat)', () => {
   it('una foto sin más pistas es ticket; un PDF sin pistas, estado de cuenta', () => {
     expect(tipoProbable(archivo('IMG_2041.jpg', 'image/jpeg'))).toBe(TipoDeDocumento.Ticket);
     expect(tipoProbable(archivo('documento.pdf', 'application/pdf'))).toBe(TipoDeDocumento.EstadoDeCuenta);
+  });
+});
+
+describe('tipoAlMandar (lo que dice el mensaje corrige lo que adivinó el nombre)', () => {
+  const pdf = archivo('RCONSZCMO.pdf', 'application/pdf');
+
+  it('un PDF de nombre críptico va como ley si el mensaje dice que es un reglamento', () => {
+    expect(tipoProbable(pdf)).toBe(TipoDeDocumento.EstadoDeCuenta);
+    expect(tipoAlMandar(pdf, TipoDeDocumento.EstadoDeCuenta, false, 'Este es el reglamento de construcción de Zacatepec', false))
+      .toBe(TipoDeDocumento.LeyLocal);
+  });
+
+  it('o si el asistente acababa de pedir el reglamento, salvo que el nombre diga banco', () => {
+    expect(tipoAlMandar(pdf, TipoDeDocumento.EstadoDeCuenta, false, '', true)).toBe(TipoDeDocumento.LeyLocal);
+    expect(tipoAlMandar(archivo('BBVA octubre.pdf', 'application/pdf'), TipoDeDocumento.EstadoDeCuenta, false, '', true))
+      .toBe(TipoDeDocumento.EstadoDeCuenta);
+    expect(pidioUnaLey('Ocupo el Reglamento de Construcción de Zacatepec. Me lo puedes mandar aquí con el clip.')).toBe(true);
+    expect(pidioUnaLey('Tu ISR del mes es de $1,200.')).toBe(false);
+  });
+
+  it('lo elegido a mano, las fotos y un estado de cuenta sin pistas no cambian', () => {
+    expect(tipoAlMandar(pdf, TipoDeDocumento.EstadoDeCuenta, true, 'el reglamento', true)).toBe(TipoDeDocumento.EstadoDeCuenta);
+    expect(tipoAlMandar(archivo('foto.jpg', 'image/jpeg'), TipoDeDocumento.Ticket, false, 'el reglamento', true)).toBe(TipoDeDocumento.Ticket);
+    expect(tipoAlMandar(pdf, TipoDeDocumento.EstadoDeCuenta, false, 'aquí va el de octubre', false)).toBe(TipoDeDocumento.EstadoDeCuenta);
   });
 });
