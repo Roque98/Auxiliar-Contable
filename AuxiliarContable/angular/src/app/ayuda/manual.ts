@@ -192,6 +192,7 @@ export const SECCIONES: Seccion[] = [
           'Toca un rubro (Bancos, Proveedores, Inventarios…) para ver sus cuentas; toca una cuenta para ver de quién es el saldo y sus pólizas; toca una póliza para ver la factura y su porqué.',
           'En Proveedores, toca uno para abrir su ficha: qué le compras (mercancía o materia prima, gasto, activo fijo), cuánto, qué parte es a crédito, en cuántos días le pagas, cuánto le debes por antigüedad (0-30, 31-60, 61-90 y más de 90 días), sus compras y pagos de los últimos 12 meses y si está en la lista 69-B del SAT.',
           'La pestaña «Proveedores» los ordena por compras del año y dice cuánto pesa cada uno en tus compras.',
+          'La pestaña «Precios» trae cada producto que compras (de los conceptos de tus facturas): su precio por unidad sin IVA, cuánto subió en el año, qué proveedor te lo da más barato y cuánto habrías ahorrado con él. Si al menos tres clientes del despacho compran lo mismo, te dice si pagas más o menos que ellos, sin decir quiénes son.',
         ],
         nota: 'Todo sale de las pólizas que genera el despacho: si falta un mes o los saldos de apertura, te lo avisa. La lista 69-B es la que publica el SAT y se revisa cada día.',
       },

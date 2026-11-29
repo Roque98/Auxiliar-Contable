@@ -1,13 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using AuxiliarContable.Boveda;
 using AuxiliarContable.Contabilidad;
+using AuxiliarContable.Documentos;
+using AuxiliarContable.PerfilesFiscales;
 using AuxiliarContable.MiNegocio;
 using AuxiliarContable.MotorFiscal;
 using AuxiliarContable.Organizaciones;
 using Shouldly;
+using Volo.Abp.Content;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Guids;
@@ -105,6 +111,36 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         ficha.Antiguedad.Sum(t => t.Importe).ShouldBe(5800m);
         ficha.Operaciones.Select(o => o.Tipo).ShouldBe(["pago", "compra"]);
         ficha.Clasificacion.ShouldHaveSingleItem().Cuentas.ShouldHaveSingleItem().ShouldStartWith("115.01");
+    }
+
+    private const string RfcCliente = "TMN010101AB1";
+
+    private Task SubirCompraAsync(string uuid, string emisor, decimal cantidad, decimal precio) =>
+        ComoAsync(Usuario, () => GetRequiredService<IBovedaAppService>().SubirAsync(_cliente, TipoDeDocumento.Cfdi,
+            new RemoteStreamContent(new MemoryStream(Encoding.UTF8.GetBytes(
+                $"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="{Dia:yyyy-MM-dd}T10:00:00" Total="{cantidad * precio * 1.16m}" TipoDeComprobante="I"><cfdi:Emisor Rfc="{emisor}" Nombre="PROVEEDOR {emisor[..3]}"/><cfdi:Receptor Rfc="{RfcCliente}" Nombre="TIENDA"/><cfdi:Conceptos><cfdi:Concepto ClaveProdServ="31161500" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Tornillo" Cantidad="{cantidad}" ValorUnitario="{precio}" Importe="{cantidad * precio}"/></cfdi:Conceptos><cfdi:Complemento><tfd:TimbreFiscalDigital UUID="{uuid}"/></cfdi:Complemento></cfdi:Comprobante>""")),
+                uuid + ".xml", "application/xml"),
+            Dia.Year, Dia.Month));
+
+    [Fact]
+    public async Task Compara_el_precio_del_mismo_producto_entre_proveedores()
+    {
+        await ComoAsync(Administrador, () => GetRequiredService<IPerfilFiscalAppService>().ResponderAsync(_cliente,
+            new ResponderDatoDelPerfilDto { Campo = CamposDelPerfil.Rfc, Valor = RfcCliente }));
+        await SubirCompraAsync("7A9619FF-8B86-D011-B42D-00C04FC96501", Proveedor, 100, 12m);
+        await SubirCompraAsync("7A9619FF-8B86-D011-B42D-00C04FC96502", "BBB010101BBB", 100, 10m);
+
+        var p = await ComoAsync(Usuario, () => _negocio.GetPreciosAsync(_cliente, Dia.Year, Dia.Month, null));
+        p.HayRenglones.ShouldBeTrue();
+        var tornillo = p.Productos.ShouldHaveSingleItem();
+        (tornillo.Clave, tornillo.Cantidad, tornillo.Promedio).ShouldBe(("31161500", 200m, 11m));
+        tornillo.Proveedores.First(x => x.ElMejor).Rfc.ShouldBe("BBB010101BBB");
+        p.AhorroPosible.ShouldBe(200m);                    // (12 − 10) × 100
+        tornillo.Referencia.ShouldBeNull();                // no hay otros tres clientes
+
+        var delProveedor = await ComoAsync(Usuario, () => _negocio.GetPreciosAsync(_cliente, Dia.Year, Dia.Month, Proveedor));
+        delProveedor.Productos.ShouldHaveSingleItem();
+        (await ComoAsync(Usuario, () => _negocio.GetPreciosAsync(_cliente, Dia.Year, Dia.Month, "ZZZ010101ZZZ"))).Productos.ShouldBeEmpty();
     }
 
     [Fact]

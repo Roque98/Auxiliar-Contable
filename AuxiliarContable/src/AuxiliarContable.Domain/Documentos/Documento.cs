@@ -61,6 +61,11 @@ public class Documento : FullAuditedAggregateRoot<Guid>
 
     public bool Cancelada => string.Equals(EstatusSat, "Cancelado", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Cuándo se leyeron sus conceptos a la tabla de renglones (precios por producto); null si falta.</summary>
+    public DateTime? RenglonesLeidosUtc { get; protected set; }
+
+    public void MarcarRenglonesLeidos(DateTime utc) => RenglonesLeidosUtc = utc;
+
     protected Documento()
     {
     }

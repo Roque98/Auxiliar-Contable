@@ -55,6 +55,7 @@ public class AuxiliarContableDbContext :
     public DbSet<Privacidad.ConsentimientoDePrivacidad> ConsentimientosDePrivacidad { get; set; }
 
     public DbSet<Documento> Documentos { get; set; }
+    public DbSet<Proveedores.RenglonDeCfdi> RenglonesDeCfdi { get; set; }
 
     public DbSet<PerfilFiscal> PerfilesFiscales { get; set; }
 
@@ -306,6 +307,32 @@ public class AuxiliarContableDbContext :
             b.Property(x => x.EstatusSat).HasMaxLength(DocumentoConsts.MaxEstatusSatLength);
             // Por UUID: lo que baja el Descargador 1 solo entra si el cliente no lo tenía.
             b.HasIndex(x => new { x.OrganizacionId, x.Uuid });
+        });
+
+        // AppRenglonesDeCfdi: los conceptos de cada CFDI (precio por producto, «Mi negocio»).
+        builder.Entity<Proveedores.RenglonDeCfdi>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "RenglonesDeCfdi", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Uuid).HasMaxLength(DocumentoConsts.UuidLength);
+            b.Property(x => x.TipoDeComprobante).HasMaxLength(2);
+            b.Property(x => x.EmisorRfc).HasMaxLength(13);
+            b.Property(x => x.EmisorNombre).HasMaxLength(Proveedores.RenglonDeCfdi.MaxNombre);
+            b.Property(x => x.ReceptorRfc).HasMaxLength(13);
+            b.Property(x => x.Moneda).HasMaxLength(5);
+            b.Property(x => x.ClaveProdServ).HasMaxLength(10);
+            b.Property(x => x.ClaveUnidad).HasMaxLength(5);
+            b.Property(x => x.Unidad).HasMaxLength(30);
+            b.Property(x => x.Descripcion).HasMaxLength(Proveedores.RenglonDeCfdi.MaxDescripcion);
+            b.Property(x => x.Cantidad).HasPrecision(18, 6);
+            b.Property(x => x.ValorUnitario).HasPrecision(18, 6);
+            b.Property(x => x.Importe).HasPrecision(18, 2);
+            b.Property(x => x.Descuento).HasPrecision(18, 2);
+            b.Property(x => x.TipoDeCambio).HasPrecision(18, 6);
+            b.HasIndex(x => new { x.OrganizacionId, x.ReceptorRfc, x.Fecha });
+            b.HasIndex(x => new { x.OrganizacionId, x.EmisorRfc });
+            b.HasIndex(x => new { x.ClaveProdServ, x.ClaveUnidad, x.Fecha });
+            b.HasIndex(x => x.DocumentoId);
         });
 
         // AppImpuestosDelMes: el pago provisional al día de cada mes (JSON del motor sin el Excel).

@@ -19,6 +19,85 @@ public interface IMiNegocioAppService : IApplicationService
     Task<ProveedoresDto> GetProveedoresAsync(Guid organizacionId, int anio, int mes);
 
     Task<FichaDeProveedorDto> GetProveedorAsync(Guid organizacionId, int anio, int mes, string rfc);
+
+    /// <summary>
+    /// El precio de cada producto comprado en los doce meses al cierre del mes (de los conceptos de los CFDI recibidos):
+    /// por proveedor, en el tiempo y contra la referencia anónima de otros clientes del despacho. Con <paramref name="rfc"/>,
+    /// solo los productos que se le compran a ese proveedor (comparados con los demás).
+    /// </summary>
+    Task<PreciosDto> GetPreciosAsync(Guid organizacionId, int anio, int mes, string? rfc);
+}
+
+public class PreciosDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public string Desde { get; set; } = "";
+    public string Hasta { get; set; } = "";
+    public string? Rfc { get; set; }
+
+    /// <summary>Si hay conceptos de facturas recibidas en el periodo (sin ellos no hay precios que comparar).</summary>
+    public bool HayRenglones { get; set; }
+
+    /// <summary>Lo que se habría ahorrado comprando cada producto al mejor precio que ya se consiguió con otro proveedor.</summary>
+    public decimal AhorroPosible { get; set; }
+
+    /// <summary>Cuántos clientes distintos hacen falta para dar la referencia anónima.</summary>
+    public int MinimoDeClientes { get; set; }
+
+    public List<ProductoCompradoDto> Productos { get; set; } = [];
+    public bool ProductosRecortados { get; set; }
+    public List<string> Avisos { get; set; } = [];
+}
+
+public class ProductoCompradoDto
+{
+    public string Clave { get; set; } = "";
+    public string ClaveUnidad { get; set; } = "";
+    public string Unidad { get; set; } = "";
+    public string Descripcion { get; set; } = "";
+    public decimal Cantidad { get; set; }
+    public decimal Total { get; set; }
+
+    /// <summary>Precio unitario promedio (ponderado por cantidad), sin IVA y con descuentos.</summary>
+    public decimal Promedio { get; set; }
+    public decimal Minimo { get; set; }
+    public decimal Maximo { get; set; }
+    public decimal Primero { get; set; }
+    public decimal Ultimo { get; set; }
+    public string PrimeraFecha { get; set; } = "";
+    public string UltimaFecha { get; set; } = "";
+
+    /// <summary>% del primer al último precio del periodo.</summary>
+    public decimal Variacion { get; set; }
+
+    public decimal AhorroPosible { get; set; }
+    public List<PrecioDeProveedorDto> Proveedores { get; set; } = [];
+    public ReferenciaDePrecioDto? Referencia { get; set; }
+}
+
+public class PrecioDeProveedorDto
+{
+    public string Rfc { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public decimal Cantidad { get; set; }
+    public decimal Total { get; set; }
+    public decimal Promedio { get; set; }
+    public decimal Ultimo { get; set; }
+    public string UltimaFecha { get; set; } = "";
+    public bool ElMejor { get; set; }
+}
+
+/// <summary>Lo que pagan otros clientes del despacho por el mismo producto: solo números, nunca quiénes.</summary>
+public class ReferenciaDePrecioDto
+{
+    public int Clientes { get; set; }
+    public decimal Mediana { get; set; }
+    public decimal P25 { get; set; }
+    public decimal P75 { get; set; }
+
+    /// <summary>arriba (más caro que 3 de cada 4), en_rango o abajo.</summary>
+    public string Comparacion { get; set; } = "";
 }
 
 public class BalanceGeneralDto

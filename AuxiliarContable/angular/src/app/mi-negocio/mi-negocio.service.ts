@@ -87,6 +87,40 @@ export interface FichaDeProveedorDto extends ProveedorResumenDto {
   avisos: string[];
 }
 
+export interface ProductoCompradoDto {
+  clave: string;
+  claveUnidad: string;
+  unidad: string;
+  descripcion: string;
+  cantidad: number;
+  total: number;
+  promedio: number;
+  minimo: number;
+  maximo: number;
+  primero: number;
+  ultimo: number;
+  primeraFecha: string;
+  ultimaFecha: string;
+  variacion: number;
+  ahorroPosible: number;
+  proveedores: { rfc: string; nombre: string; cantidad: number; total: number; promedio: number; ultimo: number; ultimaFecha: string; elMejor: boolean }[];
+  referencia?: { clientes: number; mediana: number; p25: number; p75: number; comparacion: 'arriba' | 'en_rango' | 'abajo' } | null;
+}
+
+export interface PreciosDto {
+  anio: number;
+  mes: number;
+  desde: string;
+  hasta: string;
+  rfc?: string | null;
+  hayRenglones: boolean;
+  ahorroPosible: number;
+  minimoDeClientes: number;
+  productos: ProductoCompradoDto[];
+  productosRecortados: boolean;
+  avisos: string[];
+}
+
 /** «Mi negocio»: el balance general vivo y la ficha de cada proveedor. */
 @Injectable({ providedIn: 'root' })
 export class MiNegocioService {
@@ -100,6 +134,14 @@ export class MiNegocioService {
 
   proveedores(organizacionId: string, anio: number, mes: number): Observable<ProveedoresDto> {
     return this.rest.request<void, ProveedoresDto>({ method: 'GET', url: `${this.base}/proveedores/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  precios(organizacionId: string, anio: number, mes: number, rfc?: string | null): Observable<PreciosDto> {
+    const params: Record<string, string | number> = { anio, mes };
+    if (rfc) {
+      params['rfc'] = rfc;
+    }
+    return this.rest.request<void, PreciosDto>({ method: 'GET', url: `${this.base}/precios/${organizacionId}`, params }, this.api);
   }
 
   proveedor(organizacionId: string, anio: number, mes: number, rfc: string): Observable<FichaDeProveedorDto> {

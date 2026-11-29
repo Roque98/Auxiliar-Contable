@@ -7,14 +7,14 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { BalanceGeneralDto, FichaDeProveedorDto, MiNegocioService, ProveedoresDto } from './mi-negocio.service';
+import { BalanceGeneralDto, FichaDeProveedorDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
 
-type Pestana = 'balance' | 'proveedores';
+type Pestana = 'balance' | 'proveedores' | 'precios';
 
 /** Un paso de la bajada: una cuenta, un proveedor o una factura. */
 type Nivel =
   | { tipo: 'cuenta'; nombre: string; cuenta: CuentaContableDto }
-  | { tipo: 'proveedor'; nombre: string; ficha: FichaDeProveedorDto }
+  | { tipo: 'proveedor'; nombre: string; ficha: FichaDeProveedorDto; precios?: PreciosDto | null }
   | { tipo: 'factura'; nombre: string; factura: FacturaExplicadaDto };
 
 /**
@@ -47,6 +47,7 @@ export class MiNegocioComponent implements OnInit {
   readonly pestana = signal<Pestana>('balance');
   readonly balance = signal<BalanceGeneralDto | null>(null);
   readonly proveedores = signal<ProveedoresDto | null>(null);
+  readonly precios = signal<PreciosDto | null>(null);
   readonly niveles = signal<Nivel[]>([]);
   readonly nivel = computed(() => this.niveles().at(-1) ?? null);
   readonly abiertos = signal<Set<string>>(new Set());
@@ -67,8 +68,9 @@ export class MiNegocioComponent implements OnInit {
       this.anio = anio;
       this.mes = mes;
     }
-    if (q.get('vista') === 'proveedores') {
-      this.pestana.set('proveedores');
+    const vista = q.get('vista');
+    if (vista === 'proveedores' || vista === 'precios') {
+      this.pestana.set(vista);
     }
     this.perfiles.clientes().subscribe({
       next: lista => {
@@ -115,6 +117,8 @@ export class MiNegocioComponent implements OnInit {
     };
     if (this.pestana() === 'balance') {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
+    } else if (this.pestana() === 'precios') {
+      this.api.precios(id, this.anio, this.mes).subscribe({ next: p => { this.precios.set(p); listo(); }, error: fallo });
     } else {
       this.api.proveedores(id, this.anio, this.mes).subscribe({ next: p => { this.proveedores.set(p); listo(); }, error: fallo });
     }
@@ -154,7 +158,14 @@ export class MiNegocioComponent implements OnInit {
     }
     this.cargando.set(true);
     this.api.proveedor(id, this.anio, this.mes, rfc).subscribe({
-      next: f => this.empujar({ tipo: 'proveedor', nombre: f.nombre, ficha: f }),
+      next: f => {
+        this.empujar({ tipo: 'proveedor', nombre: f.nombre, ficha: f, precios: null });
+        // Los precios de lo que se le compra llegan después: no detienen la ficha
+        this.api.precios(id, this.anio, this.mes, rfc).subscribe({
+          next: p => this.niveles.set(this.niveles().map(n => (n.tipo === 'proveedor' && n.ficha.rfc === f.rfc ? { ...n, precios: p } : n))),
+          error: () => undefined,
+        });
+      },
       error: e => this.fallo(e, 'No hay compras ni saldo de este proveedor en el periodo.'),
     });
   }
@@ -184,6 +195,10 @@ export class MiNegocioComponent implements OnInit {
   /** Para la barra de un mes: % del mes con más movimiento. */
   ancho(importe: number): number {
     return Math.round((importe / this.maximoDelMes()) * 100);
+  }
+
+  textoDeReferencia(c: string): string {
+    return c === 'arriba' ? 'pagas más que 3 de cada 4 clientes' : c === 'abajo' ? 'pagas menos que 3 de cada 4 clientes' : 'pagas como la mayoría';
   }
 
   etiquetaDe69B(nivel: string | null | undefined): string {

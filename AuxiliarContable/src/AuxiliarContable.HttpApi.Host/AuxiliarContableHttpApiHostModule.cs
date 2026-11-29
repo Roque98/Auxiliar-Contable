@@ -632,6 +632,9 @@ public class AuxiliarContableHttpApiHostModule : AbpModule
         // La lista 69-B del SAT (EFOS), una vez al día: el riesgo de cada proveedor en «Mi negocio».
         await context.AddBackgroundWorkerAsync<ListaSat69BWorker>();
 
+        // Los conceptos de los CFDI nuevos a la tabla de renglones (precio por producto en «Mi negocio»).
+        await context.AddBackgroundWorkerAsync<LectorDeRenglonesWorker>();
+
         // Cada noche, el estatus de las facturas en el SAT (servicio público de verificación).
         await context.AddBackgroundWorkerAsync<RevisorDeEstatusSatWorker>();
         await context.AddBackgroundWorkerAsync<DescargaMasivaWorker>();

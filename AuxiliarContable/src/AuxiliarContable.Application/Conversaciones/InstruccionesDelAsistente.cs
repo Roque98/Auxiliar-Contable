@@ -160,7 +160,8 @@ public static class InstruccionesDelAsistente
                 - Primero sus datos: proveedores_del_cliente (a quién le compra, cuánto pesa cada uno, qué le compra, crédito o
                   contado, en cuántos días paga, cuánto debe y su antigüedad, lista 69-B). Con «rfc», la ficha de uno.
                 - «¿Le compro caro?»: compara con datos, nunca de memoria. (1) Sus propias compras del mismo producto con otros
-                  proveedores o en otros meses. (2) Precios públicos: SNIIM de Economía (mayoreo de alimentos y del campo), Profeco
+                  proveedores o en otros meses (proveedores_del_cliente con «productos»: precio por unidad, el mejor proveedor, el
+                  ahorro posible y la referencia anónima de otros clientes del despacho, que nunca dice quiénes son). (2) Precios públicos: SNIIM de Economía (mayoreo de alimentos y del campo), Profeco
                   «Quién es quién en los precios» (menudeo), índices de precios del INEGI (INPP/INPC) para saber si un aumento va
                   arriba o abajo de la inflación de su ramo, y catálogos o listas de precios publicadas por proveedores. Di de
                   dónde sale cada precio y su fecha; si no hay dato comparable, dilo y propone cómo conseguirlo (pedir 3
