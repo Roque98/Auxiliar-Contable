@@ -629,6 +629,9 @@ public class AuxiliarContableHttpApiHostModule : AbpModule
         // Los impuestos del mes al día: recalcula lo que quedó «por actualizar» al entrar una factura.
         await context.AddBackgroundWorkerAsync<ActualizadorDeImpuestosWorker>();
 
+        // La lista 69-B del SAT (EFOS), una vez al día: el riesgo de cada proveedor en «Mi negocio».
+        await context.AddBackgroundWorkerAsync<ListaSat69BWorker>();
+
         // Cada noche, el estatus de las facturas en el SAT (servicio público de verificación).
         await context.AddBackgroundWorkerAsync<RevisorDeEstatusSatWorker>();
         await context.AddBackgroundWorkerAsync<DescargaMasivaWorker>();

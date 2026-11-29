@@ -62,6 +62,7 @@ function configureRoutes() {
     routes.patch('AbpIdentity::Users', { iconClass: 'bi bi-people', order: 1 });
     routes.patch('AbpIdentity::Roles', { iconClass: 'bi bi-shield-lock', order: 2 });
     routes.patch('::Menu:Ayuda', { invisible: anonimo });
+    routes.patch('::Menu:MiNegocio', { invisible: anonimo });
     routes.patch('::Menu:Leyes', { invisible: anonimo });
     routes.patch('::Menu:Sentencias', { invisible: anonimo });
     routes.patch('::Menu:Credenciales', { invisible: anonimo });
@@ -111,6 +112,16 @@ function configureRoutes() {
       iconClass: 'bi bi-clipboard-data',
       order: 1.05,
       layout: eLayoutType.application,
+    },
+
+    // Mi negocio: balance general en ramas y proveedores. Cliente y despacho (patch de arriba).
+    {
+      path: '/mi-negocio',
+      name: '::Menu:MiNegocio',
+      iconClass: 'bi bi-diagram-3',
+      order: 1.06,
+      layout: eLayoutType.application,
+      invisible: true,
     },
 
     // El chat con IA. Invisible hasta saber si está encendido (patch de arriba).
