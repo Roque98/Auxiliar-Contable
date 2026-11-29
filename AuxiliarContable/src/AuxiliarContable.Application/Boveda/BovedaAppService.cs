@@ -8,6 +8,8 @@ using AuxiliarContable.BackgroundJobs;
 using AuxiliarContable.Contabilidad;
 using AuxiliarContable.Documentos;
 using AuxiliarContable.Files;
+using AuxiliarContable.LeyesDelCliente;
+using AuxiliarContable.MotorFiscal;
 using AuxiliarContable.Organizaciones;
 using AuxiliarContable.PerfilesFiscales;
 using Microsoft.AspNetCore.Authorization;
@@ -34,6 +36,8 @@ public class BovedaAppService : AuxiliarContableAppService, IBovedaAppService
     private readonly GestorDePeriodos _periodos;
     private readonly IRepository<PerfilFiscal, Guid> _perfiles;
     private readonly IBackgroundJobManager _trabajos;
+    private readonly IMotorFiscal _motor;
+    private readonly IRepository<LeyDelCliente, Guid> _misLeyes;
 
     public BovedaAppService(
         IRepository<Documento, Guid> documentos,
@@ -42,8 +46,12 @@ public class BovedaAppService : AuxiliarContableAppService, IBovedaAppService
         Autorizador autorizador,
         GestorDePeriodos periodos,
         IRepository<PerfilFiscal, Guid> perfiles,
-        IBackgroundJobManager trabajos)
+        IBackgroundJobManager trabajos,
+        IMotorFiscal motor,
+        IRepository<LeyDelCliente, Guid> misLeyes)
     {
+        _motor = motor;
+        _misLeyes = misLeyes;
         _documentos = documentos;
         _gestor = gestor;
         _almacen = almacen;
@@ -98,6 +106,17 @@ public class BovedaAppService : AuxiliarContableAppService, IBovedaAppService
         // Un XML es una factura aunque la persona haya elegido otro tipo (salvo esos dos); lo demás nunca es XML.
         var tipoReal = esXml && !contabilidadElectronica ? TipoDeDocumento.Cfdi : tipo;
 
+        // Un PDF se reconoce por lo que dice (sin IA): una ley va a «Mis leyes» y un estado de cuenta a su apartado,
+        // aunque se haya subido con otro tipo. Si el motor no sabe, se queda el que se eligió.
+        var clasificacion = await ClasificarAsync(tipoReal, nombre, bytes);
+        var tipoElegido = tipoReal;
+        tipoReal = clasificacion switch
+        {
+            { Tipo: "ley" } => TipoDeDocumento.LeyLocal,
+            { Tipo: "estado_de_cuenta", Claro: true } => TipoDeDocumento.EstadoDeCuenta,
+            _ => tipoReal,
+        };
+
         // Una factura va al mes de su XML, diga lo que diga quien la sube: es lo que vale ante el SAT.
         var diaDeLaFactura = tipoReal == TipoDeDocumento.Cfdi ? FechaDelCfdi.Leer(bytes) : null;
         var fecha = diaDeLaFactura is { } dia ? FechaDelCfdi.ComoFecha(dia) : delMes;
@@ -113,17 +132,72 @@ public class BovedaAppService : AuxiliarContableAppService, IBovedaAppService
             await _trabajos.EnqueueAsync(new FecharEstadoDeCuentaArgs { DocumentoId = documento.Id });
         }
 
+        var avisoDeLey = clasificacion is { Tipo: "ley" } ? await PasarAMisLeyesAsync(organizacionId, documento, clasificacion) : null;
+        var cambioDeTipo = tipoElegido != tipoReal && tipoReal == TipoDeDocumento.EstadoDeCuenta
+            ? "Por su contenido es un estado de cuenta: quedó en ese apartado. "
+            : "";
+
         return new ResultadoDeSubidaDto
         {
             Documento = Describir(documento),
             EsDuplicado = duplicado,
-            Aviso = tipoReal == TipoDeDocumento.Cfdi && diaDeLaFactura == null && !duplicado
+            Aviso = avisoDeLey ?? (tipoReal == TipoDeDocumento.Cfdi && diaDeLaFactura == null && !duplicado
                 ? "No trae la fecha de una factura (¿es un CFDI?): quedó en el mes que elegiste."
                 : porFechar
-                    ? "Se está leyendo de qué periodo es: en un momento se acomoda solo en su mes."
-                    : null,
+                    ? cambioDeTipo + "Se está leyendo de qué periodo es: en un momento se acomoda solo en su mes."
+                    : cambioDeTipo.Length > 0 ? cambioDeTipo.Trim() : null),
         };
     }
+
+    /// <summary>Solo PDF y solo los tipos que se adivinan (estado de cuenta, otro, ley): una factura o una foto no.</summary>
+    private async Task<ClasificacionDeDocumento?> ClasificarAsync(TipoDeDocumento tipo, string nombre, byte[] bytes)
+    {
+        if (!_motor.EstaConfigurado || DetectorDeDocumento.Detectar(bytes) != DetectorDeDocumento.Pdf
+            || tipo is not (TipoDeDocumento.EstadoDeCuenta or TipoDeDocumento.Otro or TipoDeDocumento.LeyLocal))
+        {
+            return null;
+        }
+
+        return await _motor.ClasificarDocumentoAsync(new ArchivoParaElMotor(nombre, bytes));
+    }
+
+    /// <summary>
+    /// Una ley con su lugar claro se registra sola en «Mis leyes» (y se lee en segundo plano). Si no se ve de qué estado o
+    /// municipio es, se pregunta: el aviso lo lee el asistente y lo pasa con pasar_a_mis_leyes cuando se lo digan.
+    /// </summary>
+    private async Task<string> PasarAMisLeyesAsync(Guid organizacionId, Documento documento, ClasificacionDeDocumento c)
+    {
+        var nombre = string.IsNullOrWhiteSpace(c.Titulo) ? documento.NombreOriginal : $"«{Recortar(c.Titulo, 120)}»";
+        if (documento.Tipo != TipoDeDocumento.LeyLocal && documento.Tipo != TipoDeDocumento.Cfdi)
+        {
+            // Ya estaba (repetido) con otro tipo: deja de contar como estado de cuenta.
+            documento.Reclasificar(TipoDeDocumento.LeyLocal);
+            await _documentos.UpdateAsync(documento, autoSave: true);
+        }
+
+        if (await _misLeyes.FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId && x.Sha256 == documento.Sha256) is not null)
+        {
+            return $"Es una ley o reglamento ({nombre}) y ya estaba en «Mis leyes».";
+        }
+
+        var estado = LeyesDelClienteAppService.ClaveDeEstado(c.Estado);
+        var municipal = c.Ambito == "municipal";
+        var municipio = LeyesDelClienteAppService.Limpio(c.Municipio);
+        if (!c.Claro || estado == null || (municipal && municipio == null))
+        {
+            return $"Parece una ley o reglamento ({nombre}), pero no está claro de qué estado o municipio es. " +
+                   "Dime de dónde es (y si es estatal o municipal) para pasarlo a «Mis leyes».";
+        }
+
+        var materia = string.IsNullOrWhiteSpace(c.Materia) ? null : Recortar(c.Materia, 60);
+        await _misLeyes.InsertAsync(new LeyDelCliente(GuidGenerator.Create(), organizacionId, documento.Id, documento.Sha256,
+            documento.NombreOriginal, municipal ? AmbitoDeLey.Municipal : AmbitoDeLey.Estatal, estado, municipal ? municipio : null,
+            materia, Clock.Now.ToUniversalTime()), autoSave: true);
+        var lugar = municipal ? $"municipal de {municipio}, {c.EstadoNombre ?? estado}" : $"estatal de {c.EstadoNombre ?? estado}";
+        return $"Es una ley o reglamento ({nombre}): quedó en «Mis leyes» como {lugar}. Se está leyendo; en unos minutos se puede consultar.";
+    }
+
+    private static string Recortar(string texto, int max) => texto.Length <= max ? texto : texto[..max].TrimEnd() + "…";
 
     public async Task<ResultadoDeSubidaDto> SubirFacturaAsync(string rfc, IRemoteStreamContent archivo)
     {

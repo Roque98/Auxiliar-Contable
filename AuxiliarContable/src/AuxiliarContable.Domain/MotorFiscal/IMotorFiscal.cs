@@ -230,6 +230,13 @@ public interface IMotorFiscal
     /// </summary>
     Task<LecturaDeLeyDelMotor> IndexarLeyAsync(ArchivoParaElMotor ley, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// ¿Qué es este PDF? (motor: <c>/documentos/clasificar</c>): ley o reglamento (con ámbito, estado y municipio) o estado
+    /// de cuenta, por el texto de sus primeras hojas y OCR local. Sin Claude. Null si el motor no está o no contestó a
+    /// tiempo: entonces se queda el tipo con que se subió.
+    /// </summary>
+    Task<ClasificacionDeDocumento?> ClasificarDocumentoAsync(ArchivoParaElMotor archivo, CancellationToken cancellationToken = default);
+
     /// <summary>En qué va la lectura; null si el motor no tiene ese documento (hay que volver a mandarlo).</summary>
     Task<LecturaDeLeyDelMotor?> EstadoDeLeyAsync(string sha256, CancellationToken cancellationToken = default);
 
@@ -280,6 +287,27 @@ public interface IMotorFiscal
     /// cada municipio con ficha, norma por norma (tenemos / no aplica y por qué / no encontrado / sin revisar). 404 en
     /// <c>Data["Codigo"]</c> si el estado no tiene ficha.</summary>
     Task<string> ExpedienteDeCoberturaAsync(string estado, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Respuesta de <c>/documentos/clasificar</c>.</summary>
+public class ClasificacionDeDocumento
+{
+    /// <summary>ley, estado_de_cuenta o desconocido.</summary>
+    public string Tipo { get; set; } = "desconocido";
+
+    /// <summary>De una ley: se sabe su estado (y su municipio si es municipal). De un estado de cuenta: no hay duda.</summary>
+    public bool Claro { get; set; }
+
+    /// <summary>estatal o municipal.</summary>
+    public string? Ambito { get; set; }
+
+    /// <summary>Clave del estado (MOR, JAL…).</summary>
+    public string? Estado { get; set; }
+
+    public string? EstadoNombre { get; set; }
+    public string? Municipio { get; set; }
+    public string? Materia { get; set; }
+    public string? Titulo { get; set; }
 }
 
 /// <summary>Respuesta de <c>/leyes-propias/indexar</c> y <c>GET /leyes-propias/{sha}</c>.</summary>
@@ -507,6 +535,9 @@ public class MotorFiscalSinConfigurar : IMotorFiscal, ISingletonDependency
 
     public Task<LecturaDeLeyDelMotor> IndexarLeyAsync(ArchivoParaElMotor ley, CancellationToken cancellationToken = default) =>
         throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
+
+    public Task<ClasificacionDeDocumento?> ClasificarDocumentoAsync(ArchivoParaElMotor archivo, CancellationToken cancellationToken = default) =>
+        Task.FromResult<ClasificacionDeDocumento?>(null);
 
     public Task<LecturaDeLeyDelMotor?> EstadoDeLeyAsync(string sha256, CancellationToken cancellationToken = default) =>
         throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");

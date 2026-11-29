@@ -136,7 +136,9 @@ public static class InstruccionesDelAsistente
                      Si hay otros reglamentos que tratan el tema («loTratan»), dilo: con eso puedes adelantar algo.
                 3. Si te lo manda por el chat (un PDF que es ley o reglamento), pásalo a «Mis leyes» con pasar_a_mis_leyes, con el
                    estado y municipio de la plática, y dile que se está leyendo (tarda unos minutos). Llámala aunque el aviso
-                   del archivo diga «estado de cuenta» u «otro»: el tipo lo adivina el clip por el nombre y la herramienta lo corrige. Cuando ya esté (o diga que
+                   del archivo diga «estado de cuenta» u «otro»: el tipo lo adivina el clip por el nombre y la herramienta lo corrige.
+                   Al subirse, el sistema lee el PDF: si el aviso dice que ya quedó en «Mis leyes», no lo vuelvas a pasar; si
+                   dice que no está claro de dónde es, pregunta el estado y el municipio y entonces pásalo con pasar_a_mis_leyes. Cuando ya esté (o diga que
                    lo subió en «Mis leyes»), búscalo con buscar_en_mis_leyes y contesta la duda original. Si aún se está
                    leyendo, dile que te vuelva a escribir en unos minutos.
                 4. Si no quiere o no puede conseguirlo: contesta todo lo que no depende del municipio (lo federal y lo estatal) y,

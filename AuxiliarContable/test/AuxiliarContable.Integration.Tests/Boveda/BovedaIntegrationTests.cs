@@ -56,6 +56,53 @@ public class BovedaIntegrationTests : ConJerarquiaTestBase
         ComoAsync(Usuario, () => _boveda.SubirAsync(_cliente, tipo, Archivo(contenido, nombre)));
 
     [Fact]
+    public async Task Un_PDF_se_acomoda_por_lo_que_dice()
+    {
+        var motor = (MotorFiscalDePrueba)GetRequiredService<AuxiliarContable.MotorFiscal.IMotorFiscal>();
+        var leyes = GetRequiredService<Volo.Abp.Domain.Repositories.IRepository<AuxiliarContable.LeyesDelCliente.LeyDelCliente, Guid>>();
+        try
+        {
+            // Un reglamento con su lugar claro, subido como estado de cuenta: va a «Mis leyes» solo.
+            motor.Clasificacion = new AuxiliarContable.MotorFiscal.ClasificacionDeDocumento
+            {
+                Tipo = "ley", Claro = true, Ambito = "municipal", Estado = "MOR", EstadoNombre = "Morelos", Municipio = "Zacatepec",
+                Materia = "construcción", Titulo = "REGLAMENTO DE CONSTRUCCIÓN DEL MUNICIPIO DE ZACATEPEC",
+            };
+            var ley = await SubirAsync("%PDF-1.4 reglamento", "RCONSZCMO.pdf", TipoDeDocumento.EstadoDeCuenta);
+            ley.Documento.Tipo.ShouldBe(TipoDeDocumento.LeyLocal);
+            ley.Aviso!.ShouldContain("quedó en «Mis leyes» como municipal de Zacatepec, Morelos");
+            var registrada = (await WithUnitOfWorkAsync(() => leyes.GetListAsync(x => x.OrganizacionId == _cliente))).ShouldHaveSingleItem();
+            registrada.Estado.ShouldBe("MOR");
+            registrada.Municipio.ShouldBe("Zacatepec");
+            registrada.Materia.ShouldBe("construcción");
+
+            // Sin lugar claro: queda como ley pero se pregunta de dónde es.
+            motor.Clasificacion = new AuxiliarContable.MotorFiscal.ClasificacionDeDocumento { Tipo = "ley", Claro = false, Titulo = "REGLAMENTO DE ANUNCIOS" };
+            var dudosa = await SubirAsync("%PDF-1.4 anuncios", "anuncios.pdf", TipoDeDocumento.Otro);
+            dudosa.Documento.Tipo.ShouldBe(TipoDeDocumento.LeyLocal);
+            dudosa.Aviso!.ShouldContain("no está claro de qué estado o municipio");
+            (await WithUnitOfWorkAsync(() => leyes.GetListAsync(x => x.OrganizacionId == _cliente))).Count.ShouldBe(1);
+
+            // Un estado de cuenta subido como «otro» va a su apartado.
+            motor.Clasificacion = new AuxiliarContable.MotorFiscal.ClasificacionDeDocumento { Tipo = "estado_de_cuenta", Claro = true };
+            var banco = await SubirAsync("%PDF-1.4 banco", "documento.pdf", TipoDeDocumento.Otro);
+            banco.Documento.Tipo.ShouldBe(TipoDeDocumento.EstadoDeCuenta);
+            banco.Aviso!.ShouldContain("Por su contenido es un estado de cuenta");
+
+            // Si el motor no sabe, se queda el tipo elegido; un XML ni se manda a clasificar.
+            motor.Clasificacion = null;
+            (await SubirAsync("%PDF-1.4 otro", "otro.pdf", TipoDeDocumento.Otro)).Documento.Tipo.ShouldBe(TipoDeDocumento.Otro);
+            var antes = motor.Clasificados.Count;
+            await SubirAsync(Xml, "f.xml");
+            motor.Clasificados.Count.ShouldBe(antes);
+        }
+        finally
+        {
+            motor.Reiniciar();
+        }
+    }
+
+    [Fact]
     public async Task Un_XML_se_guarda_como_factura_sin_leerlo()
     {
         var subido = await SubirAsync(Xml, "factura.xml");

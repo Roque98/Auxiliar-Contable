@@ -551,6 +551,25 @@ public class MotorFiscalHttp : IMotorFiscal, ITransientDependency
         return await EnviarAsync<LecturaDeLeyDelMotor>(peticion, tope.Token, cancellationToken);
     }
 
+    public async Task<ClasificacionDeDocumento?> ClasificarDocumentoAsync(ArchivoParaElMotor archivo, CancellationToken cancellationToken = default)
+    {
+        // Se espera al subir: con tope corto. Un PDF escaneado lleva OCR de una o dos hojas (unos segundos).
+        using var tope = CancelationConTope(45, cancellationToken);
+        var peticion = new HttpRequestMessage(HttpMethod.Post, "documentos/clasificar")
+        {
+            Content = JsonContent.Create(new { nombre = archivo.Nombre, contenido = Convert.ToBase64String(archivo.Contenido) }, options: Json),
+        };
+        try
+        {
+            return await EnviarAsync<ClasificacionDeDocumento>(peticion, tope.Token, cancellationToken);
+        }
+        catch (Exception ex) when (ex is MotorFiscalNoDisponibleException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            _log.LogWarning("No se pudo clasificar {Archivo}: {Motivo}", archivo.Nombre, ex.Message);
+            return null;
+        }
+    }
+
     public async Task<LecturaDeLeyDelMotor?> EstadoDeLeyAsync(string sha256, CancellationToken cancellationToken = default)
     {
         using var tope = CancelationConTope(_opciones.TimeoutSegundos, cancellationToken);
