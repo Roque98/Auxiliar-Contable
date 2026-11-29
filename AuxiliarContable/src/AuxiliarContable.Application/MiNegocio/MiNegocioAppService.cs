@@ -6,6 +6,7 @@ using AuxiliarContable.Autorizacion;
 using AuxiliarContable.Concentrado;
 using AuxiliarContable.Documentos;
 using AuxiliarContable.Organizaciones;
+using AuxiliarContable.PerfilesFiscales;
 using AuxiliarContable.Proveedores;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
@@ -26,10 +27,18 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private readonly ListaSat69B _lista;
     private readonly IRepository<Documento, Guid> _documentos;
     private readonly IAsyncQueryableExecuter _ejecutor;
+    private readonly IRepository<RenglonDeCfdi, Guid> _renglones;
+    private readonly LectorDeRenglones _lector;
+    private readonly IPerfilFiscalAppService _perfiles;
+
+    public const int MaxProductos = 200;
 
     public MiNegocioAppService(Autorizador autorizador, HojaContable hoja, ListaSat69B lista, IRepository<Documento, Guid> documentos,
-        IAsyncQueryableExecuter ejecutor)
+        IAsyncQueryableExecuter ejecutor, IRepository<RenglonDeCfdi, Guid> renglones, LectorDeRenglones lector, IPerfilFiscalAppService perfiles)
     {
+        _renglones = renglones;
+        _lector = lector;
+        _perfiles = perfiles;
         _autorizador = autorizador;
         _hoja = hoja;
         _lista = lista;
@@ -223,6 +232,116 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         }
 
         return dto;
+    }
+
+    // ------------------------------------------------------------------------------------------- precios
+
+    public async Task<PreciosDto> GetPreciosAsync(Guid organizacionId, int anio, int mes, string? rfc)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        rfc = string.IsNullOrWhiteSpace(rfc) ? null : rfc.Trim().ToUpperInvariant();
+        // Lo que haya entrado y el vigilante aún no lea, se lee ya (para este cliente)
+        await _lector.LeerPendientesAsync(organizacionId, 2000);
+
+        var hasta = new DateOnly(anio, mes, DateTime.DaysInMonth(anio, mes));
+        var desde = hasta.AddYears(-1).AddDays(1);
+        var dto = new PreciosDto
+        {
+            Anio = anio, Mes = mes, Desde = desde.ToString("yyyy-MM-dd"), Hasta = hasta.ToString("yyyy-MM-dd"), Rfc = rfc,
+            MinimoDeClientes = AnalisisDePrecios.MinimoDeClientes,
+        };
+
+        var propias = await LineasAsync(r => r.OrganizacionId == organizacionId, desde, hasta);
+        var rfcCliente = await RfcDelClienteAsync(organizacionId);
+        var compras = propias.Where(l => l.Receptor == rfcCliente).Select(l => l.Linea).ToList();
+        dto.HayRenglones = compras.Count > 0;
+        if (!dto.HayRenglones)
+        {
+            dto.Avisos.Add("No hay conceptos de facturas recibidas en los últimos doce meses: los precios salen de los XML de las facturas de compra.");
+            return dto;
+        }
+
+        // Lo que pagan otros clientes por las mismas claves (solo sus compras: el RFC que más aparece en sus facturas es el suyo)
+        var claves = compras.Select(l => l.Clave).Distinct().ToList();
+        var deOtros = await LineasAsync(r => r.OrganizacionId != organizacionId && claves.Contains(r.ClaveProdServ), desde, hasta);
+        var principales = new Dictionary<Guid, string>();
+        foreach (var org in deOtros.Select(l => l.Linea.Organizacion).Distinct())
+        {
+            principales[org] = await RfcPrincipalAsync(org);
+        }
+
+        var comprasDeOtros = deOtros.Where(l => principales.GetValueOrDefault(l.Linea.Organizacion) == l.Receptor).Select(l => l.Linea).ToList();
+
+        var productos = AnalisisDePrecios.Calcular(compras, comprasDeOtros);
+        if (rfc != null)
+        {
+            productos = productos.Where(p => p.Proveedores.Any(x => x.Rfc == rfc)).ToList();
+        }
+
+        dto.ProductosRecortados = productos.Count > MaxProductos;
+        dto.Productos = productos.Take(MaxProductos).Select(p => new ProductoCompradoDto
+        {
+            Clave = p.Clave, ClaveUnidad = p.ClaveUnidad, Unidad = p.Unidad, Descripcion = p.Descripcion, Cantidad = p.Cantidad, Total = p.Total,
+            Promedio = p.Promedio, Minimo = p.Minimo, Maximo = p.Maximo, Primero = p.Primero, Ultimo = p.Ultimo,
+            PrimeraFecha = p.PrimeraFecha.ToString("yyyy-MM-dd"), UltimaFecha = p.UltimaFecha.ToString("yyyy-MM-dd"),
+            Variacion = p.Primero == 0 ? 0 : Math.Round((p.Ultimo - p.Primero) / p.Primero * 100, 1),
+            AhorroPosible = p.AhorroPosible,
+            Proveedores = p.Proveedores.Select((x, i) => new PrecioDeProveedorDto
+            {
+                Rfc = x.Rfc, Nombre = x.Nombre, Cantidad = x.Cantidad, Total = x.Total, Promedio = x.Promedio, Ultimo = x.Ultimo,
+                UltimaFecha = x.UltimaFecha.ToString("yyyy-MM-dd"), ElMejor = i == 0 && p.Proveedores.Count > 1,
+            }).ToList(),
+            Referencia = p.Referencia is { } r
+                ? new ReferenciaDePrecioDto
+                {
+                    Clientes = r.Clientes, Mediana = r.Mediana, P25 = r.P25, P75 = r.P75,
+                    Comparacion = p.Promedio > r.P75 ? "arriba" : p.Promedio < r.P25 ? "abajo" : "en_rango",
+                }
+                : null,
+        }).ToList();
+        dto.AhorroPosible = Math.Round(dto.Productos.Sum(p => p.AhorroPosible), 2);
+        if (dto.Productos.All(p => p.Referencia == null))
+        {
+            dto.Avisos.Add($"Todavía no hay al menos {AnalisisDePrecios.MinimoDeClientes} clientes del despacho que compren estos productos: la referencia anónima aparecerá cuando los haya.");
+        }
+
+        return dto;
+    }
+
+    private sealed record LineaConReceptor(AnalisisDePrecios.Linea Linea, string Receptor);
+
+    /// <summary>Los conceptos de ingreso (I) del periodo, de facturas vigentes y no borradas.</summary>
+    private async Task<List<LineaConReceptor>> LineasAsync(System.Linq.Expressions.Expression<Func<RenglonDeCfdi, bool>> filtro, DateOnly desde, DateOnly hasta)
+    {
+        var docs = await _documentos.GetQueryableAsync();
+        var q = from r in (await _renglones.GetQueryableAsync()).Where(filtro)
+                join d in docs on r.DocumentoId equals d.Id
+                where r.Fecha >= desde && r.Fecha <= hasta && r.TipoDeComprobante == "I" && (d.EstatusSat == null || d.EstatusSat != "Cancelado")
+                select new
+                {
+                    r.OrganizacionId, r.EmisorRfc, r.EmisorNombre, r.ReceptorRfc, r.Fecha, r.ClaveProdServ, r.ClaveUnidad, r.Unidad, r.Descripcion,
+                    r.Cantidad, r.Importe, r.Descuento, r.TipoDeCambio,
+                };
+        var filas = await _ejecutor.ToListAsync(q.Take(100_000));
+        return filas.Select(f => new LineaConReceptor(new AnalisisDePrecios.Linea(f.OrganizacionId, f.EmisorRfc, f.EmisorNombre, f.Fecha, f.ClaveProdServ,
+            f.ClaveUnidad, f.Unidad, f.Descripcion, f.Cantidad, f.Cantidad == 0 ? 0 : (f.Importe - f.Descuento) / f.Cantidad * f.TipoDeCambio), f.ReceptorRfc)).ToList();
+    }
+
+    /// <summary>El RFC del perfil del cliente; si no lo tiene, el que más aparece en sus facturas (es él).</summary>
+    private async Task<string> RfcDelClienteAsync(Guid organizacionId)
+    {
+        var perfil = await _perfiles.GetAsync(organizacionId);
+        var rfc = perfil.Campos.FirstOrDefault(c => c.Clave == CamposDelPerfil.Rfc)?.Valor?.Trim().ToUpperInvariant();
+        return !string.IsNullOrWhiteSpace(rfc) ? rfc : await RfcPrincipalAsync(organizacionId);
+    }
+
+    private async Task<string> RfcPrincipalAsync(Guid organizacionId)
+    {
+        var q = (await _renglones.GetQueryableAsync()).Where(r => r.OrganizacionId == organizacionId);
+        var emisores = await _ejecutor.ToListAsync(q.GroupBy(r => new { r.DocumentoId, r.EmisorRfc }).Select(g => g.Key.EmisorRfc));
+        var receptores = await _ejecutor.ToListAsync(q.GroupBy(r => new { r.DocumentoId, r.ReceptorRfc }).Select(g => g.Key.ReceptorRfc));
+        return emisores.Concat(receptores).GroupBy(x => x).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? "";
     }
 
     // ------------------------------------------------------------------------------------------- ayudas

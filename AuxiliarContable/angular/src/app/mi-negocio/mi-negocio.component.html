@@ -47,11 +47,13 @@
       (click)="cambiarPestana('balance')"><i class="bi bi-diagram-3" aria-hidden="true"></i> Balance general</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'proveedores'" [attr.aria-selected]="pestana() === 'proveedores'"
       (click)="cambiarPestana('proveedores')"><i class="bi bi-truck" aria-hidden="true"></i> Proveedores</button>
+    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'precios'" [attr.aria-selected]="pestana() === 'precios'"
+      (click)="cambiarPestana('precios')"><i class="bi bi-tags" aria-hidden="true"></i> Precios</button>
   </div>
 
   @if (niveles().length) {
     <nav class="mn-migas" aria-label="Dónde estás">
-      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : 'Proveedores' }}</button>
+      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'precios' ? 'Precios' : 'Proveedores' }}</button>
       @for (x of niveles(); track $index; let i = $index, last = $last) {
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         @if (last) {
@@ -137,7 +139,7 @@
       }
       @case ('proveedor') {
         @if (n.tipo === 'proveedor') {
-          <ng-container *ngTemplateOutlet="ficha; context: { $implicit: n.ficha }"></ng-container>
+          <ng-container *ngTemplateOutlet="ficha; context: { $implicit: n.ficha, precios: n.precios }"></ng-container>
         }
       }
       @case ('factura') {
@@ -212,6 +214,15 @@
         }
       </div>
     }
+  } @else if (pestana() === 'precios') {
+    @if (precios(); as pr) {
+      <section class="ig-panel mn-ecuacion">
+        <div class="mn-termino"><p class="mn-etiqueta">Productos comprados</p><p class="mn-cifra-grande ig-cifra">{{ pr.productos.length }}</p></div>
+        <div class="mn-termino"><p class="mn-etiqueta">Ahorro posible con el mejor proveedor</p><p class="mn-cifra-grande ig-cifra">{{ pr.ahorroPosible | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+        <p class="mn-nota mn-ecuacion-pie">Del {{ pr.desde }} al {{ pr.hasta }}, de los conceptos de tus facturas de compra: precio por unidad sin IVA y con descuentos. El ahorro es lo que habrías pagado de menos comprando cada producto al mejor precio que ya conseguiste con otro proveedor.</p>
+      </section>
+      <ng-container *ngTemplateOutlet="productos; context: { $implicit: pr }"></ng-container>
+    }
   } @else if (proveedores(); as p) {
     <section class="ig-panel mn-ecuacion">
       <div class="mn-termino"><p class="mn-etiqueta">Compras de enero a {{ nombreDelMes(p.mes) }}</p><p class="mn-cifra-grande ig-cifra">{{ p.comprasDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
@@ -251,7 +262,51 @@
   <p class="ig-vacio">Elige un cliente para ver su negocio.</p>
 }
 
-<ng-template #ficha let-f>
+<ng-template #productos let-pr>
+  @for (a of pr.avisos; track a) {
+    <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+  }
+  <ul class="mn-lista">
+    @for (x of pr.productos; track x.clave + x.claveUnidad + x.descripcion) {
+      <li>
+        <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has('p:' + x.clave + x.descripcion)" (click)="alternar('p:' + x.clave + x.descripcion)">
+          <span class="mn-quien">{{ x.descripcion }}
+            <small>Clave {{ x.clave }} · {{ x.cantidad | number: '1.0-2' }} {{ x.unidad || x.claveUnidad }} · {{ x.proveedores.length }} proveedor(es)@if (x.variacion) { · {{ x.variacion > 0 ? 'subió' : 'bajó' }} {{ (x.variacion > 0 ? x.variacion : -x.variacion) | number: '1.0-1' }} % en el periodo }</small>
+            @if (x.referencia; as r) {
+              <span class="ig-etiqueta" [class.ig-etiqueta-alerta]="r.comparacion === 'arriba'" [class.ig-etiqueta-exito]="r.comparacion === 'abajo'">Contra {{ r.clientes }} clientes: {{ textoDeReferencia(r.comparacion) }}</span>
+            }
+          </span>
+          <span class="mn-cifras">
+            <span class="ig-cifra">{{ x.promedio | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }} c/u</span>
+            @if (x.ahorroPosible > 0) { <small class="mn-alerta">podías ahorrar {{ x.ahorroPosible | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }
+          </span>
+        </button>
+        @if (abiertos().has('p:' + x.clave + x.descripcion)) {
+          <div class="mn-detalle">
+            <p class="mn-nota">Promedio {{ x.promedio | currency: 'MXN' : 'symbol-narrow' : '1.2-4' }} · mínimo {{ x.minimo | currency: 'MXN' : 'symbol-narrow' : '1.2-4' }} · máximo {{ x.maximo | currency: 'MXN' : 'symbol-narrow' : '1.2-4' }} · primero {{ x.primero | currency: 'MXN' : 'symbol-narrow' : '1.2-4' }} ({{ x.primeraFecha }}) · último {{ x.ultimo | currency: 'MXN' : 'symbol-narrow' : '1.2-4' }} ({{ x.ultimaFecha }})</p>
+            <ul class="mn-lista">
+              @for (p of x.proveedores; track p.rfc) {
+                <li class="mn-fila mn-fila-fija">
+                  <span class="mn-quien">{{ p.nombre }}@if (p.elMejor) { <span class="ig-etiqueta ig-etiqueta-exito">mejor precio</span> }
+                    <small>{{ p.rfc }} · {{ p.cantidad | number: '1.0-2' }} comprados · último {{ p.ultimo | currency: 'MXN' : 'symbol-narrow' : '1.2-4' }} el {{ p.ultimaFecha }}</small></span>
+                  <span class="ig-cifra">{{ p.promedio | currency: 'MXN' : 'symbol-narrow' : '1.2-4' }}</span>
+                </li>
+              }
+            </ul>
+            @if (x.referencia; as r) {
+              <p class="mn-nota">Otros {{ r.clientes }} clientes del despacho pagan entre {{ r.p25 | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }} y {{ r.p75 | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }} (la mitad de en medio); el de en medio, {{ r.mediana | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}. No se dice quiénes ni a quién le compran.</p>
+            }
+          </div>
+        }
+      </li>
+    } @empty {
+      <li class="ig-vacio">No hay conceptos de facturas de compra en el periodo.</li>
+    }
+  </ul>
+  @if (pr.productosRecortados) { <p class="mn-nota">Se muestran los productos en los que más gastas.</p> }
+</ng-template>
+
+<ng-template #ficha let-f let-precios="precios">
   <section class="ig-panel">
     <div class="mn-cabeza">
       <div>
@@ -319,6 +374,16 @@
           </li>
         }
       </ul>
+    }
+
+    <h3 class="mn-subtitulo-chico">Qué le compras y a qué precio</h3>
+    @if (precios; as pr) {
+      @if (pr.ahorroPosible > 0) {
+        <p class="mn-nota mn-alerta">Comprando a este proveedor al mejor precio que ya tienes con otros, habrías ahorrado {{ pr.ahorroPosible | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} en el periodo.</p>
+      }
+      <ng-container *ngTemplateOutlet="productos; context: { $implicit: pr }"></ng-container>
+    } @else {
+      <div class="ig-esqueleto mn-esqueleto-chico" aria-busy="true"></div>
     }
 
     <h3 class="mn-subtitulo-chico">Compras y pagos{{ f.operacionesRecortadas ? ' (los más recientes)' : '' }}</h3>
