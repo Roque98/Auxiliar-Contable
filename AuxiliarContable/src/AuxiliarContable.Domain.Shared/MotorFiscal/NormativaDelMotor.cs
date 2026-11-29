@@ -13,6 +13,9 @@ public class PerfilParaNormativa
     public List<string> Regimenes { get; set; } = [];
     public List<string> Actividades { get; set; } = [];
     public string? CodigoPostal { get; set; }
+
+    /// <summary>Estado (nombre o clave) cuando no hay código postal: el caso que plantea la persona.</summary>
+    public string? Estado { get; set; }
     public string? TieneTrabajadores { get; set; }
     public List<string> Disparadores { get; set; } = [];
     public int? Ejercicio { get; set; }

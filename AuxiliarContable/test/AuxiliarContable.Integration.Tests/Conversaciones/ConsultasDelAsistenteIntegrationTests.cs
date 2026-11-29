@@ -333,6 +333,31 @@ public class ConsultasDelAsistenteIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Analiza_un_caso_supuesto_en_la_cartera_con_las_leyes_que_activa()
+    {
+        _modelo.UsarHerramienta(HerramientasDelAsistente.AnalizarOperacion, new
+        {
+            descripcion = "Persona física RESICO que factura 5 millones al año y paga 5 trabajadores de salario mínimo",
+            disparadores = new[] { "trabajadores" },
+            supuesto = new { tipo_persona = "fisica", regimenes = new[] { "626" }, estado = "Morelos", tiene_trabajadores = true, ejercicio = 2027 },
+        });
+        _modelo.Contestar("Aplican LISR, LIVA, LSS, LFT, Ley del INFONAVIT y el ISN de Morelos.");
+
+        var conversacion = await ComoAsync(Administrador, () =>
+            _asistente.EnviarAsync(Guid.Empty, Mensaje("¿Qué leyes le aplican a un RESICO con trabajadores en Morelos?")));
+
+        Resultado().EsError.ShouldBeFalse();
+        var perfil = _motor.PerfilesDeExpediente.ShouldHaveSingleItem();
+        perfil.TipoPersona.ShouldBe("Persona física");
+        perfil.Regimenes.ShouldBe(["626"]);
+        perfil.Estado.ShouldBe("Morelos");
+        perfil.TieneTrabajadores.ShouldBe("Sí");
+        perfil.Ejercicio.ShouldBe(2027);
+        _motor.ExpedientesPedidos.ShouldHaveSingleItem().Disparadores.ShouldBe(["trabajadores"]);
+        conversacion.Mensajes.Last().Acciones.ShouldBe(["Analizó la operación con la ley"]);
+    }
+
+    [Fact]
     public async Task La_tarifa_semanal_de_isr_sale_del_motor_tambien_en_la_conversacion_de_la_cartera()
     {
         _modelo.UsarHerramienta(HerramientasDelAsistente.TarifaIsr, new { periodo = "semanal", @base = 2500 });
