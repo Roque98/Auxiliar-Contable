@@ -452,6 +452,19 @@ public class ConsultasDelAsistenteIntegrationTests : ConJerarquiaTestBase
         await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("Pásalo")));
         Resultado(1).Contenido.ShouldContain("No encuentro");
         Resultado(2).Contenido.ShouldContain("Falta el municipio");
+
+        // Un reglamento de nombre críptico que el clip tomó por estado de cuenta: se pasa igual y deja de ser estado de cuenta.
+        await ComoAsync(Usuario, () => boveda.SubirAsync(_cliente, AuxiliarContable.Documentos.TipoDeDocumento.EstadoDeCuenta,
+            Pdf("RCONSZCMO.pdf", "construccion")));
+        _modelo.Reiniciar();
+        _modelo.UsarHerramienta(HerramientasDelAsistente.PasarAMisLeyes, new { archivo = "RCONSZCMO.pdf", ambito = "municipal", estado = "Morelos", municipio = "Zacatepec", materia = "construcción" });
+        _modelo.Contestar("Listo.");
+        await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("Este es el reglamento de construcción")));
+        Resultado().Contenido.ShouldContain("ya quedó como ley");
+        var doc = await WithUnitOfWorkAsync(() => GetRequiredService<IRepository<AuxiliarContable.Documentos.Documento, Guid>>()
+            .GetAsync(d => d.NombreOriginal == "RCONSZCMO.pdf"));
+        doc.Tipo.ShouldBe(AuxiliarContable.Documentos.TipoDeDocumento.LeyLocal);
+        doc.FechaDelDocumento.ShouldBeNull();
     }
 
     [Fact]
