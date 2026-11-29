@@ -273,10 +273,43 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
                 throw new EntityNotFoundException(typeof(MensajeDeConversacion), mensajeId);
             }
 
-            archivo = Exportaciones.ArchivoDesdeTexto.Generar(f, null, mensaje.Texto);
+            // Si en esa respuesta el asistente armó el Excel del cálculo (con fórmulas y hojas), el botón Excel baja ese y
+            // no la copia de la tabla con puras cantidades (28-nov-2026: la proyección salió sin fórmulas por el botón).
+            var conFormulas = f == Exportaciones.FormatoDeArchivo.Excel
+                ? await ExcelDelTurnoAsync(mensaje)
+                : null;
+            archivo = conFormulas ?? Exportaciones.ArchivoDesdeTexto.Generar(f, null, mensaje.Texto);
         }
 
         return new RemoteStreamContent(new System.IO.MemoryStream(archivo.Contenido), archivo.Nombre, archivo.TipoMime);
+    }
+
+    /// <summary>El Excel con «calculo» que pidió el asistente en el turno que termina en esta respuesta, si lo hay.</summary>
+    private async Task<Exportaciones.ArchivoGenerado?> ExcelDelTurnoAsync(MensajeDeConversacion respuesta)
+    {
+        var turno = (await _mensajes.GetListAsync(m => m.ConversacionId == respuesta.ConversacionId && m.Numero <= respuesta.Numero))
+            .OrderByDescending(m => m.Numero)
+            .TakeWhile(m => m.Rol != RolDelMensaje.Usuario)
+            .Where(m => m.Rol == RolDelMensaje.Asistente)
+            .SelectMany(m => m.ATurno().Bloques.OfType<BloqueDeUsoDeHerramienta>())
+            .LastOrDefault(b => b.Nombre == HerramientasDelAsistente.GenerarArchivo
+                                && b.Entrada.ValueKind == System.Text.Json.JsonValueKind.Object
+                                && b.Entrada.TryGetProperty("calculo", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.Object
+                                && Exportaciones.ArchivoDesdeTexto.Formato(b.Entrada.TryGetProperty("formato", out var x) ? x.GetString() : null)
+                                    == Exportaciones.FormatoDeArchivo.Excel);
+        if (turno is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return HerramientasDelAsistente.ArchivoPedido(turno.Entrada).Generar();
+        }
+        catch (UserFriendlyException)
+        {
+            return null;    // el que falló ya se corrigió en otra llamada o no se usa: la copia de la tabla
+        }
     }
 
     /// <summary>

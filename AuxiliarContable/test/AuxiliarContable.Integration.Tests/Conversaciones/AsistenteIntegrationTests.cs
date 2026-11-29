@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading.Tasks;
 using AuxiliarContable.Conversaciones;
@@ -349,5 +349,42 @@ public class AsistenteIntegrationTests : ConJerarquiaTestBase
         var narnia = _modelo.Solicitudes[2].Turnos.Last().Bloques.Single().ShouldBeOfType<BloqueDeResultadoDeHerramienta>();
         narnia.EsError.ShouldBeTrue();
         narnia.Contenido.ShouldContain("No reconozco");
+    }
+
+    [Fact]
+    public async Task Proyecta_la_nomina_con_la_calculadora_y_el_boton_excel_baja_el_de_formulas()
+    {
+        var motor = (MotorFiscalDePrueba)GetRequiredService<AuxiliarContable.MotorFiscal.IMotorFiscal>();
+        motor.Reiniciar();
+        _modelo.UsarHerramienta(HerramientasDelAsistente.ProyectarNomina,
+            new { anio = 2027, estado = "Morelos", ingresos_anuales = 5000000, grupos = new[] { new { cuantos = 5, minimo = true } } });
+        _modelo.UsarHerramienta(HerramientasDelAsistente.GenerarArchivo, new
+        {
+            formato = "excel",
+            nombre = "Proyección 2027",
+            contenido = "# Proyección 2027\n\n| Concepto | Importe |\n|---|---:|\n| Nómina | $792,660.20 |",
+            calculo = new
+            {
+                resumen = new[] { new { concepto = "Costo de la nómina", @ref = "costo" } },
+                hojas = new[] { new { nombre = "Nómina", renglones = new object[] { new { id = "costo", concepto = "Costo", valor = 792660.2 } } } },
+            },
+        });
+        _modelo.Contestar("| Concepto | Importe |\n|---|---:|\n| Nómina | $792,660.20 |");
+
+        var conversacion = await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("¿Cuánto me cuestan 5 trabajadores de salario mínimo en 2027?")));
+
+        // A la calculadora va la plantilla tal cual, y al modelo le llega sin los doce meses (no los pidió).
+        motor.ProyeccionesPedidas.ShouldHaveSingleItem().ShouldContain("\"minimo\":true");
+        conversacion.Mensajes.Last().Acciones.ShouldContain("Calculó la nómina con la calculadora del sistema");
+        var resultado = _modelo.Solicitudes[1].Turnos.Last().Bloques.Single().ShouldBeOfType<BloqueDeResultadoDeHerramienta>();
+        resultado.EsError.ShouldBeFalse();
+        resultado.Contenido.ShouldContain("792660.2");
+        resultado.Contenido.ShouldNotContain("\"meses\"");
+
+        // El botón Excel de la respuesta baja el libro con fórmulas que armó el asistente, no la copia de la tabla.
+        var respuesta = conversacion.Mensajes.Last();
+        var excel = await ComoAsync(Usuario, () => _asistente.GetArchivoAsync(respuesta.Id, null, "excel"));
+        using var libro = new ClosedXML.Excel.XLWorkbook(excel.GetStream());
+        libro.Worksheets.Select(w => w.Name).ShouldBe(["Resumen", "Nómina"]);
     }
 }

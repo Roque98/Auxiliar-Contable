@@ -79,6 +79,7 @@ public class MotorFiscalDePrueba : IMotorFiscal
     public void Reiniciar()
     {
         LeyesLeidas.Clear();
+        ProyeccionesPedidas.Clear();
         LeyesAnalizadas.Clear();
         AnalisisDeLeyes = AnalisisDeLeyesPorDefecto;
         PreguntasDeLeyes.Clear();
@@ -324,6 +325,17 @@ public class MotorFiscalDePrueba : IMotorFiscal
     }
 
     public List<(PerfilParaEncuadre Perfil, string Pregunta)> EncuadresPedidos { get; } = [];
+
+    /// <summary>Lo que se pidió proyectar (el JSON tal cual llegó al motor).</summary>
+    public List<string> ProyeccionesPedidas { get; } = [];
+
+    public Task<string> ProyectarNominaAsync(string entradaJson, CancellationToken cancellationToken = default)
+    {
+        ProyeccionesPedidas.Add(entradaJson);
+        return Caido
+            ? throw new MotorFiscalNoDisponibleException("El motor fiscal no responde.")
+            : Task.FromResult("{\"anio\":2027,\"anual\":{\"costo_patron\":792660.2},\"meses\":[{\"mes\":1}],\"supuestos\":[\"Prima de riesgo mínima\"]}");
+    }
 
     public Task<string> EncuadrarPreguntaAsync(PerfilParaEncuadre perfil, string pregunta, CancellationToken cancellationToken = default)
     {

@@ -10,9 +10,20 @@ using Volo.Abp;
 namespace AuxiliarContable.Exportaciones;
 
 /// <summary>Un renglón de la hoja de cálculo: un dato (valor), una cuenta (fórmula) o, sin ninguno, un subtítulo.</summary>
-public sealed record RenglonDeCalculo(string? Id, string Concepto, double? Valor, string? Texto, string? Formula, string? Formato, string? Nota);
+public sealed record RenglonDeCalculo(string? Id, string Concepto, double? Valor, string? Texto, string? Formula, string? Formato, string? Nota,
+    List<double?>? Valores = null);
 
-public sealed record HojaDeCalculoPedida(string Nombre, List<RenglonDeCalculo> Renglones);
+/// <summary>Una hoja de cálculo. Con «columnas» (Enero…Diciembre) cada renglón va por columna y lleva su Total.</summary>
+public sealed record HojaDeCalculoPedida(string Nombre, List<RenglonDeCalculo> Renglones, List<string>? Columnas = null)
+{
+    public bool PorColumnas => Columnas is { Count: > 0 };
+}
+
+/// <summary>
+/// La gráfica al pie del resumen: de los resultados del resumen (pastel para cómo se reparte un total, barras o columnas
+/// para comparar) o, con «hoja» y «renglones», de los renglones de una hoja por columnas (columnas o líneas por mes).
+/// </summary>
+public sealed record GraficaPedida(string Tipo, string? Titulo, List<string> Conceptos, string? Hoja, List<string> Renglones);
 
 /// <summary>Una tabla de apoyo (tarifa, tabla de días, factores) que las fórmulas usan por su id, p. ej. en BUSCARV.</summary>
 public sealed record TablaDeApoyo(string Id, string Titulo, List<string> Encabezados, List<List<object?>> Filas, string? Nota);
@@ -28,14 +39,17 @@ public sealed record ResultadoCalculado(string Concepto, double? Valor);
 /// el id de cada renglón (<c>sd * 15</c>), nunca con celdas: aquí se traducen a la celda que les toca, y el libro se
 /// calcula antes de entregarlo para que una fórmula mal hecha se detecte y se corrija, no le llegue a la persona.
 /// </summary>
-public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<HojaDeCalculoPedida> Hojas, List<TablaDeApoyo> Tablas)
+public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<HojaDeCalculoPedida> Hojas, List<TablaDeApoyo> Tablas,
+    GraficaPedida? Grafica = null)
 {
-    public const int MaxHojas = 6;
+    public const int MaxHojas = 10;
+    public const int MaxColumnas = 13;
     public const int MaxRenglones = 200;
     public const int MaxTablas = 8;
     public const int MaxFilasDeTabla = 400;
 
     private static readonly string[] Formatos = ["moneda", "porcentaje", "numero", "entero", "dias", "factor", "texto", "fecha"];
+    private static readonly string[] TiposDeGrafica = ["pastel", "columnas", "barras", "lineas"];
 
     /// <summary>Del pedido del modelo; null si no trae «calculo». Lo mal formado se explica para que lo corrija.</summary>
     public static CalculoDeArchivo? Leer(JsonElement entrada)
@@ -59,7 +73,13 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
                 r.TryGetProperty("valor", out var v) && v.ValueKind == JsonValueKind.String && Numero(r, "valor") is null ? v.GetString() : null,
                 Cadena(r, "formula"),
                 Cadena(r, "formato")?.ToLowerInvariant(),
-                Cadena(r, "nota"))).ToList())).ToList();
+                Cadena(r, "nota"),
+                r.TryGetProperty("valores", out var vs) && vs.ValueKind == JsonValueKind.Array
+                    ? vs.EnumerateArray().Select(x => (double?)(x.ValueKind == JsonValueKind.Number ? x.GetDouble()
+                        : x.ValueKind == JsonValueKind.String && ArchivoDesdeTexto.ComoNumero(x.GetString() ?? "", out var d, out _, out _) ? d : null)).ToList()
+                    : null)).ToList(),
+            Lista(h, "columnas").Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : x.ToString()).ToList() is { Count: > 0 } cols
+                ? cols : null)).ToList();
         var tablas = Lista(c, "tablas").Take(MaxTablas + 1).Select(t => new TablaDeApoyo(
             Cadena(t, "id") ?? "",
             Cadena(t, "titulo") ?? Cadena(t, "id") ?? "Tabla",
@@ -71,7 +91,18 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
         var resumen = Lista(c, "resumen").Select(r => new ResultadoDelResumen(
             Cadena(r, "concepto") ?? "", Cadena(r, "ref") ?? Cadena(r, "formula") ?? Cadena(r, "id") ?? "", Cadena(r, "formato")?.ToLowerInvariant())).ToList();
 
-        var calculo = new CalculoDeArchivo(resumen, hojas, tablas);
+        GraficaPedida? grafica = null;
+        if (c.TryGetProperty("grafica", out var g) && g.ValueKind == JsonValueKind.Object)
+        {
+            grafica = new GraficaPedida(
+                (Cadena(g, "tipo") ?? "pastel").ToLowerInvariant().Replace("líneas", "lineas"),
+                Cadena(g, "titulo"),
+                Lista(g, "conceptos").Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList(),
+                Cadena(g, "hoja"),
+                Lista(g, "renglones").Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList());
+        }
+
+        var calculo = new CalculoDeArchivo(resumen, hojas, tablas, grafica);
         calculo.Validar();
         return calculo;
     }
@@ -112,8 +143,58 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
             }
         }
 
+        foreach (var h in Hojas.Where(h => h.PorColumnas))
+        {
+            if (h.Columnas!.Count is < 2 or > MaxColumnas)
+            {
+                throw new UserFriendlyException($"«columnas» de «{h.Nombre}» van de 2 a {MaxColumnas} (p. ej. Enero…Diciembre).");
+            }
+
+            if (h.Renglones.FirstOrDefault(r => r.Valores is not null && r.Valores.Count != h.Columnas.Count) is { } malo)
+            {
+                throw new UserFriendlyException($"«valores» de «{malo.Concepto}» lleva {h.Columnas.Count} números, uno por columna.");
+            }
+        }
+
+        if (Hojas.Where(h => !h.PorColumnas).SelectMany(h => h.Renglones).FirstOrDefault(r => r.Valores is not null) is { } sinColumnas)
+        {
+            throw new UserFriendlyException($"«{sinColumnas.Concepto}» trae «valores» pero su hoja no tiene «columnas».");
+        }
+
+        if (Grafica is { } g)
+        {
+            if (!TiposDeGrafica.Contains(g.Tipo))
+            {
+                throw new UserFriendlyException($"«grafica.tipo» va como {string.Join(", ", TiposDeGrafica)}.");
+            }
+
+            if (g.Hoja is not null)
+            {
+                var hoja = Hojas.FirstOrDefault(h => string.Equals(h.Nombre, g.Hoja, StringComparison.OrdinalIgnoreCase))
+                           ?? throw new UserFriendlyException($"«grafica.hoja» «{g.Hoja}» no es ninguna de las hojas.");
+                if (!hoja.PorColumnas || g.Renglones.Count == 0)
+                {
+                    throw new UserFriendlyException("Una gráfica de una hoja necesita que la hoja tenga «columnas» y los ids de sus «renglones».");
+                }
+
+                if (g.Renglones.FirstOrDefault(id => !hoja.Renglones.Any(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase))) is { } falta)
+                {
+                    throw new UserFriendlyException($"«{falta}» no es un renglón de la hoja «{hoja.Nombre}».");
+                }
+            }
+            else if (g.Conceptos.FirstOrDefault(x => !Resumen.Any(r => string.Equals(r.Concepto, x, StringComparison.OrdinalIgnoreCase))) is { } nohay)
+            {
+                throw new UserFriendlyException($"«{nohay}» no es un concepto del resumen: la gráfica usa los conceptos del resumen tal cual.");
+            }
+        }
+
         foreach (var r in Hojas.SelectMany(h => h.Renglones))
         {
+            if (r.Valores is not null && (r.Valor is not null || !string.IsNullOrWhiteSpace(r.Formula)))
+            {
+                throw new UserFriendlyException($"«{r.Concepto}» trae «valores» y además valor o fórmula: es una de las tres.");
+            }
+
             if (r.Formato is not null && !Formatos.Contains(r.Formato))
             {
                 throw new UserFriendlyException($"«formato» de «{r.Concepto}» va como {string.Join(", ", Formatos)}.");
@@ -160,15 +241,39 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
         // Dónde quedó cada id: la celda del importe de un renglón o el rango de datos de una tabla.
         var refs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         const int PrimerRenglon = 5;
+        // En una hoja por columnas el id es su Total (lo que se lleva al resumen); un porcentaje o factor, su primera columna.
+        // Dentro de las fórmulas por columna, el id de cualquier hoja con las mismas columnas es la celda de ESA columna.
+        var renglonDe = new Dictionary<string, (IXLWorksheet Hoja, int Fila, int Columnas)>(StringComparer.OrdinalIgnoreCase);
         foreach (var (pedida, hoja) in hojas)
         {
+            var n = pedida.Columnas?.Count ?? 0;
             for (var i = 0; i < pedida.Renglones.Count; i++)
             {
                 if (pedida.Renglones[i].Id is { } id)
                 {
-                    refs[id] = $"{Hoja(hoja.Name)}!$B${PrimerRenglon + i}";
+                    var fila = PrimerRenglon + i;
+                    refs[id] = n == 0 ? $"{Hoja(hoja.Name)}!$B${fila}"
+                        : $"{Hoja(hoja.Name)}!${Columna(LlevaTotal(pedida.Renglones[i]) ? n + 2 : 2)}${fila}";
+                    if (n > 0)
+                    {
+                        renglonDe[id] = (hoja, fila, n);
+                    }
                 }
             }
+        }
+
+        Dictionary<string, string> RefsDeColumna(int columnas, int col)
+        {
+            var r = new Dictionary<string, string>(refs, StringComparer.OrdinalIgnoreCase);
+            foreach (var (id, (h, fila, n)) in renglonDe)
+            {
+                if (n == columnas)
+                {
+                    r[id] = $"{Hoja(h.Name)}!${Columna(col + 2)}${fila}";
+                }
+            }
+
+            return r;
         }
 
         if (apoyo is not null)
@@ -241,7 +346,12 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
 
         // Las hojas de cálculo: concepto, importe (dato en amarillo o fórmula) y fundamento.
         var formulas = new List<(IXLCell Celda, string Concepto, string Hoja)>();
-        foreach (var (pedida, hoja) in hojas)
+        foreach (var (pedida, hoja) in hojas.Where(x => x.Pedida.PorColumnas))
+        {
+            HojaPorColumnas(pedida, hoja, RefsDeColumna, formulas);
+        }
+
+        foreach (var (pedida, hoja) in hojas.Where(x => !x.Pedida.PorColumnas))
         {
             hoja.Cell(1, 1).Value = pedida.Nombre;
             hoja.Cell(1, 1).Style.Font.SetBold().Font.SetFontSize(14);
@@ -370,9 +480,173 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
         var resultados = enResumen.Select(r => new ResultadoCalculado(r.Concepto,
             r.Celda.CachedValue.IsNumber ? Math.Round(r.Celda.CachedValue.GetNumber(), 4) : null)).ToList();
 
+        // La gráfica: sus datos quedan junto a ella, ligados con fórmulas (si cambia un dato, cambia la gráfica).
+        GraficaDeExcel.Serie[]? series = null;
+        string? categorias = null;
+        List<string>? nombresDeCategorias = null;
+        var filaDeGrafica = filaNota + 1;
+        if (Grafica is { } g)
+        {
+            (categorias, nombresDeCategorias, series) = g.Hoja is null
+                ? DatosDelResumen(g, resumen, enResumen, filaDeGrafica)
+                : DatosDeHoja(g, hojas.First(x => string.Equals(x.Pedida.Nombre, g.Hoja, StringComparison.OrdinalIgnoreCase)), PrimerRenglon);
+            libro.RecalculateAllFormulas();
+        }
+
         using var ms = new System.IO.MemoryStream();
         libro.SaveAs(ms);
-        return (ms.ToArray(), resultados);
+        var contenido = ms.ToArray();
+        if (Grafica is { } gr && series is { Length: > 0 })
+        {
+            contenido = GraficaDeExcel.Agregar(contenido, resumen.Name, gr.Tipo, gr.Titulo ?? titulo, categorias!, nombresDeCategorias!,
+                series, filaDeGrafica - 1);
+        }
+
+        return (contenido, resultados);
+    }
+
+    /// <summary>Lleva Total por columnas lo que se suma: importes y cantidades, no tasas, factores, fechas ni textos.</summary>
+    private static bool LlevaTotal(RenglonDeCalculo r) =>
+        r.Formato is null or "moneda" or "numero" or "entero" or "dias" && (r.Valores is not null || !string.IsNullOrWhiteSpace(r.Formula) || r.Valor is not null);
+
+    private static void HojaPorColumnas(HojaDeCalculoPedida pedida, IXLWorksheet hoja, Func<int, int, Dictionary<string, string>> refsDeColumna,
+        List<(IXLCell Celda, string Concepto, string Hoja)> formulas)
+    {
+        const int PrimerRenglon = 5;
+        var n = pedida.Columnas!.Count;
+        hoja.Cell(1, 1).Value = pedida.Nombre;
+        hoja.Cell(1, 1).Style.Font.SetBold().Font.SetFontSize(14);
+        hoja.Cell(2, 1).Value = "Las celdas amarillas son datos: si cambias uno, el mes, el total y el resumen se recalculan.";
+        hoja.Cell(2, 1).Style.Font.SetFontColor(XLColor.FromHtml("#555555"));
+        Encabezado(hoja.Cell(4, 1), "Concepto");
+        for (var c = 0; c < n; c++)
+        {
+            Encabezado(hoja.Cell(4, c + 2), pedida.Columnas[c]);
+        }
+
+        Encabezado(hoja.Cell(4, n + 2), "Total");
+        Encabezado(hoja.Cell(4, n + 3), "Cómo se calcula / fundamento");
+        var porColumna = Enumerable.Range(0, n).Select(c => refsDeColumna(n, c)).ToList();
+        for (var i = 0; i < pedida.Renglones.Count; i++)
+        {
+            var r = pedida.Renglones[i];
+            var fila = PrimerRenglon + i;
+            hoja.Cell(fila, 1).Value = r.Concepto;
+            hoja.Cell(fila, 1).Style.Alignment.SetWrapText(true);
+            if (r.Valores is null && r.Valor is null && r.Texto is null && string.IsNullOrWhiteSpace(r.Formula))
+            {
+                hoja.Range(fila, 1, fila, n + 3).Style.Font.SetBold().Fill.SetBackgroundColor(XLColor.FromHtml("#E8EDF4"));
+                continue;
+            }
+
+            for (var c = 0; c < n; c++)
+            {
+                var celda = hoja.Cell(fila, c + 2);
+                if (!string.IsNullOrWhiteSpace(r.Formula))
+                {
+                    celda.FormulaA1 = Traducir(r.Formula, porColumna[c], r.Concepto);
+                    formulas.Add((celda, $"{r.Concepto} ({pedida.Columnas[c]})", pedida.Nombre));
+                }
+                else
+                {
+                    if (r.Valores?[c] is { } v)
+                    {
+                        celda.Value = v;
+                    }
+                    else if (r.Valor is { } u)
+                    {
+                        celda.Value = u;
+                    }
+                    else if (r.Texto is { } t)
+                    {
+                        celda.Value = t;
+                    }
+
+                    celda.Style.Fill.SetBackgroundColor(XLColor.FromHtml(Dato));
+                }
+
+                Formato(celda, r.Formato);
+            }
+
+            if (LlevaTotal(r))
+            {
+                var total = hoja.Cell(fila, n + 2);
+                total.FormulaA1 = $"SUM({Columna(2)}{fila}:{Columna(n + 1)}{fila})";
+                Formato(total, r.Formato);
+                total.Style.Font.SetBold();
+                formulas.Add((total, $"{r.Concepto} (Total)", pedida.Nombre));
+            }
+
+            if (!string.IsNullOrWhiteSpace(r.Nota))
+            {
+                hoja.Cell(fila, n + 3).Value = r.Nota;
+                hoja.Cell(fila, n + 3).Style.Alignment.SetWrapText(true).Font.SetFontColor(XLColor.FromHtml("#444444"));
+            }
+        }
+
+        var ultima = PrimerRenglon + Math.Max(pedida.Renglones.Count, 1) - 1;
+        hoja.Range(4, 1, ultima, n + 3).Style.Border.SetOutsideBorder(XLBorderStyleValues.Thin).Border.SetInsideBorder(XLBorderStyleValues.Hair);
+        hoja.Column(1).Width = 40;
+        for (var c = 2; c <= n + 2; c++)
+        {
+            hoja.Column(c).Width = 14;
+        }
+
+        hoja.Column(n + 3).Width = 50;
+        hoja.SheetView.FreezeRows(4);
+        hoja.SheetView.FreezeColumns(1);
+    }
+
+    /// <summary>Del resumen: una tablita «Para la gráfica» (concepto e importe ligados al resumen) junto a la gráfica.</summary>
+    private (string, List<string>, GraficaDeExcel.Serie[]) DatosDelResumen(GraficaPedida g, IXLWorksheet resumen,
+        List<(IXLCell Celda, string Concepto)> enResumen, int fila)
+    {
+        var elegidos = g.Conceptos.Count > 0
+            ? g.Conceptos.Select(x => enResumen.First(r => string.Equals(r.Concepto, x, StringComparison.OrdinalIgnoreCase))).ToList()
+            // Sin lista: los importes del resumen que no son el total ni porcentajes (que no se suman en un pastel).
+            : enResumen.Where((r, i) => (Resumen[i].Formato ?? FormatoDe(Resumen[i].Ref)) is "moneda" or "numero"
+                                       && !r.Concepto.TrimStart().StartsWith("Total", StringComparison.OrdinalIgnoreCase)
+                                       && !r.Concepto.TrimStart().StartsWith("Ingreso", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (elegidos.Count == 0)
+        {
+            throw new UserFriendlyException("La gráfica no tiene qué mostrar: pásale en «conceptos» los del resumen que van en ella.");
+        }
+
+        resumen.Cell(fila, 12).Value = "Para la gráfica";
+        resumen.Cell(fila, 12).Style.Font.SetBold();
+        var valores = new List<double>();
+        for (var i = 0; i < elegidos.Count; i++)
+        {
+            resumen.Cell(fila + 1 + i, 12).Value = elegidos[i].Concepto;
+            var v = resumen.Cell(fila + 1 + i, 13);
+            v.FormulaA1 = elegidos[i].Celda.Address.ToStringFixed();
+            v.Style.NumberFormat.Format = "$#,##0.00";
+            valores.Add(elegidos[i].Celda.CachedValue.IsNumber ? elegidos[i].Celda.CachedValue.GetNumber() : 0);
+        }
+
+        resumen.Column(12).Width = 32;
+        resumen.Column(13).Width = 16;
+        var hoja = Hoja(resumen.Name);
+        var desde = fila + 1;
+        var hasta = fila + elegidos.Count;
+        return ($"{hoja}!$L${desde}:$L${hasta}", elegidos.Select(e => e.Concepto).ToList(),
+            [new GraficaDeExcel.Serie(g.Titulo ?? "Importe", null, $"{hoja}!$M${desde}:$M${hasta}", valores)]);
+    }
+
+    /// <summary>De una hoja por columnas: cada renglón pedido es una serie y las columnas (los meses) son las categorías.</summary>
+    private static (string, List<string>, GraficaDeExcel.Serie[]) DatosDeHoja(GraficaPedida g, (HojaDeCalculoPedida Pedida, IXLWorksheet Hoja) x, int primer)
+    {
+        var n = x.Pedida.Columnas!.Count;
+        var hoja = Hoja(x.Hoja.Name);
+        var series = g.Renglones.Select(id =>
+        {
+            var i = x.Pedida.Renglones.FindIndex(r => string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
+            var fila = primer + i;
+            var valores = Enumerable.Range(0, n).Select(c => x.Hoja.Cell(fila, c + 2).CachedValue is { IsNumber: true } v ? v.GetNumber() : 0).ToList();
+            return new GraficaDeExcel.Serie(x.Pedida.Renglones[i].Concepto, $"{hoja}!$A${fila}",
+                $"{hoja}!$B${fila}:${Columna(n + 1)}${fila}", valores);
+        }).ToArray();
+        return ($"{hoja}!$B$4:${Columna(n + 1)}$4", x.Pedida.Columnas.ToList(), series);
     }
 
     /// <summary>El formato del renglón al que apunta un resultado del resumen, si es solo su id.</summary>

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -144,5 +144,76 @@ public class CalculoDeArchivoTests
         ids.ShouldAllBe(i => CalculoDeArchivo.EsId(i));
         CalculoDeArchivo.EsId("1x").ShouldBeFalse();
         CalculoDeArchivo.EsId("VERDADERO").ShouldBeFalse();
+    }
+
+    /// <summary>Lo del 28-nov-2026: cada contribución en su hoja, las hojas por mes ligadas entre sí y el resumen con su gráfica.</summary>
+    private const string Proyeccion = """
+        {"formato":"excel","contenido":"# Proyección 2027\n\nCinco trabajadores de salario mínimo.",
+         "calculo":{
+           "resumen":[
+             {"concepto":"Ingresos del año","ref":"ingresos"},
+             {"concepto":"IVA a pagar (7 %)","ref":"iva"},
+             {"concepto":"Sueldos y prestaciones","ref":"percepciones"},
+             {"concepto":"Impuesto sobre nóminas","ref":"isn"},
+             {"concepto":"IVA como % de ingresos","ref":"iva / ingresos","formato":"porcentaje"}],
+           "hojas":[
+             {"nombre":"Datos","renglones":[
+               {"id":"ingresos","concepto":"Ingresos anuales sin IVA","valor":5000000},
+               {"id":"tasa_iva","concepto":"Tasa opcional de IVA (LIF 2027 art. 25-XVIII)","valor":0.07,"formato":"porcentaje"},
+               {"id":"tasa_isn","concepto":"Tasa ISN Morelos","valor":0.03,"formato":"porcentaje"},
+               {"id":"iva","concepto":"IVA a pagar","formula":"ingresos * tasa_iva"}]},
+             {"nombre":"Nómina","columnas":["Enero","Febrero","Marzo"],"renglones":[
+               {"id":"sueldos","concepto":"Sueldos","valores":[48831.2,44106.4,48831.2]},
+               {"id":"aguinaldo","concepto":"Aguinaldo","valores":[0,0,23628]},
+               {"id":"percepciones","concepto":"Total de percepciones","formula":"sueldos + aguinaldo"}]},
+             {"nombre":"ISN","columnas":["Enero","Febrero","Marzo"],"renglones":[
+               {"id":"base_isn","concepto":"Base: percepciones del mes","formula":"percepciones"},
+               {"id":"isn","concepto":"Impuesto sobre nóminas","formula":"REDONDEAR(base_isn * tasa_isn; 2)"}]}],
+           "grafica":{"tipo":"pastel","titulo":"¿A dónde se van los ingresos?"}}}
+        """;
+
+    [Fact]
+    public void La_proyeccion_por_mes_liga_las_hojas_y_lleva_grafica()
+    {
+        var archivo = Generar(Proyeccion);
+
+        var r = archivo.Resultados!.ToDictionary(x => x.Concepto, x => x.Valor);
+        r["IVA a pagar (7 %)"].ShouldBe(350000);
+        r["Sueldos y prestaciones"].ShouldBe(165396.8);
+        r["Impuesto sobre nóminas"].ShouldBe(4961.91);
+        r["IVA como % de ingresos"].ShouldBe(0.07);
+
+        using (var doc = SpreadsheetDocument.Open(new MemoryStream(archivo.Contenido), false))
+        {
+            new OpenXmlValidator().Validate(doc).Select(e => e.Description).ShouldBeEmpty();
+            var resumen = doc.WorkbookPart!.Workbook.Sheets!.Elements<DocumentFormat.OpenXml.Spreadsheet.Sheet>().First();
+            var parte = (WorksheetPart)doc.WorkbookPart.GetPartById(resumen.Id!);
+            parte.DrawingsPart!.ChartParts.Count().ShouldBe(1);
+            parte.DrawingsPart.ChartParts.Single().ChartSpace.InnerXml.ShouldContain("pieChart");
+        }
+
+        using var libro = new XLWorkbook(new MemoryStream(archivo.Contenido));
+        var isn = libro.Worksheet("ISN");
+        // Cada mes de la hoja ISN apunta al MISMO mes de la hoja Nómina, y el total suma los meses.
+        isn.Cell(5, 4).FormulaA1.ShouldBe("'Nómina'!$D$7");
+        isn.Cell(6, 5).FormulaA1.ShouldBe("SUM(B6:D6)");
+        libro.Worksheet("Resumen").Cell(7, 2).FormulaA1.ShouldBe("'Nómina'!$E$7");
+    }
+
+    [Fact]
+    public void La_grafica_por_mes_y_sus_errores()
+    {
+        var porMes = Proyeccion.Replace("\"grafica\":{\"tipo\":\"pastel\",\"titulo\":\"¿A dónde se van los ingresos?\"}",
+            "\"grafica\":{\"tipo\":\"columnas\",\"hoja\":\"Nómina\",\"renglones\":[\"sueldos\",\"aguinaldo\"]}");
+        porMes.ShouldNotBe(Proyeccion);
+        using (var doc = SpreadsheetDocument.Open(new MemoryStream(Generar(porMes).Contenido), false))
+        {
+            new OpenXmlValidator().Validate(doc).Select(e => e.Description).ShouldBeEmpty();
+        }
+
+        Should.Throw<UserFriendlyException>(() => Generar(porMes.Replace("\"columnas\",\"hoja\"", "\"radar\",\"hoja\"")))
+            .Message.ShouldContain("grafica.tipo");
+        Should.Throw<UserFriendlyException>(() => Generar(Proyeccion.Replace("[48831.2,44106.4,48831.2]", "[1,2]")))
+            .Message.ShouldContain("uno por columna");
     }
 }

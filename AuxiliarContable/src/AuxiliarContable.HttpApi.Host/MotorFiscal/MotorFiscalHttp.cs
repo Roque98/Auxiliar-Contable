@@ -75,7 +75,7 @@ public class MotorFiscalHttp : IMotorFiscal, ITransientDependency
         var respuesta = await EnviarAsync<RespuestaDeBusqueda>(new HttpRequestMessage(HttpMethod.Get, ruta), tope.Token, cancellationToken);
         return respuesta.Resultados
             .Select(r => new ResultadoDeLey(r.Clave ?? "", r.Ordenamiento ?? "", r.Articulo, r.Ubicacion,
-                r.UltimaReformaDof, r.NotaVigencia, r.Url, r.Texto ?? ""))
+                r.UltimaReformaDof, r.NotaVigencia, r.Url, r.Texto ?? "") { Pasaje = r.Pasaje })
             .ToList();
     }
 
@@ -648,6 +648,17 @@ public class MotorFiscalHttp : IMotorFiscal, ITransientDependency
         return r.GetRawText();
     }
 
+    public async Task<string> ProyectarNominaAsync(string entradaJson, CancellationToken cancellationToken = default)
+    {
+        using var tope = CancelationConTope(_opciones.TimeoutSegundos, cancellationToken);
+        var peticion = new HttpRequestMessage(HttpMethod.Post, "nomina/proyeccion")
+        {
+            Content = new StringContent(entradaJson, System.Text.Encoding.UTF8, "application/json"),
+        };
+        var r = await EnviarAsync<System.Text.Json.JsonElement>(peticion, tope.Token, cancellationToken);
+        return r.GetRawText();
+    }
+
     public async Task<string> ImpuestosEstatalesAsync(string estado, int? anio, CancellationToken cancellationToken = default)
     {
         using var tope = CancelationConTope(_opciones.TimeoutSegundos, cancellationToken);
@@ -757,5 +768,6 @@ public class MotorFiscalHttp : IMotorFiscal, ITransientDependency
         [JsonPropertyName("nota_vigencia")] public string? NotaVigencia { get; set; }
         [JsonPropertyName("url")] public string? Url { get; set; }
         [JsonPropertyName("texto")] public string? Texto { get; set; }
+        [JsonPropertyName("pasaje")] public string? Pasaje { get; set; }
     }
 }
