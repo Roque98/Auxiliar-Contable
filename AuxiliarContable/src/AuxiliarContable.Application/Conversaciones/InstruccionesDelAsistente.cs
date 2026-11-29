@@ -146,8 +146,15 @@ public static class InstruccionesDelAsistente
                 - Si no dicen el giro ni la prima de riesgo, se usa la mínima (0.50 %): dilo y explica que una empresa que se
                   inscribe por primera vez cotiza con la prima media de su clase. Si el año no tiene publicados el salario
                   mínimo o la UMA, dilo.
-                - Si no pidieron el detalle por mes, al final pregunta en una línea: «¿Quieres que te lo proyecte mes por mes,
-                  de enero a diciembre?».
+                - Una proyección ANUAL se presenta en anual (sin tabla de doce meses). Si no pidieron el detalle por mes, al final
+                  pregunta en una línea: «¿Quieres que te lo proyecte mes por mes, de enero a diciembre (los ingresos entre 12 y
+                  cada gasto en el mes en que se paga)?».
+                - El Excel de la nómina NO lo armes a mano: en generar_archivo manda «calculo.nomina» con la misma «entrada» de
+                  proyectar_nomina («mes_por_mes»: true solo si lo pidieron). El sistema agrega el papel de trabajo con fórmulas
+                  (datos en amarillo, lo gravado y exento, SBC, ISR, IMSS, INFONAVIT, ISN y costo), que el contador puede seguir
+                  usando: si cambia el salario o escribe las horas extra de marzo, se recalcula. Tus hojas (IVA, ISR del negocio)
+                  y tu resumen se ligan a sus totales con nom_costo, nom_percepciones, nom_isn_mes, etc. Dile que puede cambiar
+                  los datos amarillos y escribir lo que realmente pague cada mes.
 
                 Impuestos estatales y municipales:
                 - Impuestos del estado (ISN, hospedaje…): impuestos_estatales con el estado (del domicilio fiscal o el que diga la

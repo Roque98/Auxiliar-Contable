@@ -11,10 +11,10 @@ namespace AuxiliarContable.Exportaciones;
 
 /// <summary>Un renglón de la hoja de cálculo: un dato (valor), una cuenta (fórmula) o, sin ninguno, un subtítulo.</summary>
 public sealed record RenglonDeCalculo(string? Id, string Concepto, double? Valor, string? Texto, string? Formula, string? Formato, string? Nota,
-    List<double?>? Valores = null);
+    List<double?>? Valores = null, bool SinTotal = false);
 
 /// <summary>Una hoja de cálculo. Con «columnas» (Enero…Diciembre) cada renglón va por columna y lleva su Total.</summary>
-public sealed record HojaDeCalculoPedida(string Nombre, List<RenglonDeCalculo> Renglones, List<string>? Columnas = null)
+public sealed record HojaDeCalculoPedida(string Nombre, List<RenglonDeCalculo> Renglones, List<string>? Columnas = null, bool Plegada = false)
 {
     public bool PorColumnas => Columnas is { Count: > 0 };
 }
@@ -34,13 +34,19 @@ public sealed record ResultadoDelResumen(string Concepto, string Ref, string? Fo
 public sealed record ResultadoCalculado(string Concepto, double? Valor);
 
 /// <summary>
+/// El papel de trabajo de la nómina: la entrada que se le dio a proyectar_nomina. Las hojas las arma el sistema
+/// (<see cref="PapelDeTrabajoDeNomina"/>) con lo que devuelve el motor; el modelo solo las liga desde su resumen.
+/// </summary>
+public sealed record NominaPedida(string EntradaJson, bool MesPorMes);
+
+/// <summary>
 /// El desglose de un cálculo (finiquito, retención, conciliación…) para el Excel: la primera hoja es el resumen,
 /// ligado con fórmulas a la hoja de cálculo; las tablas de apoyo van en su propia hoja. Las fórmulas se escriben con
 /// el id de cada renglón (<c>sd * 15</c>), nunca con celdas: aquí se traducen a la celda que les toca, y el libro se
 /// calcula antes de entregarlo para que una fórmula mal hecha se detecte y se corrija, no le llegue a la persona.
 /// </summary>
 public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<HojaDeCalculoPedida> Hojas, List<TablaDeApoyo> Tablas,
-    GraficaPedida? Grafica = null)
+    GraficaPedida? Grafica = null, NominaPedida? Nomina = null)
 {
     public const int MaxHojas = 10;
     public const int MaxColumnas = 13;
@@ -102,19 +108,80 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
                 Lista(g, "renglones").Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList());
         }
 
-        var calculo = new CalculoDeArchivo(resumen, hojas, tablas, grafica);
-        calculo.Validar();
+        NominaPedida? nomina = null;
+        if (c.TryGetProperty("nomina", out var n) && n.ValueKind == JsonValueKind.Object)
+        {
+            var ent = n.TryGetProperty("entrada", out var e) && e.ValueKind == JsonValueKind.Object ? e : n;
+            if (!ent.TryGetProperty("grupos", out var gs) || gs.ValueKind != JsonValueKind.Array)
+            {
+                throw new UserFriendlyException("«calculo.nomina.entrada» es lo mismo que le diste a proyectar_nomina (anio, estado, grupos…).");
+            }
+
+            var mesPorMes = new[] { "mes_por_mes", "por_mes" }.Any(k =>
+                (n.TryGetProperty(k, out var x) || ent.TryGetProperty(k, out x)) && x.ValueKind == JsonValueKind.True);
+            nomina = new NominaPedida(ent.GetRawText(), mesPorMes);
+        }
+
+        var calculo = new CalculoDeArchivo(resumen, hojas, tablas, grafica, nomina);
+        if (nomina is null)
+        {
+            calculo.Validar();
+        }
+        else
+        {
+            calculo.ValidarIds();     // lo demás, cuando ya estén las hojas de la nómina (ConNomina)
+        }
+
         return calculo;
     }
 
-    private void Validar()
+    /// <summary>
+    /// Con las hojas del papel de trabajo de la nómina, armadas de lo que devolvió el motor (proyeccion de nómina). Si el
+    /// modelo no dio resumen ni gráfica, van los de la nómina.
+    /// </summary>
+    public CalculoDeArchivo ConNomina(string resultadoDelMotor)
+    {
+        if (Nomina is null)
+        {
+            return this;
+        }
+
+        if (Hojas.SelectMany(h => h.Renglones).Select(r => r.Id).Concat(Tablas.Select(t => t.Id))
+                .FirstOrDefault(i => i is not null && i.StartsWith("nom", StringComparison.OrdinalIgnoreCase)) is { } choca)
+        {
+            throw new UserFriendlyException($"El id «{choca}» empieza con «nom»: esos son de las hojas de la nómina. Ponle otro.");
+        }
+
+        using var doc = JsonDocument.Parse(resultadoDelMotor);
+        var papel = PapelDeTrabajoDeNomina.Armar(doc.RootElement, Nomina.MesPorMes);
+        var calculo = this with
+        {
+            Hojas = [.. Hojas, .. papel.Hojas],
+            Tablas = [.. Tablas, .. papel.Tablas],
+            Resumen = Resumen.Count > 0 ? Resumen : papel.Resumen,
+            // la gráfica de la nómina usa los conceptos de su resumen: con el resumen del modelo, solo la de los meses
+            Grafica = Grafica ?? (Resumen.Count > 0 && papel.Grafica?.Hoja is null ? null : papel.Grafica),
+        };
+        calculo.Validar(PapelDeTrabajoDeNomina.Hojas, PapelDeTrabajoDeNomina.Tablas);
+        return calculo;
+    }
+
+    private void ValidarIds()
+    {
+        if (Hojas.Count > MaxHojas || Tablas.Count > MaxTablas)
+        {
+            throw new UserFriendlyException($"Son hasta {MaxHojas} hojas de cálculo y {MaxTablas} tablas.");
+        }
+    }
+
+    private void Validar(int hojasDelSistema = 0, int tablasDelSistema = 0)
     {
         if (Hojas.Count == 0 || Hojas.All(h => h.Renglones.Count == 0))
         {
             throw new UserFriendlyException("«calculo» necesita al menos una hoja con sus renglones.");
         }
 
-        if (Hojas.Count > MaxHojas || Tablas.Count > MaxTablas)
+        if (Hojas.Count > MaxHojas + hojasDelSistema || Tablas.Count > MaxTablas + tablasDelSistema)
         {
             throw new UserFriendlyException($"Son hasta {MaxHojas} hojas de cálculo y {MaxTablas} tablas.");
         }
@@ -506,7 +573,7 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
     }
 
     /// <summary>Lleva Total por columnas lo que se suma: importes y cantidades, no tasas, factores, fechas ni textos.</summary>
-    private static bool LlevaTotal(RenglonDeCalculo r) =>
+    private static bool LlevaTotal(RenglonDeCalculo r) => !r.SinTotal &&
         r.Formato is null or "moneda" or "numero" or "entero" or "dias" && (r.Valores is not null || !string.IsNullOrWhiteSpace(r.Formula) || r.Valor is not null);
 
     private static void HojaPorColumnas(HojaDeCalculoPedida pedida, IXLWorksheet hoja, Func<int, int, Dictionary<string, string>> refsDeColumna,
@@ -595,6 +662,13 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
         hoja.Column(n + 3).Width = 50;
         hoja.SheetView.FreezeRows(4);
         hoja.SheetView.FreezeColumns(1);
+        if (pedida.Plegada)
+        {
+            // Proyección anual: los meses quedan plegados (se ven con el «+» de arriba) y a la vista el Total.
+            hoja.Columns(2, n + 1).Group();
+            hoja.Columns(2, n + 1).Collapse();
+            hoja.Cell(2, 1).Value = "Los meses están plegados: con el «+» de arriba se abren para ver o cambiar un mes (p. ej. horas extra de marzo). Las celdas amarillas son datos.";
+        }
     }
 
     /// <summary>Del resumen: una tablita «Para la gráfica» (concepto e importe ligados al resumen) junto a la gráfica.</summary>
@@ -794,6 +868,10 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
                 sb.Append(f, i, j - i);
                 i = j;
             }
+            else if (ch == ' ')
+            {
+                i++;     // los espacios de la fórmula se quitan; los de un nombre de hoja ('Datos de la nómina') se quedan
+            }
             else
             {
                 sb.Append(ch switch { ';' => ',', '[' or ']' or '!' or '$' or '\'' => throw new UserFriendlyException(
@@ -802,7 +880,7 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
             }
         }
 
-        return sb.ToString().Replace(" ", "");
+        return sb.ToString();
     }
 
     // ---- Lectura del JSON --------------------------------------------------------------------------
