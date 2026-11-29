@@ -328,7 +328,8 @@ public class ConsultasDelAsistenteIntegrationTests : ConJerarquiaTestBase
         r.Contenido.ShouldContain("\"total\":2");
         r.Contenido.ShouldContain("\"importeTotal\":1610");
         r.Contenido.ShouldContain("\"importeSinFactura\":450", Case.Sensitive, "la harina no tiene factura");
-        r.Contenido.ShouldNotContain("999", Case.Sensitive, "lo del otro cliente no se suma");
+        // El importe del otro cliente (999) no se suma: ni en el total ni como renglón (los ids son aleatorios y pueden traer «999»).
+        r.Contenido.ShouldNotContain(":999", Case.Sensitive, "lo del otro cliente no se suma");
     }
 
     [Fact]
