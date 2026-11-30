@@ -343,11 +343,66 @@
       @for (a of rt.avisos; track a) {
         <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
       }
+      @if (!declarando()) {
+        <p><button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="declarar()"><i class="bi bi-pencil" aria-hidden="true"></i> Dime quién es tu arrendador o si no pagas renta</button></p>
+      } @else {
+        <section class="ig-panel mn-seccion" aria-label="Lo que tú sabes de tus rentas">
+          <h3 class="mn-subtitulo">Lo que tú sabes de tus rentas</h3>
+          <p class="mn-nota">Las pólizas no siempre lo dicen. Esto se usa para revisar tus rentas; no cambia tu contabilidad.</p>
+          <label class="mn-campo">¿Dónde está tu negocio? (si tienes varios locales, el principal)
+            <select class="ig-control" [(ngModel)]="decl.sinRenta">
+              <option [ngValue]="null">Pago renta</option>
+              <option ngValue="propio">El local es mío</option>
+              <option ngValue="casa">Está en mi casa</option>
+              <option ngValue="prestado">Me lo prestan</option>
+            </select>
+          </label>
+          @if (decl.arrendadores.length) {
+            <ul class="mn-lista">
+              @for (a of decl.arrendadores; track a.rfc) {
+                <li class="mn-fila mn-fila-fija"><span class="mn-quien">{{ a.nombre || a.rfc }}<small>{{ a.rfc }}@if (a.local) { · {{ a.local }} }@if (a.relacion) { · {{ textoDeRelacion(a.relacion) }} }</small></span>
+                  <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="quitarArrendador(a.rfc)">Quitar</button></li>
+              }
+            </ul>
+          }
+          <div class="mn-barra">
+            <label class="mn-campo">RFC del arrendador<input class="ig-control" [(ngModel)]="nuevo.rfc" maxlength="13" autocapitalize="characters" /></label>
+            <label class="mn-campo">Nombre<input class="ig-control" [(ngModel)]="nuevo.nombre" maxlength="200" /></label>
+            <label class="mn-campo">Local o sucursal<input class="ig-control" [(ngModel)]="nuevo.local" maxlength="80" placeholder="matriz, sucursal centro…" /></label>
+            <label class="mn-campo">¿Es de tu familia o parte de tu negocio?
+              <select class="ig-control" [(ngModel)]="nuevo.relacion">
+                <option [ngValue]="null">No</option>
+                <option ngValue="familiar">Es familiar</option>
+                <option ngValue="socio">Es socio o participa en la administración o el capital</option>
+                <option ngValue="grupo">Es empresa de mi grupo</option>
+              </select>
+            </label>
+            <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="agregarArrendador()">Agregar</button>
+          </div>
+          <label class="mn-campo">¿En qué cuenta contable registras la renta? (si no es una de arrendamiento; varias, separadas por coma)
+            <input class="ig-control" [(ngModel)]="cuentasTexto" placeholder="603.99" /></label>
+          <label class="mn-campo">¿Algo más que aclarar?<textarea class="ig-control" rows="2" maxlength="500" [(ngModel)]="decl.nota"></textarea></label>
+          <div class="mn-barra">
+            <button type="button" class="ig-btn ig-btn-principal" [disabled]="guardando()" (click)="guardarRentas()">Guardar</button>
+            <button type="button" class="ig-btn ig-btn-texto" (click)="declarando.set(false)">Cancelar</button>
+          </div>
+        </section>
+      }
+      @if (rt.locales.length > 1) {
+        <h3 class="mn-subtitulo-chico">Renta por local o sucursal</h3>
+        <ul class="mn-lista">
+          @for (l of rt.locales; track l.local) {
+            <li class="mn-fila mn-fila-fija"><span class="mn-quien">{{ l.local }}<small>{{ l.arrendadores }} arrendador(es)</small></span>
+              <span class="ig-cifra">{{ l.rentaMensual | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} al mes</span></li>
+          }
+        </ul>
+      }
       @for (x of rt.arrendadores; track x.rfc) {
         <section class="ig-panel mn-seccion">
           <div class="mn-cabeza">
             <div class="mn-quien"><h3 class="mn-subtitulo">{{ x.nombre }}</h3>
-              <small>{{ x.rfc }} · {{ x.personaFisica ? 'persona física' : 'persona moral' }}@if (x.resico) { · RESICO }@if (x.ultimoMes) { · última renta {{ x.ultimoMes }} }</small>
+              <small>@if (x.rfc) { {{ x.rfc }} · {{ x.personaFisica ? 'persona física' : 'persona moral' }} }@if (x.resico) { · RESICO }@if (x.local) { · {{ x.local }} }@if (x.relacion) { · {{ textoDeRelacion(x.relacion) }} }@if (x.ultimoMes) { · última renta {{ x.ultimoMes }} }</small>
+              @if (x.rfc) { <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="declarar(x.rfc, x.nombre)">Ponerle local o relación</button> }
               @if (x.situacion69B) { <span class="ig-etiqueta" [class]="'ig-etiqueta ' + etiquetaDe69B(x.nivel69B)">69-B: {{ x.situacion69B }}</span> }</div>
             <div class="mn-total-derecha"><span class="ig-cifra mn-cifra">{{ x.rentaVigente | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} al mes</span>
               @if (x.aumento != null) { <small [class.mn-alerta]="x.aumento > 10">{{ x.aumento > 0 ? 'subió' : 'bajó' }} {{ (x.aumento > 0 ? x.aumento : -x.aumento) | number: '1.0-1' }} % en 12 meses</small> }</div>

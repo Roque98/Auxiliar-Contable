@@ -190,6 +190,23 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         var rentas = await ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(_cliente, Dia.Year, Dia.Month));
         rentas.Arrendadores.ShouldBeEmpty();
         rentas.Avisos.ShouldContain(x => x.Contains("No hay rentas"));
+
+        // El negocio dice quién es su arrendador (socio, de la sucursal centro): aparece aunque no tenga pólizas
+        await ComoAsync(Usuario, () => _negocio.GuardarRentasAsync(_cliente, new DeclaracionDeRentasDto
+        {
+            Arrendadores = [new() { Rfc = "PEPJ800101AB1", Nombre = "Juan Pérez", Local = "Sucursal centro", Relacion = "socio" }],
+        }));
+        rentas = await ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(_cliente, Dia.Year, Dia.Month));
+        var juan = rentas.Arrendadores.ShouldHaveSingleItem();
+        (juan.Declarado, juan.ParteRelacionada, juan.Local).ShouldBe((true, true, "Sucursal centro"));
+        juan.Avisos.ShouldContain(x => x.Contains("art. 179 LISR"));
+
+        // O que no paga renta: deja de preguntarlo
+        await ComoAsync(Usuario, () => _negocio.GuardarRentasAsync(_cliente, new DeclaracionDeRentasDto { SinRenta = "casa" }));
+        rentas = await ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(_cliente, Dia.Year, Dia.Month));
+        rentas.Avisos.ShouldContain(x => x.Contains("el negocio está en tu casa"));
+        (await ComoAsync(Usuario, () => _negocio.GetRentasDeclaradasAsync(_cliente))).SinRenta.ShouldBe("casa");
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GuardarRentasAsync(otro, new DeclaracionDeRentasDto())));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetProveedorAsync(_cliente, Dia.Year, Dia.Month, "ZZZ010101ZZZ")));
     }
 }

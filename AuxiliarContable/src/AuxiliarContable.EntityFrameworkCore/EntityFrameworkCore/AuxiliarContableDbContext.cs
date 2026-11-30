@@ -66,6 +66,8 @@ public class AuxiliarContableDbContext :
 
     public DbSet<Contabilidad.ConciliacionBancaria> ConciliacionesBancarias { get; set; }
 
+    public DbSet<MiNegocio.DeclaracionDeRentas> DeclaracionesDeRentas { get; set; }
+
     public DbSet<Contabilidad.PartidaPendiente> PartidasPendientes { get; set; }
 
     public DbSet<Contabilidad.MovimientoFueraDelBanco> MovimientosFueraDelBanco { get; set; }
@@ -378,6 +380,15 @@ public class AuxiliarContableDbContext :
             b.ToTable(AuxiliarContableConsts.DbTablePrefix + "PeriodosContables", AuxiliarContableConsts.DbSchema);
             b.ConfigureByConvention();
             b.HasIndex(x => new { x.OrganizacionId, x.Anio, x.Mes }).IsUnique();
+        });
+
+        // AppDeclaracionesDeRentas: lo que el negocio dice de sus rentas (arrendadores, locales, partes relacionadas), en JSON.
+        builder.Entity<MiNegocio.DeclaracionDeRentas>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "DeclaracionesDeRentas", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Datos).IsRequired().HasColumnType("text");
+            b.HasIndex(x => x.OrganizacionId).IsUnique();
         });
 
         // AppConciliacionesBancarias: la ultima de cada mes, con el resultado del motor tal cual.

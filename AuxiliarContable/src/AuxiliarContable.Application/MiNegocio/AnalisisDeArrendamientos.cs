@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -48,32 +48,49 @@ public static class AnalisisDeArrendamientos
 
     private static bool Empieza(string cuenta, string prefijo) => cuenta.StartsWith(prefijo, StringComparison.Ordinal);
 
+    /// <summary>Clave del grupo de las rentas registradas en una cuenta declarada sin el RFC del arrendador en la póliza.</summary>
+    public const string SinRfc = "";
+
+    /// <param name="declarados">RFC que el negocio dijo que son sus arrendadores: todo gasto o costo en sus pólizas es renta.</param>
+    /// <param name="cuentasDeRenta">Cuentas contables donde el negocio dijo que registra la renta (también sus subcuentas).</param>
     public static Dictionary<string, Calculo> Calcular(IEnumerable<AnalisisDeProveedores.PolizaDelLibro> polizas, int anio, int mes,
-        Func<string, string> nombreDeCuenta, Func<string, string> nombreDelTercero)
+        Func<string, string> nombreDeCuenta, Func<string, string> nombreDelTercero, IReadOnlySet<string>? declarados = null,
+        IReadOnlyCollection<string>? cuentasDeRenta = null)
     {
         var corte = anio * 100 + mes;
         var desde = anio * 100 + 1;
-        var lista = polizas.Where(p => p.Clave <= corte && !string.IsNullOrWhiteSpace(p.Poliza.Rfc)).OrderBy(p => p.Clave).ToList();
-        // Primero, quiénes son arrendadores: los que tienen al menos una renta
-        var arrendadores = lista.Where(p => p.Poliza.Movimientos.Any(m => m.Debe > 0 && EsRenta(m.Cuenta, nombreDeCuenta(m.Cuenta))))
-            .Select(p => p.Poliza.Rfc!.Trim().ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
+        declarados ??= new HashSet<string>();
+        cuentasDeRenta ??= [];
+        static string RfcDe(AnalisisDeProveedores.PolizaDelLibro p) => (p.Poliza.Rfc ?? "").Trim().ToUpperInvariant();
+        bool EnCuentaDeRenta(string cuenta) => cuentasDeRenta.Any(c => cuenta == c || cuenta.StartsWith(c + ".", StringComparison.Ordinal));
+        bool EsRentaDe(string rfc, string cuenta) => EsRenta(cuenta, nombreDeCuenta(cuenta)) || EnCuentaDeRenta(cuenta)
+            || (declarados.Contains(rfc) && cuenta.Length > 0 && cuenta[0] is '5' or '6'
+                && !nombreDeCuenta(cuenta).Contains("depreciaci", StringComparison.OrdinalIgnoreCase));
+
+        // Las pólizas sin RFC solo cuentan si cargan a una cuenta que el negocio dijo que es de renta
+        var lista = polizas.Where(p => p.Clave <= corte
+                                       && (RfcDe(p).Length > 0 || p.Poliza.Movimientos.Any(m => m.Debe > 0 && EnCuentaDeRenta(m.Cuenta))))
+            .OrderBy(p => p.Clave).ToList();
+        // Primero, quiénes son arrendadores: los declarados y los que tienen al menos una renta
+        var arrendadores = lista.Where(p => p.Poliza.Movimientos.Any(m => m.Debe > 0 && EsRentaDe(RfcDe(p), m.Cuenta)))
+            .Select(RfcDe).Concat(declarados).ToHashSet(StringComparer.Ordinal);
         var porRfc = new Dictionary<string, Calculo>(StringComparer.Ordinal);
         foreach (var p in lista)
         {
-            var rfc = p.Poliza.Rfc!.Trim().ToUpperInvariant();
+            var rfc = RfcDe(p);
             if (!arrendadores.Contains(rfc))
             {
                 continue;
             }
 
             var c = porRfc.TryGetValue(rfc, out var x) ? x : porRfc[rfc] = new Calculo { Rfc = rfc };
-            if (c.Nombre.Length == 0)
+            if (c.Nombre.Length == 0 && rfc.Length > 0)
             {
                 c.Nombre = nombreDelTercero(p.Poliza.Concepto);
             }
 
             var movs = p.Poliza.Movimientos;
-            var renta = movs.Where(m => EsRenta(m.Cuenta, nombreDeCuenta(m.Cuenta))).Sum(m => m.Debe - m.Haber);
+            var renta = movs.Where(m => EsRentaDe(rfc, m.Cuenta)).Sum(m => m.Debe - m.Haber);
             var delAnio = p.Clave >= desde;
             c.Saldo += movs.Where(m => Empieza(m.Cuenta, "201") || Empieza(m.Cuenta, "205")).Sum(m => m.Haber - m.Debe);
             c.Deposito += movs.Where(m => Empieza(m.Cuenta, "184.02")).Sum(m => m.Debe - m.Haber);
