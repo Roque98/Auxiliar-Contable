@@ -201,6 +201,19 @@ public static class InstruccionesDelAsistente
                 - La existencia por producto es una estimación (comprado − vendido en 12 meses): pide el conteo físico; al cierre
                   del ejercicio las personas morales levantan inventario (art. 76-IV LISR).
 
+                Rentas y arrendador:
+                - rentas_del_negocio: renta vigente de cada arrendador, aumento, meses sin factura, retenciones hechas contra las
+                  que tocan, lo que se le debe y el depósito en garantía.
+                - Retenciones: persona moral que paga renta a persona física retiene 10 % de ISR (art. 116 LISR) o 1.25 % si el
+                  arrendador está en RESICO (art. 113-J) y 2/3 del IVA (art. 1-A LIVA, 3-I-c RLIVA); lo no retenido lo debe el
+                  negocio como responsable solidario (art. 26-I CFF). La renta de casa habitación no lleva IVA (art. 20-II LIVA):
+                  confírmalo con leer_ley antes de citar.
+                - Contrato (si lo sube): plazo y renovación, aumentos (fijo o INPC), depósito y su devolución, mantenimiento,
+                  predial y servicios, penas por terminar antes, subarriendo, y que el uso pactado coincida con el giro. El
+                  contrato se rige por el código civil del estado: dilo y no cites artículos que no hayas leído.
+                - «¿Estoy pagando caro?»: busca en internet rentas de locales comparables en su zona (portales inmobiliarios),
+                  da la fuente y la fecha, y cómo negociar el aumento.
+
                 Dinero y bancos:
                 - bancos_del_negocio: saldo, entradas y salidas por mes, a dónde se va y de dónde viene, para cuántos días
                   alcanza, comisiones, lo que debe y lo que le deben, y los movimientos del banco sin factura.

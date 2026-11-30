@@ -49,6 +49,8 @@
       (click)="cambiarPestana('bancos')"><i class="bi bi-bank" aria-hidden="true"></i> Bancos</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'inventarios'" [attr.aria-selected]="pestana() === 'inventarios'"
       (click)="cambiarPestana('inventarios')"><i class="bi bi-box-seam" aria-hidden="true"></i> Inventarios</button>
+    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'rentas'" [attr.aria-selected]="pestana() === 'rentas'"
+      (click)="cambiarPestana('rentas')"><i class="bi bi-house-door" aria-hidden="true"></i> Rentas</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'proveedores'" [attr.aria-selected]="pestana() === 'proveedores'"
       (click)="cambiarPestana('proveedores')"><i class="bi bi-truck" aria-hidden="true"></i> Proveedores</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'clientes'" [attr.aria-selected]="pestana() === 'clientes'"
@@ -59,7 +61,7 @@
 
   @if (niveles().length) {
     <nav class="mn-migas" aria-label="Dónde estás">
-      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
+      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
       @for (x of niveles(); track $index; let i = $index, last = $last) {
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         @if (last) {
@@ -330,6 +332,56 @@
           </ul>
         }
       }
+    }
+  } @else if (pestana() === 'rentas') {
+    @if (rentas(); as rt) {
+      <section class="ig-panel mn-ecuacion">
+        <div class="mn-termino"><p class="mn-etiqueta">Pagas de renta al mes</p><p class="mn-cifra-grande ig-cifra">{{ rt.rentaMensual | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+          <small class="mn-nota">{{ rt.arrendadores.length }} arrendador(es) · en el año {{ rt.rentaDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} sin IVA</small></div>
+        <p class="mn-nota mn-ecuacion-pie">De enero a {{ nombreDelMes(rt.mes) }} {{ rt.anio }}, de las pólizas con el RFC del arrendador.@if (rt.esPersonaMoral) { Como persona moral, a un arrendador persona física le retienes ISR e IVA. }</p>
+      </section>
+      @for (a of rt.avisos; track a) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+      }
+      @for (x of rt.arrendadores; track x.rfc) {
+        <section class="ig-panel mn-seccion">
+          <div class="mn-cabeza">
+            <div class="mn-quien"><h3 class="mn-subtitulo">{{ x.nombre }}</h3>
+              <small>{{ x.rfc }} · {{ x.personaFisica ? 'persona física' : 'persona moral' }}@if (x.resico) { · RESICO }@if (x.ultimoMes) { · última renta {{ x.ultimoMes }} }</small>
+              @if (x.situacion69B) { <span class="ig-etiqueta" [class]="'ig-etiqueta ' + etiquetaDe69B(x.nivel69B)">69-B: {{ x.situacion69B }}</span> }</div>
+            <div class="mn-total-derecha"><span class="ig-cifra mn-cifra">{{ x.rentaVigente | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} al mes</span>
+              @if (x.aumento != null) { <small [class.mn-alerta]="x.aumento > 10">{{ x.aumento > 0 ? 'subió' : 'bajó' }} {{ (x.aumento > 0 ? x.aumento : -x.aumento) | number: '1.0-1' }} % en 12 meses</small> }</div>
+          </div>
+          @for (a of x.avisos; track a) {
+            <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+          }
+          <div class="mn-indicadores">
+            <div><p class="mn-etiqueta">Renta del año</p><p class="ig-cifra mn-cifra">{{ x.rentaDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>IVA {{ x.ivaDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} · pagado {{ x.pagadoEnElAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
+            @if (x.retencionIsrEsperada || x.retencionIsr) {
+              <div><p class="mn-etiqueta">ISR retenido</p><p class="ig-cifra mn-cifra" [class.mn-alerta]="x.retencionIsr < x.retencionIsrEsperada - 1">{{ x.retencionIsr | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>tocaba {{ x.retencionIsrEsperada | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
+              <div><p class="mn-etiqueta">IVA retenido</p><p class="ig-cifra mn-cifra" [class.mn-alerta]="x.retencionIva < x.retencionIvaEsperada - 1">{{ x.retencionIva | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>tocaba {{ x.retencionIvaEsperada | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
+            }
+            <div><p class="mn-etiqueta">Le debes</p><p class="ig-cifra mn-cifra">{{ x.saldo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>@if (x.deposito) { <small>depósito en garantía {{ x.deposito | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</div>
+          </div>
+          @if (x.porMes.length) {
+            <ul class="mn-antiguedad" aria-label="Renta por mes">
+              @for (m of x.porMes; track m.periodo) { <li><span class="mn-nota">{{ m.periodo }}</span> <span class="ig-cifra">{{ m.renta | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span></li> }
+            </ul>
+          }
+          @if (x.operaciones.length) {
+            <ul class="mn-lista">
+              @for (o of x.operaciones; track o.poliza + o.fecha) {
+                <li><button type="button" class="mn-fila" [disabled]="!o.uuid" (click)="abrirFactura(o.uuid, o.fecha)">
+                  <span class="mn-quien">{{ o.tipo === 'renta' ? 'Renta' : o.tipo === 'pago' ? 'Pago' : o.tipo === 'deposito' ? 'Depósito en garantía' : 'Otro movimiento' }}<small>{{ o.fecha }} · {{ o.poliza }}@if (o.archivo) { · {{ o.archivo }} }</small></span>
+                  <span class="ig-cifra">{{ o.importe | currency: 'MXN' : 'symbol-narrow' }}</span></button></li>
+              }
+            </ul>
+          }
+        </section>
+      } @empty {
+        <p class="ig-vacio">No hay rentas registradas en el periodo.</p>
+      }
+      <p class="mn-nota">¿Quieres que revisen tu contrato de arrendamiento? Súbelo y pregúntale al asistente: plazo, aumentos, depósito, quién paga qué y si tu renta está en precio.</p>
     }
   } @else if (pestana() === 'inventarios') {
     @if (inventarios(); as iv) {
