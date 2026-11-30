@@ -211,6 +211,10 @@ public static class InstruccionesDelAsistente
                   e impuestos; inversión; financiamiento con intereses pagados y dividendos), con la conciliación del indirecto
                   desde la utilidad antes de impuestos. Explica la diferencia entre utilidad y efectivo con el capital de trabajo
                   (clientes, inventarios, proveedores) y las inversiones; el efectivo son caja y bancos (NIF C-1).
+                - cambios_en_el_capital: NIF B-4, de los saldos iniciales a los finales de cada rubro del capital (C-11):
+                  movimientos de propietarios (aportaciones, reembolsos, dividendos y capitalizaciones, sin netear), de reservas
+                  y el resultado integral (utilidad neta y ORI). Los saldos finales son el capital del balance. La reserva legal
+                  (LGSM art. 20) y la disolución por pérdidas (art. 229) son mercantiles: dilo como recordatorio, no como dictamen.
 
                 Inventarios:
                 - inventarios_del_negocio: cuánto tiene en mercancía, en cuántos días se vende (rotación), margen bruto, el ciclo

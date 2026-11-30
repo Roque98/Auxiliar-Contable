@@ -505,6 +505,162 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         return dto;
     }
 
+    // ------------------------------------------------------------------------------------------- cambios en el capital
+
+    public async Task<CambiosEnElCapitalDto> GetCapitalAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
+        var corte = anio * 100 + mes;
+        // El periodo, como el del flujo: de enero o, si los saldos de apertura son de después, de su mes
+        var desde = libro.ClaveApertura is { } ca && ca > anio * 100 + 1 ? ca : anio * 100 + 1;
+        var dto = new CambiosEnElCapitalDto { Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, Desde = $"{desde / 100}-{desde % 100:00}" };
+        dto.Avisos.AddRange(libro.Avisos);
+
+        // Con apertura a mitad del año, sus ingresos y gastos son del ejercicio: van a la utilidad, no al saldo inicial
+        var aperturaDelEjercicio = AperturaDelEjercicio(libro, anio);
+        var iniciales = libro.Apertura.Where(a => aperturaDelEjercicio.Count == 0 || !EstadoDeResultados.EsDeResultados(a.Cuenta))
+            .Select(a => (a.Cuenta, a.Acreedor - a.Deudor))
+            .Concat(libro.Movimientos.Where(m => m.Clave < desde).Select(m => (m.M.Cuenta, m.M.Haber - m.M.Debe)));
+        var polizas = libro.Movimientos.GroupBy(m => m.Poliza).Select(g => new AnalisisDeProveedores.PolizaDelLibro(g.First().Clave, g.Key)).ToList();
+        var r = CambiosEnElCapital.Calcular(iniciales, Math.Round(aperturaDelEjercicio.Sum(a => a.Acreedor - a.Deudor), 2), polizas, desde, corte);
+
+        bool Mueve(string col) => r.Inicial[col] != 0 || r.Final(col) != 0 || r.Movimientos.Any(m => m.Columna == col && m.Importe != 0);
+        var columnas = CambiosEnElCapital.Columnas.Where(c => c.Clave == CambiosEnElCapital.Resultados || Mueve(c.Clave)).ToList();
+        dto.Columnas = columnas.Select(c => new ColumnaDeCapitalDto { Clave = c.Clave, Nombre = c.Nombre, Grupo = c.Grupo, Explicacion = c.Explicacion }).ToList();
+
+        void Renglon(string clave, string nombre, string seccion, string explicacion, Func<string, decimal> importe, bool nivel = false,
+            IEnumerable<CambiosEnElCapital.Movimiento>? movimientos = null)
+        {
+            var importes = columnas.Select(c => importe(c.Clave)).ToList();
+            var deLaPoliza = (movimientos ?? Enumerable.Empty<CambiosEnElCapital.Movimiento>()).Where(m => m.Poliza != null).GroupBy(m => m.Poliza!)
+                .Select(g =>
+                {
+                    var neto = g.Sum(m => m.Importe);
+                    return (P: g.Key, Importe: Math.Round(neto != 0 ? neto : g.Where(m => m.Importe > 0).Sum(m => m.Importe), 2));
+                })
+                .OrderByDescending(x => AnalisisDeProveedores.FechaDe(x.P)).ToList();
+            dto.Renglones.Add(new RenglonDeCapitalDto
+            {
+                Clave = clave, Nombre = nombre, Seccion = seccion, Explicacion = explicacion, Nivel = nivel,
+                Importes = importes, Total = Math.Round(importes.Sum(), 2), TotalDePolizas = deLaPoliza.Count,
+                Polizas = deLaPoliza.Take(30).Select(x => new PolizaDeFlujoDto
+                {
+                    Fecha = AnalisisDeProveedores.FechaDe(x.P).ToString("yyyy-MM-dd"), Poliza = $"{x.P.Poliza.Tipo} {x.P.Poliza.Numero}",
+                    Concepto = x.P.Poliza.Concepto, Importe = x.Importe,
+                }).ToList(),
+            });
+        }
+
+        List<CambiosEnElCapital.Movimiento> De(string renglon) => r.Movimientos.Where(m => m.Renglon == renglon).ToList();
+        void Movimientos(string renglon, string nombre, string seccion, string explicacion)
+        {
+            if (r.Movimientos.Any(m => m.Renglon == renglon && m.Importe != 0))
+            {
+                Renglon(renglon, nombre, seccion, explicacion, c => r.Total(renglon, c), movimientos: De(renglon));
+            }
+        }
+
+        // NIF B-4, párrafo 52.1.1: en este orden
+        Renglon("inicial", $"Saldos al {(desde % 100 == 1 ? "1 de enero" : $"inicio de {desde % 100:00}/{desde / 100}")}", "saldo",
+            "Con lo que empezó cada rubro del capital: los saldos de apertura y lo registrado antes del periodo (52.2.1).", c => r.Inicial[c], nivel: true);
+        var hayAjustes = r.Movimientos.Any(m => m.Renglon == CambiosEnElCapital.Ajustes && m.Importe != 0);
+        if (hayAjustes)
+        {
+            Movimientos(CambiosEnElCapital.Ajustes, "Ajustes por cambios contables y correcciones de errores", "ajustes",
+                "Pólizas que tocan resultados de años anteriores contra cuentas de balance: la NIF B-1 los aplica en forma retrospectiva, justo después de los saldos iniciales (52.3.3).");
+            Renglon("inicial_ajustado", "Saldos iniciales ajustados", "saldo", "Los saldos iniciales más los ajustes retrospectivos (52.4.1).",
+                c => Math.Round(r.Inicial[c] + r.Total(CambiosEnElCapital.Ajustes, c), 2), nivel: true);
+        }
+
+        Movimientos(CambiosEnElCapital.AportacionesDeCapital, "Aportaciones de capital", "propietarios", "Lo que los dueños entregaron al negocio y aumenta su inversión (52.5.3 a).");
+        Movimientos(CambiosEnElCapital.Reembolsos, "Reembolsos de capital", "propietarios", "Lo que el negocio devolvió a los dueños de sus aportaciones (52.5.3 b).");
+        Movimientos(CambiosEnElCapital.Dividendos, "Dividendos decretados", "propietarios", "Utilidades repartidas a los dueños, pagadas o por pagar (52.5.3 c).");
+        Movimientos(CambiosEnElCapital.Capitalizaciones, "Capitalizaciones", "propietarios", "Traspasos al capital social de la prima o de utilidades (dividendos en acciones): no cambian el total (52.5.3 d).");
+        Movimientos(CambiosEnElCapital.MovimientosDeReservas, "Movimientos de reservas", "reservas", "Utilidades que se separan o se liberan de las reservas de capital, como la reserva legal (52.6).");
+        Movimientos(CambiosEnElCapital.Traspasos, "Traspasos entre rubros del capital", "reservas", "Pólizas que pasan importes de un rubro del capital a otro sin cambiar el total.");
+        Renglon(CambiosEnElCapital.Utilidad, "Utilidad (pérdida) neta", "integral", "La del estado de resultados del periodo: ingresos menos costos, gastos e impuestos (52.7.1 a).",
+            c => r.Total(CambiosEnElCapital.Utilidad, c));
+        Movimientos(CambiosEnElCapital.OtrosResultados, "Otros resultados integrales", "integral", "Resultados devengados pendientes de realizarse, netos de impuestos y PTU (52.7.1 b y 52.7.2).");
+        Renglon("resultado_integral", "Resultado integral", "integral", "En un solo renglón: la utilidad neta más los otros resultados integrales (52.7.1).",
+            c => Math.Round(r.Total(CambiosEnElCapital.Utilidad, c) + r.Total(CambiosEnElCapital.OtrosResultados, c), 2), nivel: true);
+        Renglon("final", $"Saldos al cierre de {mes:00}/{anio}", "saldo", "Los saldos iniciales ajustados más los movimientos de propietarios, de reservas y el resultado integral (52.8.1).",
+            r.Final, nivel: true);
+
+        dto.CapitalAlInicio = r.CapitalAlInicio;
+        dto.MovimientosDePropietarios = Math.Round(CambiosEnElCapital.DePropietarios.Sum(x => r.Total(x)), 2);
+        dto.ResultadoIntegral = Math.Round(CambiosEnElCapital.DelResultadoIntegral.Sum(x => r.Total(x)), 2);
+        dto.CapitalAlFinal = r.CapitalAlFinal;
+        // El capital del balance: cuentas 3 más los ingresos y gastos todavía no traspasados
+        static bool DeCapital(string c) => c.Length > 0 && "34567".Contains(c[0]);
+        dto.CapitalDelBalance = Math.Round(libro.Apertura.Where(a => DeCapital(a.Cuenta)).Sum(a => a.Acreedor - a.Deudor)
+                                           + libro.Movimientos.Where(m => m.Clave <= corte && DeCapital(m.M.Cuenta)).Sum(m => m.M.Haber - m.M.Debe), 2);
+
+        // Lo que conviene revisar
+        if (!dto.HayContabilidad)
+        {
+            dto.Avisos.Add("Todavía no hay pólizas: el estado solo trae los saldos de apertura.");
+        }
+
+        if (desde > anio * 100 + 1)
+        {
+            dto.Avisos.Add($"Los saldos de apertura son de {desde % 100:00}/{desde / 100}: el estado va de ese mes a {mes:00}/{anio}, y la utilidad trae lo de enero a la apertura.");
+        }
+
+        if (hayAjustes)
+        {
+            dto.Avisos.Add("Hay pólizas que mueven resultados de años anteriores contra cuentas de balance. Si corrigen errores o aplican un cambio contable, la NIF B-1 los aplica en forma retrospectiva y se presentan por separado (NIF B-4, párrafos 52.3.3 y 52.3.4); si son otra cosa, revisa la cuenta.");
+        }
+
+        if (r.HuboCierre)
+        {
+            dto.Avisos.Add("Una póliza traspasó ingresos y gastos al capital (póliza de cierre). Aquí la utilidad cuenta una sola vez, pero el estado de resultados del mismo periodo deja de verla.");
+        }
+
+        if (r.Total(CambiosEnElCapital.Dividendos) != 0)
+        {
+            dto.Avisos.Add("Se decretaron dividendos: en notas se revela su importe por cada clase de acciones (NIF B-4, párrafo 61.1).");
+        }
+
+        if (Mueve(CambiosEnElCapital.Aportaciones))
+        {
+            dto.Avisos.Add("Las aportaciones para futuros aumentos de capital solo son capital si la asamblea acordó capitalizarlas sin poder devolverlas antes, con un número fijo de acciones, sin rendimiento fijo y en la moneda funcional; si no, son pasivo (NIF C-11, párrafo 42.4.1).");
+        }
+
+        var social = r.Final(CambiosEnElCapital.CapitalSocial);
+        var utilidad = r.Total(CambiosEnElCapital.Utilidad);
+        if (social > 0 && utilidad > 0 && r.Final(CambiosEnElCapital.Reservas) < social / 5 && r.Total(CambiosEnElCapital.MovimientosDeReservas) == 0)
+        {
+            dto.Avisos.Add("Si es sociedad mercantil (salvo la S.A.S.), de la utilidad neta de cada año se separa al menos el 5 % para la reserva legal, hasta que llegue a la quinta parte del capital social (LGSM, artículo 20). Se registra al aprobar los resultados del ejercicio.");
+        }
+
+        var resultados = r.Final(CambiosEnElCapital.Resultados);
+        if (social > 0 && resultados < 0 && -resultados >= social * 2 / 3)
+        {
+            dto.Avisos.Add("Las pérdidas acumuladas ya llegan a dos terceras partes del capital social: en una sociedad mercantil es causa de disolución (LGSM, artículo 229, fracción V), salvo que los socios aporten o reduzcan el capital. Conviene revisarlo con su abogado.");
+        }
+
+        if (dto.CapitalAlFinal < 0)
+        {
+            dto.Avisos.Add("El capital es negativo: el negocio debe más de lo que tiene.");
+        }
+
+        var porActividad = await PorActividadAsync(organizacionId);
+        if (porActividad.Contains("B-16"))
+        {
+            dto.Avisos.Add("Las personas morales con fines no lucrativos no emiten este estado: el cambio en su patrimonio va en el estado de actividades (NIF B-4, párrafo 20.2, y NIF B-16). Este sirve de referencia.");
+        }
+
+        if (Math.Abs(dto.CapitalAlFinal - dto.CapitalDelBalance) >= 0.01m)
+        {
+            dto.Avisos.Add($"Los saldos finales no cuadran con el capital del balance por {dto.CapitalAlFinal - dto.CapitalDelBalance:N2}.");
+        }
+
+        dto.Fichas = Fichas(["A", "B-4", "C-11"]);
+        return dto;
+    }
+
     /// <summary>
     /// Los saldos de apertura de cuentas de resultados que son del mismo ejercicio: cuando la apertura es a mitad del año,
     /// traen lo de enero a su mes. Con apertura en enero (o de otro año) son de años anteriores.

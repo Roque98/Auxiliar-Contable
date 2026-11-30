@@ -1204,5 +1204,44 @@
    "NIF D-5"
   ],
   "nota": "Al OCR del compendio 2026 le faltan páginas de esta NIF: parte de los ejemplos de inversión (52.2.4 a 52.3.2) y de 52.5.2 b) a 52.8.3, donde están los intereses y dividendos cobrados. El criterio de intereses pagados se tomó de las bases para conclusiones (BC12 a BC14). Texto de OCR (puede traer erratas)."
+ },
+ {
+  "clave": "B-4",
+  "nombre": "Estado de cambios en el capital contable",
+  "que": "Fija cómo se presenta y estructura el estado que explica, rubro por rubro, cómo pasó el capital contable de su saldo inicial a su saldo final en el periodo, y qué se revela sobre él. Es uno de los cuatro estados básicos de una entidad lucrativa.",
+  "reconoce": "No trata reconocimiento ni valuación: eso lo dicen las NIF particulares (sobre todo la C-11). Solo ordena lo que ya se registró en el capital.",
+  "valua": "No valúa: presenta los saldos en libros de cada rubro.",
+  "presenta": "Una columna por rubro del capital (contribuido: capital social, aportaciones para futuros aumentos, prima; ganado: utilidades acumuladas, reservas y ORI) y, en este orden, los renglones: saldos iniciales; ajustes retrospectivos por cambios contables y correcciones de errores (separados entre sí); saldos iniciales ajustados; movimientos de propietarios (aportaciones, reembolsos, dividendos decretados, capitalizaciones), sin netear las contribuciones con las distribuciones; movimientos de reservas; el resultado integral en un solo renglón con su desglose (utilidad o pérdida neta, ORI netos de impuestos y PTU, y la participación en los ORI de otras entidades); y saldos finales, que son la suma algebraica. Al menos una vez al año, comparativo con el periodo anterior; a fechas intermedias, conforme a la NIF B-9.",
+  "revela": "El importe de dividendos distribuidos por cada clase de acciones; si los ORI se agruparon, sus componentes con saldos y movimientos, y si los dueños se repartieron ORI. Las entidades de interés público, además, cómo se pagaron los dividendos y el dividendo por acción.",
+  "citas": [
+   "NIF B-4, párrafo 10.1",
+   "NIF B-4, párrafo 20.2",
+   "NIF B-4, párrafo 51.1",
+   "NIF B-4, párrafo 51.4",
+   "NIF B-4, párrafo 52.1.1",
+   "NIF B-4, párrafo 52.3.3",
+   "NIF B-4, párrafo 52.3.4",
+   "NIF B-4, párrafo 52.4.1",
+   "NIF B-4, párrafo 52.5.3",
+   "NIF B-4, párrafo 52.5.4",
+   "NIF B-4, párrafo 52.6.2",
+   "NIF B-4, párrafo 52.7.1",
+   "NIF B-4, párrafo 52.7.3",
+   "NIF B-4, párrafo 52.8.1",
+   "NIF B-4, párrafo 53.1",
+   "NIF B-4, párrafo 53.2",
+   "NIF B-4, párrafo 61.1",
+   "NIF B-4, párrafo 61.2",
+   "NIF B-4, párrafo 66.1"
+  ],
+  "relacionadas": [
+   "NIF A-1",
+   "NIF B-1",
+   "NIF B-3",
+   "NIF B-9",
+   "NIF B-16",
+   "NIF C-11"
+  ],
+  "nota": "Las entidades con propósitos no lucrativos no lo emiten: el cambio en su patrimonio va en el estado de actividades (B-16). Texto de OCR (puede traer erratas)."
  }
 ]

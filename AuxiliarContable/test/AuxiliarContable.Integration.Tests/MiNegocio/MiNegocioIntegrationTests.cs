@@ -128,6 +128,19 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task El_capital_sigue_la_B4_y_llega_al_del_balance()
+    {
+        var c = await ComoAsync(Usuario, () => _negocio.GetCapitalAsync(_cliente, Dia.Year, Dia.Month));
+        // Capital social de apertura 50,000 + utilidad 20,000 = 70,000 (el capital del balance)
+        (c.CapitalAlInicio, c.MovimientosDePropietarios, c.ResultadoIntegral, c.CapitalAlFinal, c.CapitalDelBalance).ShouldBe((50000m, 0m, 20000m, 70000m, 70000m));
+        c.Columnas.Select(x => x.Clave).ShouldBe(["capital_social", "resultados"]);
+        c.Renglones.Select(r => r.Clave).ShouldBe(["inicial", "utilidad", "resultado_integral", "final"]);
+        c.Renglones.Single(r => r.Clave == "final").Importes.ShouldBe([50000m, 20000m]);
+        c.Fichas.Keys.ShouldContain("B-4");
+        c.Avisos.ShouldNotContain(a => a.Contains("no cuadran"));
+    }
+
+    [Fact]
     public async Task El_balance_cuadra_y_el_proveedor_tiene_su_ficha()
     {
         var b = await ComoAsync(Usuario, () => _negocio.GetBalanceAsync(_cliente, Dia.Year, Dia.Month));
@@ -233,6 +246,7 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetBalanceAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetResultadosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetFlujosAsync(otro, Dia.Year, Dia.Month)));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetCapitalAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetInventariosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(otro, Dia.Year, Dia.Month)));
         // Sin rentas registradas, la lista viene vacía y lo explica
