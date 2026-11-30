@@ -194,11 +194,16 @@ public static class NotasDeLosEstados
         if (actividades is not null)
         {
             Nota("Ingresos, costos y gastos", "B-16, E-2, D-1",
-                [$"Por {periodo}, por tipo de patrimonio; los costos y gastos {(actividades.PorFuncion ? "por función: servicios por programas y actividades de apoyo (NIF B-16, párrafo 52.17)" : "por naturaleza (NIF B-16, párrafo 52.16)")}."],
+                [$"Por {periodo}{(actividades.HayAnterior ? $", comparado con {actividades.Anterior}" : "")}, por tipo de patrimonio; los costos y gastos {(actividades.PorFuncion ? "por función: servicios por programas y actividades de apoyo (NIF B-16, párrafo 52.17)" : "por naturaleza (NIF B-16, párrafo 52.16)")}."],
                 actividades.Secciones.SelectMany(x => x.Renglones.Select(rr => new RenglonDeNotaDto
                 {
                     Concepto = rr.Nombre + (x.Clave == EstadoDeActividades.NoRestringido ? "" : $" ({x.Nombre.ToLowerInvariant()})"), Actual = rr.Importe,
-                })).Append(new RenglonDeNotaDto { Concepto = "Cambio neto en el patrimonio contable", Actual = actividades.CambioNetoTotal, Total = true }),
+                    Anterior = Ant(actividades.HayAnterior, rr.ImporteAnterior),
+                })).Append(new RenglonDeNotaDto
+                {
+                    Concepto = "Cambio neto en el patrimonio contable", Actual = actividades.CambioNetoTotal, Total = true,
+                    Anterior = Ant(actividades.HayAnterior, actividades.CambioNetoTotalAnterior),
+                }),
                 actividades.PorFuncion
                     ? [new Falta("naturaleza-gastos", "Como los gastos van por función, desglosa en esta nota su naturaleza: sueldos, renta, depreciación, etc. (NIF B-16).")]
                     : null);

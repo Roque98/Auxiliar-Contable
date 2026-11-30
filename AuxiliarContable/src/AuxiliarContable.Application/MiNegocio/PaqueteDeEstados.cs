@@ -146,18 +146,24 @@ public static class PaqueteDeEstados
             Linea("[[salto]]");
             Encabezado($"Estado de actividades por {periodo}");
             Parrafo(a.PorFuncion ? "Costos y gastos por función (NIF B-16, párrafo 52.17)." : "Costos y gastos por naturaleza (NIF B-16, párrafo 52.16).");
+            if (a.HayAnterior)
+            {
+                Parrafo($"Comparado con {a.Anterior}.");
+            }
+
             foreach (var x in a.Secciones)
             {
                 Linea($"### {L(x.Nombre)}");
-                Tabla(["Concepto", "Importe"], x.Renglones.Select(rr => (IReadOnlyList<string>)[rr.Clase == "gasto" ? "Menos: " + rr.Nombre : rr.Nombre, P(rr.Importe)])
-                    .Append([x.NombreDelCambio, P(x.CambioNeto)]));
+                Tabla(Columnas(a.HayAnterior), x.Renglones.Select(rr => Fila(a.HayAnterior, rr.Clase == "gasto" ? "Menos: " + rr.Nombre : rr.Nombre, rr.Importe, rr.ImporteAnterior))
+                    .Append(Fila(a.HayAnterior, x.NombreDelCambio, x.CambioNeto, x.CambioNetoAnterior)));
             }
 
-            Tabla(["Concepto", "Importe"],
+            Tabla(Columnas(a.HayAnterior),
             [
-                [a.CambioNetoTotal < 0 ? "Disminución neta en el patrimonio contable" : "Incremento neto en el patrimonio contable", P(a.CambioNetoTotal)],
-                ["Patrimonio contable al inicio del periodo", P(a.PatrimonioAlInicio)],
-                ["Patrimonio contable al final del periodo", P(a.PatrimonioAlFinal)],
+                Fila(a.HayAnterior, a.CambioNetoTotal < 0 ? "Disminución neta en el patrimonio contable" : "Incremento neto en el patrimonio contable", a.CambioNetoTotal, a.CambioNetoTotalAnterior),
+                Fila(a.HayAnterior, "Patrimonio contable al inicio del periodo", a.PatrimonioAlInicio,
+                    a.HayAnterior ? (a.PatrimonioAlFinalAnterior ?? 0) - (a.CambioNetoTotalAnterior ?? 0) : null),
+                Fila(a.HayAnterior, "Patrimonio contable al final del periodo", a.PatrimonioAlFinal, a.PatrimonioAlFinalAnterior),
             ]);
         }
         else

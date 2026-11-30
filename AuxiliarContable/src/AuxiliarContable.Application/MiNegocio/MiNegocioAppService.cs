@@ -634,7 +634,9 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
 
     // ------------------------------------------------------------------------------------------- actividades (B-16)
 
-    public async Task<EstadoDeActividadesDto> GetActividadesAsync(Guid organizacionId, int anio, int mes)
+    public Task<EstadoDeActividadesDto> GetActividadesAsync(Guid organizacionId, int anio, int mes) => ActividadesAsync(organizacionId, anio, mes, comparar: true);
+
+    private async Task<EstadoDeActividadesDto> ActividadesAsync(Guid organizacionId, int anio, int mes, bool comparar)
     {
         await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         Validar(anio, mes);
@@ -748,6 +750,43 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         }
 
         dto.Fichas = Fichas(["A", "B-16", "E-2"]);
+
+        // Comparativo: los mismos meses del año anterior (NIF B-9, párrafo 54.1 b iii), con las restricciones de hoy
+        if (comparar)
+        {
+            var p = await ActividadesAsync(organizacionId, anio - 1, mes, comparar: false);
+            if (p.HayContabilidad || p.Secciones.Any(s => s.Renglones.Count > 0))
+            {
+                (dto.HayAnterior, dto.Anterior, dto.CambioNetoTotalAnterior, dto.PatrimonioAlFinalAnterior) = (true, Periodo(anio - 1, mes), p.CambioNetoTotal, p.PatrimonioAlFinal);
+                foreach (var s in dto.Secciones)
+                {
+                    var ps = p.Secciones.First(x => x.Clave == s.Clave);
+                    (s.CambioNetoAnterior, s.PatrimonioAlFinalAnterior) = (ps.CambioNeto, ps.PatrimonioAlFinal);
+                    foreach (var rr in s.Renglones)
+                    {
+                        rr.ImporteAnterior = ps.Renglones.FirstOrDefault(y => y.Clave == rr.Clave)?.Importe ?? 0;
+                    }
+
+                    // Lo que hubo el año anterior y este no, en cero
+                    s.Renglones.AddRange(ps.Renglones.Where(y => s.Renglones.All(r => r.Clave != y.Clave))
+                        .Select(y => new RenglonDeActividadesDto { Clave = y.Clave, Nombre = y.Nombre, Clase = y.Clase, ImporteAnterior = y.Importe }));
+                    static int Lugar(RenglonDeActividadesDto r) => r.Clase switch
+                    {
+                        "ingreso" => r.Clave == EstadoDeActividades.Donativos ? 0 : 1,
+                        "patrimonio" => r.Clave == EstadoDeActividades.Aportaciones ? 2 : 5,
+                        "reclasificacion" => 3,
+                        _ => 4,
+                    };
+                    s.Renglones = s.Renglones.OrderBy(Lugar).ToList();         // OrderBy es estable: dentro de cada clase, como venían
+                }
+
+                if (dto.Restricciones.Temporales.Count + dto.Restricciones.Permanentes.Count + dto.Restricciones.DeProgramas.Count > 0)
+                {
+                    dto.Avisos.Add($"El comparativo de {dto.Anterior} usa las mismas restricciones y gastos de programas de hoy; si cambiaron, revisa sus cifras.");
+                }
+            }
+        }
+
         return dto;
     }
 

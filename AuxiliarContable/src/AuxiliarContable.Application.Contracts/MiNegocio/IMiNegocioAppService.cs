@@ -813,6 +813,12 @@ public class EstadoDeActividadesDto
     public decimal PatrimonioAlInicio { get; set; }
     public decimal PatrimonioAlFinal { get; set; }
 
+    /// <summary>El comparativo: los mismos meses del año anterior (NIF B-9, párrafo 54.1 b), con las mismas restricciones.</summary>
+    public bool HayAnterior { get; set; }
+    public string Anterior { get; set; } = "";
+    public decimal? CambioNetoTotalAnterior { get; set; }
+    public decimal? PatrimonioAlFinalAnterior { get; set; }
+
     /// <summary>El patrimonio (capital contable) del estado de situación financiera: debe ser igual al final.</summary>
     public decimal PatrimonioDelBalance { get; set; }
 
@@ -833,6 +839,8 @@ public class SeccionDeActividadesDto
     public string NombreDelCambio { get; set; } = "";
     public decimal PatrimonioAlInicio { get; set; }
     public decimal PatrimonioAlFinal { get; set; }
+    public decimal? CambioNetoAnterior { get; set; }
+    public decimal? PatrimonioAlFinalAnterior { get; set; }
 }
 
 public class RenglonDeActividadesDto
@@ -845,6 +853,7 @@ public class RenglonDeActividadesDto
 
     /// <summary>Positivo aumenta el patrimonio; los costos y gastos van en negativo.</summary>
     public decimal Importe { get; set; }
+    public decimal? ImporteAnterior { get; set; }
 
     /// <summary>Las pólizas que lo forman, las más recientes primero (hasta 30).</summary>
     public List<PolizaDeFlujoDto> Polizas { get; set; } = [];
