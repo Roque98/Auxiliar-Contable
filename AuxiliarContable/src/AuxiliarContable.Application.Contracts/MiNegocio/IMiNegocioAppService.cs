@@ -34,6 +34,12 @@ public interface IMiNegocioAppService : IApplicationService
     /// </summary>
     Task<PendienteDeNotaDto> GuardarTextoDeNotaAsync(Guid organizacionId, TextoDeNotaDto entrada);
 
+    /// <summary>
+    /// El paquete para entregar en PDF o Word («pdf» o «word»): los cuatro estados financieros con su comparativo y las notas
+    /// con lo que escribió el despacho; lo que falte sale marcado «por completar».
+    /// </summary>
+    Task<Volo.Abp.Content.IRemoteStreamContent> GetPaqueteAsync(Guid organizacionId, int anio, int mes, string formato);
+
     Task<ProveedoresDto> GetProveedoresAsync(Guid organizacionId, int anio, int mes);
 
     Task<FichaDeProveedorDto> GetProveedorAsync(Guid organizacionId, int anio, int mes, string rfc);

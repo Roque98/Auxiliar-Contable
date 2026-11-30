@@ -214,6 +214,31 @@ export class MiNegocioComponent implements OnInit {
     });
   }
 
+  readonly bajando = signal<'pdf' | 'word' | null>(null);
+
+  descargarPaquete(formato: 'pdf' | 'word'): void {
+    const id = this.clienteId();
+    if (!id || this.bajando()) {
+      return;
+    }
+    this.bajando.set(formato);
+    this.api.paquete(id, this.anio, this.mes, formato).subscribe({
+      next: blob => {
+        this.bajando.set(null);
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = `Estados financieros ${this.anio}-${String(this.mes).padStart(2, '0')}.${formato === 'pdf' ? 'pdf' : 'docx'}`;
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      },
+      error: e => {
+        this.bajando.set(null);
+        this.error.set(mensajeDeError(e, 'No se pudo armar el archivo.'));
+      },
+    });
+  }
+
   escritos(x: NotaDto): PendienteDeNotaDto[] {
     return x.porCompletar.filter(p => !!p.texto);
   }

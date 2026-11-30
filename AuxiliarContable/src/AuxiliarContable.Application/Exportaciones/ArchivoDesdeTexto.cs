@@ -76,9 +76,11 @@ public static class ArchivoDesdeTexto
 
     /// <param name="calculo">En Excel: el desglose con fórmulas (resumen ligado, hoja de cálculo y tablas).</param>
     /// <param name="formal">En PDF y Word: el documento formal que va en hoja aparte después del resumen (p. ej. el finiquito para firmar).</param>
-    public static ArchivoGenerado Generar(FormatoDeArchivo formato, string? nombre, string contenido, CalculoDeArchivo? calculo = null, string? formal = null)
+    /// <param name="maxCaracteres">Hasta dónde se lee el contenido (el paquete de estados financieros es más largo que una respuesta).</param>
+    public static ArchivoGenerado Generar(FormatoDeArchivo formato, string? nombre, string contenido, CalculoDeArchivo? calculo = null, string? formal = null,
+        int maxCaracteres = MaxCaracteres)
     {
-        var piezas = Leer(contenido.Length > MaxCaracteres ? contenido[..MaxCaracteres] : contenido);
+        var piezas = Leer(contenido.Length > maxCaracteres ? contenido[..maxCaracteres] : contenido);
         var titulo = piezas.OfType<Titulo>().FirstOrDefault()?.Texto;
         var limpio = NombreDeArchivo(string.IsNullOrWhiteSpace(nombre) ? titulo ?? "archivo" : nombre);
         var archivo = $"{limpio}.{Extension(formato)}";
@@ -116,6 +118,9 @@ public static class ArchivoDesdeTexto
 
     private sealed record SaltoDePagina : Pieza;
 
+    /// <summary>«[[salto]]»: lo que sigue empieza en hoja nueva (PDF y Word).</summary>
+    private const string Salto = "[[salto]]";
+
     private static readonly Regex DeFirma = new(@"^\[\[\s*firma\s*:\s*(.+?)\s*\]\]$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private static readonly Regex Numerado = new(@"^\d{1,3}[.)]\s+", RegexOptions.Compiled);
@@ -144,6 +149,13 @@ public static class ArchivoDesdeTexto
             if (l.Length == 0 || l is "---" or "***")
             {
                 CerrarParrafo();
+                continue;
+            }
+
+            if (l.Equals(Salto, StringComparison.OrdinalIgnoreCase))
+            {
+                CerrarParrafo();
+                piezas.Add(new SaltoDePagina());
                 continue;
             }
 
@@ -554,18 +566,24 @@ public static class ArchivoDesdeTexto
                     col.Item().PaddingVertical(4).Table(tabla =>
                     {
                         var columnas = Math.Max(t.Encabezados.Count, 1);
+                        // Las columnas de puras cifras llevan su encabezado a la derecha; si solo la primera es texto, va más ancha.
+                        var cifras = Enumerable.Range(0, columnas).Select(i => t.Filas.Count > 0
+                            && t.Filas.All(f => i >= f.Count || f[i].Length == 0 || ComoNumero(f[i], out _, out _, out _))
+                            && t.Filas.Any(f => i < f.Count && f[i].Length > 0)).ToList();
+                        var conceptoAncho = columnas > 1 && !cifras[0] && cifras.Skip(1).All(x => x);
                         tabla.ColumnsDefinition(c =>
                         {
                             for (var i = 0; i < columnas; i++)
                             {
-                                c.RelativeColumn();
+                                c.RelativeColumn(i == 0 && conceptoAncho ? 2 : 1);
                             }
                         });
                         tabla.Header(h =>
                         {
-                            foreach (var e in t.Encabezados)
+                            for (var i = 0; i < t.Encabezados.Count; i++)
                             {
-                                var celda = h.Cell().Background(formal ? "#E6E6E6" : "#1F3A5F").Padding(4).Text(e).Bold().FontSize(9);
+                                var caja = h.Cell().Background(formal ? "#E6E6E6" : "#1F3A5F").Padding(4);
+                                var celda = (i < cifras.Count && cifras[i] ? caja.AlignRight() : caja).Text(t.Encabezados[i]).Bold().FontSize(9);
                                 if (!formal)
                                 {
                                     celda.FontColor(Colors.White);
@@ -587,6 +605,9 @@ public static class ArchivoDesdeTexto
                             }
                         }
                     });
+                    break;
+                case SaltoDePagina:
+                    col.Item().PageBreak();
                     break;
                 case Firma:
                     // Las firmas seguidas van lado a lado (dos por renglón).

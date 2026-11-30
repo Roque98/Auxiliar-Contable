@@ -528,6 +528,12 @@ export class MiNegocioService {
     return this.rest.request<void, ArrendamientosDto>({ method: 'GET', url: `${this.base}/arrendamientos/${organizacionId}`, params: { anio, mes } }, this.api);
   }
 
+  /** El paquete para entregar: los cuatro estados con su comparativo y las notas, en PDF o Word. */
+  paquete(organizacionId: string, anio: number, mes: number, formato: 'pdf' | 'word'): Observable<Blob> {
+    return this.rest.request<void, Blob>(
+      { method: 'GET', url: `${this.base}/paquete/${organizacionId}`, params: { anio, mes, formato }, responseType: 'blob' }, this.api);
+  }
+
   /** Guarda lo que escribe el despacho en un punto «por completar» de las notas; vacío lo borra de ese ejercicio. */
   guardarTextoDeNota(organizacionId: string, entrada: { anio: number; clave: string; texto: string }): Observable<PendienteDeNotaDto> {
     return this.rest.request<typeof entrada, PendienteDeNotaDto>(
