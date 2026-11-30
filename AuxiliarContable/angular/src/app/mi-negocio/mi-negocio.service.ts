@@ -93,6 +93,43 @@ export interface RenglonDeResultadosDto {
   normas: NormaDelBalanceDto[];
 }
 
+/** El estado de flujos de efectivo (NIF B-2): método directo con sus pólizas y la conciliación del indirecto. */
+export interface FlujosDeEfectivoDto {
+  anio: number;
+  mes: number;
+  hayContabilidad: boolean;
+  desde: string;
+  efectivoAlInicio: number;
+  operacion: number;
+  inversion: number;
+  excedente: number;
+  financiamiento: number;
+  incrementoNeto: number;
+  efectivoAlFinal: number;
+  incrementoDelMes: number;
+  actividades: ActividadDeFlujoDto[];
+  indirecto: { nombre: string; importe: number }[];
+  fichas: Record<string, FichaNifDto>;
+  avisos: string[];
+}
+
+export interface ActividadDeFlujoDto {
+  clave: 'operacion' | 'inversion' | 'financiamiento';
+  nombre: string;
+  explicacion: string;
+  total: number;
+  delMes: number;
+  conceptos: ConceptoDelEstadoDeFlujosDto[];
+}
+
+export interface ConceptoDelEstadoDeFlujosDto {
+  nombre: string;
+  importe: number;
+  delMes: number;
+  polizas: { fecha: string; poliza: string; concepto: string; importe: number }[];
+  totalDePolizas: number;
+}
+
 export interface ListaSatDto {
   disponible: boolean;
   corte?: string | null;
@@ -369,6 +406,10 @@ export class MiNegocioService {
   private readonly rest = inject(RestService);
   private readonly base = '/api/app/mi-negocio';
   private readonly api = { apiName: 'Default' };
+
+  flujos(organizacionId: string, anio: number, mes: number): Observable<FlujosDeEfectivoDto> {
+    return this.rest.request<void, FlujosDeEfectivoDto>({ method: 'GET', url: `${this.base}/flujos/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
 
   resultados(organizacionId: string, anio: number, mes: number): Observable<EstadoDeResultadosDto> {
     return this.rest.request<void, EstadoDeResultadosDto>({ method: 'GET', url: `${this.base}/resultados/${organizacionId}`, params: { anio, mes } }, this.api);

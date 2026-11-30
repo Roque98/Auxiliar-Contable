@@ -64,6 +64,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string InventariosDelNegocio = "inventarios_del_negocio";
     public const string RentasDelNegocio = "rentas_del_negocio";
     public const string ResultadosDelNegocio = "estado_de_resultados";
+    public const string FlujosDelNegocio = "flujos_de_efectivo";
     public const string DeclararRentas = "declarar_rentas";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
@@ -541,6 +542,14 @@ public class HerramientasDelAsistente : ITransientDependency
                 "año, con su % sobre ventas, y cada renglón con sus NIF, rubros y cuentas. Úsala para «¿cuánto gané?», «¿cuál es mi " +
                 "margen?», «¿en qué gasto más?», «¿por qué bajó mi utilidad?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(FlujosDelNegocio,
+                "El ESTADO DE FLUJOS DE EFECTIVO del negocio del cliente activo (NIF B-2), de sus pólizas: efectivo al inicio, " +
+                "actividades de operación (cobros a clientes, pagos a proveedores, a empleados, impuestos), de inversión (activo " +
+                "fijo, intangibles, inversiones) y de financiamiento (préstamos, intereses, aportaciones, dividendos y retiros), el " +
+                "efectivo excedente o a obtener, el incremento neto y el efectivo al final; cada concepto con sus pólizas, y la " +
+                "conciliación por el método indirecto. Úsala para «¿de dónde salió y a dónde se fue mi dinero?», «¿mi operación " +
+                "genera efectivo?», «¿por qué tengo utilidad y no tengo dinero?».",
+                """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             new(RentasDelNegocio,
                 "Las RENTAS que paga el negocio del cliente activo, de su contabilidad: cada arrendador con su renta vigente, cuánto " +
                 "subió en doce meses, los meses sin renta registrada, el IVA, las retenciones de ISR e IVA hechas contra las que tocan " +
@@ -647,6 +656,7 @@ public class HerramientasDelAsistente : ITransientDependency
             InventariosDelNegocio => "Revisó el inventario",
             RentasDelNegocio => "Revisó las rentas",
             ResultadosDelNegocio => "Revisó el estado de resultados",
+            FlujosDelNegocio => "Revisó el flujo de efectivo",
             DeclararRentas => "Guardó lo que dijiste de tus rentas",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
@@ -962,6 +972,21 @@ public class HerramientasDelAsistente : ITransientDependency
         return JsonSerializer.Serialize(r, Json);
     }
 
+    private async Task<string> FlujosDelNegocioAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var hoy = DateTime.Today;
+        var anio = Entero(entrada, "anio") ?? hoy.Year;
+        var mes = Entero(entrada, "mes") ?? (anio == hoy.Year ? hoy.Month : 12);
+        var f = await _negocio.GetFlujosAsync(organizacionId, anio, mes);
+        f.Fichas = [];
+        foreach (var c in f.Actividades.SelectMany(a => a.Conceptos))
+        {
+            c.Polizas = c.Polizas.Take(5).ToList();
+        }
+
+        return JsonSerializer.Serialize(f, Json);
+    }
+
     private async Task<string> RentasDelNegocioAsync(Guid organizacionId, JsonElement entrada)
     {
         var hoy = DateTime.Today;
@@ -1139,6 +1164,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 InventariosDelNegocio => await InventariosDelNegocioAsync(organizacionId, uso.Entrada),
                 RentasDelNegocio => await RentasDelNegocioAsync(organizacionId, uso.Entrada),
                 ResultadosDelNegocio => await ResultadosDelNegocioAsync(organizacionId, uso.Entrada),
+                FlujosDelNegocio => await FlujosDelNegocioAsync(organizacionId, uso.Entrada),
                 DeclararRentas => await DeclararRentasAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),

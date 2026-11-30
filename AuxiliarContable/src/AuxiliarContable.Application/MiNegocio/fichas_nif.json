@@ -1162,5 +1162,47 @@
    "NIF A-1"
   ],
   "nota": "Cuentas que afecta: Ingresos por donativos (por tipo de restricción); efectivo, bienes donados, promesas de donar por cobrar; gasto por donativos otorgados; patrimonio restringido o no restringido.."
+ },
+ {
+  "clave": "B-2",
+  "nombre": "Estado de flujos de efectivo",
+  "que": "Fija cómo se presenta, estructura y elabora el estado que muestra el efectivo que entró y salió en el periodo, ordenado en actividades de operación, inversión y financiamiento, y qué se revela sobre él.",
+  "reconoce": "No trata reconocimiento: solo recoge lo que movió efectivo. Quedan fuera, entre otras, las compras de activo a crédito o por arrendamiento, las diferencias cambiarias no realizadas, las valuaciones, los dividendos en acciones, las aportaciones en especie y los traspasos entre cuentas de capital.",
+  "valua": "En entorno no inflacionario, a valores nominales. En entorno inflacionario, primero se quitan los efectos de la inflación del periodo y luego se expresa en pesos del cierre.",
+  "presenta": "Primero operación, después inversión y al final financiamiento; su suma da el incremento o la disminución neta de efectivo, se ajusta por los cambios en su valor y se llega del saldo inicial al final. La operación va por método directo (como mínimo cobros a clientes, pagos a proveedores, pagos a empleados e impuestos a la utilidad) o indirecto (partiendo de preferencia de la utilidad antes de impuestos). Por regla, montos brutos. Se recomienda mostrar antes del financiamiento el efectivo excedente o el que hace falta obtener. Dividendos pagados: financiamiento; intereses pagados: en la actividad de la fuente que los origina.",
+  "revela": "Operaciones relevantes de inversión y financiamiento que no usaron efectivo; los cambios en los pasivos de financiamiento, de preferencia conciliando sus saldos inicial y final; los acuerdos de financiamiento a proveedores; y, si hubo, los datos de compras y ventas de subsidiarias.",
+  "citas": [
+   "NIF B-2, párrafo 10.1",
+   "NIF B-2, párrafo 20.1",
+   "NIF B-2, párrafo 31.1",
+   "NIF B-2, párrafo 51.1",
+   "NIF B-2, párrafo 51.2",
+   "NIF B-2, párrafo 52.1.1",
+   "NIF B-2, párrafo 52.1.3",
+   "NIF B-2, párrafo 52.1.4",
+   "NIF B-2, párrafo 52.2.2",
+   "NIF B-2, párrafo 52.2.3",
+   "NIF B-2, párrafo 52.3.7",
+   "NIF B-2, párrafo 52.4.2",
+   "NIF B-2, párrafo 52.5.1",
+   "NIF B-2, párrafo 52.8.4",
+   "NIF B-2, párrafo 53.1.1",
+   "NIF B-2, párrafo 53.1.2",
+   "NIF B-2, párrafo 53.1.4",
+   "NIF B-2, párrafo 53.1.6",
+   "NIF B-2, párrafo 53.1.7",
+   "NIF B-2, párrafo 62.1",
+   "NIF B-2, BC12 a BC14"
+  ],
+  "relacionadas": [
+   "NIF A-1",
+   "NIF B-3",
+   "NIF B-6",
+   "NIF B-10",
+   "NIF B-15",
+   "NIF C-1",
+   "NIF D-5"
+  ],
+  "nota": "Al OCR del compendio 2026 le faltan páginas de esta NIF: parte de los ejemplos de inversión (52.2.4 a 52.3.2) y de 52.5.2 b) a 52.8.3, donde están los intereses y dividendos cobrados. El criterio de intereses pagados se tomó de las bases para conclusiones (BC12 a BC14). Texto de OCR (puede traer erratas)."
  }
 ]

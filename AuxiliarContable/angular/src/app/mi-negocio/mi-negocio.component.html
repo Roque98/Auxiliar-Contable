@@ -47,6 +47,8 @@
       (click)="cambiarPestana('balance')"><i class="bi bi-diagram-3" aria-hidden="true"></i> Balance general</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'resultados'" [attr.aria-selected]="pestana() === 'resultados'"
       (click)="cambiarPestana('resultados')"><i class="bi bi-graph-up" aria-hidden="true"></i> Estado de resultados</button>
+    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'flujos'" [attr.aria-selected]="pestana() === 'flujos'"
+      (click)="cambiarPestana('flujos')"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Flujo de efectivo</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'bancos'" [attr.aria-selected]="pestana() === 'bancos'"
       (click)="cambiarPestana('bancos')"><i class="bi bi-bank" aria-hidden="true"></i> Bancos</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'inventarios'" [attr.aria-selected]="pestana() === 'inventarios'"
@@ -63,7 +65,7 @@
 
   @if (niveles().length) {
     <nav class="mn-migas" aria-label="Dónde estás">
-      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'resultados' ? 'Estado de resultados' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
+      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'resultados' ? 'Estado de resultados' : pestana() === 'flujos' ? 'Flujo de efectivo' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
       @for (x of niveles(); track $index; let i = $index, last = $last) {
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         @if (last) {
@@ -269,6 +271,84 @@
           </section>
         }
       </div>
+    }
+  } @else if (pestana() === 'flujos') {
+    @if (flujos(); as f) {
+      <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen del flujo de efectivo">
+        <div><p class="mn-etiqueta">Efectivo al inicio</p><p class="mn-cifra ig-cifra">{{ f.efectivoAlInicio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+        <div><p class="mn-etiqueta">Generó la operación</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="f.operacion < 0">{{ f.operacion | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+        <div><p class="mn-etiqueta">{{ f.incrementoNeto < 0 ? 'Disminución neta' : 'Incremento neto' }}</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="f.incrementoNeto < 0">{{ f.incrementoNeto | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+          <small>en {{ nombreDelMes(f.mes) }}: {{ f.incrementoDelMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
+        <div><p class="mn-etiqueta">Efectivo al final</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="f.efectivoAlFinal < 0">{{ f.efectivoAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+      </section>
+      <p class="mn-nota">De {{ nombreDelMes(+f.desde.slice(5)) }} a {{ nombreDelMes(f.mes) }} {{ f.anio }}. Efectivo: caja y bancos (NIF C-1). Sale de tus pólizas por el método directo (NIF B-2): lo que entró y salió, por actividad; abajo, la conciliación del método indirecto desde la utilidad.</p>
+      @for (a of f.avisos; track a) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+      }
+      <div class="mn-chips">
+        @for (k of ['A', 'B-2', 'C-1']; track k) {
+          @if (f.fichas[k]; as fi) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: fi }"></ng-container> }
+        }
+      </div>
+      <section class="ig-panel mn-seccion">
+        <ul class="mn-lista">
+          <li><div class="mn-fila mn-fila-fija mn-nivel"><span class="mn-quien">Efectivo y equivalentes al principio del periodo</span>
+            <span class="ig-cifra">{{ f.efectivoAlInicio | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+          @for (a of f.actividades; track a.clave; let i = $index) {
+            <li>
+              <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has('fl-' + a.clave)" (click)="alternar('fl-' + a.clave)">
+                <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has('fl-' + a.clave)" [class.bi-chevron-right]="!abiertos().has('fl-' + a.clave)" aria-hidden="true"></i>
+                  {{ a.nombre }}</span><small>{{ a.explicacion }}</small></span>
+                <span class="mn-cifras"><span class="ig-cifra" [class.mn-alerta]="a.total < 0">{{ a.total | currency: 'MXN' : 'symbol-narrow' }}</span>
+                  <small>mes {{ a.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></span>
+              </button>
+              @if (abiertos().has('fl-' + a.clave)) {
+                <ul class="mn-lista mn-sublista">
+                  @if (!a.conceptos.length) { <li class="mn-nota">Sin movimientos de efectivo en esta actividad.</li> }
+                  @for (c of a.conceptos; track c.nombre) {
+                    <li>
+                      <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has('fl-' + a.clave + c.nombre)" (click)="alternar('fl-' + a.clave + c.nombre)">
+                        <span class="mn-quien">{{ c.nombre }}<small>{{ c.totalDePolizas }} póliza(s) · mes {{ c.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></span>
+                        <span class="ig-cifra" [class.mn-alerta]="c.importe < 0">{{ c.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
+                      </button>
+                      @if (abiertos().has('fl-' + a.clave + c.nombre)) {
+                        <ul class="mn-lista mn-sublista">
+                          @for (p of c.polizas; track $index) {
+                            <li><div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ p.concepto }}<small>{{ p.fecha }} · {{ p.poliza }}</small></span>
+                              <span class="ig-cifra">{{ p.importe | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+                          }
+                          @if (c.totalDePolizas > c.polizas.length) { <li class="mn-nota">Y {{ c.totalDePolizas - c.polizas.length }} póliza(s) más.</li> }
+                        </ul>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+            @if (a.clave === 'inversion') {
+              <li><div class="mn-fila mn-fila-fija mn-nivel"><span class="mn-quien">{{ f.excedente < 0 ? 'Efectivo a obtener de actividades de financiamiento' : 'Efectivo excedente para aplicar en actividades de financiamiento' }}
+                <small>Operación más inversión (NIF B-2, párrafo 52.3.7).</small></span>
+                <span class="ig-cifra" [class.mn-alerta]="f.excedente < 0">{{ f.excedente | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+            }
+          }
+          <li><div class="mn-fila mn-fila-fija mn-nivel"><span class="mn-quien">{{ f.incrementoNeto < 0 ? 'Disminución' : 'Incremento' }} neto de efectivo y equivalentes</span>
+            <span class="ig-cifra" [class.mn-alerta]="f.incrementoNeto < 0">{{ f.incrementoNeto | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+          <li><div class="mn-fila mn-fila-fija mn-nivel"><span class="mn-quien">Efectivo y equivalentes al final del periodo</span>
+            <span class="ig-cifra" [class.mn-alerta]="f.efectivoAlFinal < 0">{{ f.efectivoAlFinal | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+        </ul>
+      </section>
+      <section class="ig-panel mn-seccion">
+        <h3 class="mn-subtitulo">Método indirecto: de la utilidad al efectivo de operación</h3>
+        <p class="mn-nota">Por qué la utilidad no es lo mismo que el dinero: lo que vendiste y no te han pagado, lo que tienes en inventario, lo que debes a proveedores, la depreciación (que no es salida de efectivo) y los intereses (que van en financiamiento).</p>
+        <ul class="mn-lista">
+          @for (r of f.indirecto; track r.nombre) {
+            <li><div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ r.nombre }}</span>
+              <span class="ig-cifra" [class.mn-alerta]="r.importe < 0">{{ r.importe | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+          }
+          <li><div class="mn-fila mn-fila-fija mn-nivel"><span class="mn-quien">Flujos netos de actividades de operación</span>
+            <span class="ig-cifra" [class.mn-alerta]="f.operacion < 0">{{ f.operacion | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+        </ul>
+      </section>
     }
   } @else if (pestana() === 'resultados') {
     @if (resultados(); as e) {

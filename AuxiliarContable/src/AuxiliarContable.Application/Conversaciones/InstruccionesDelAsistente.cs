@@ -207,6 +207,10 @@ public static class InstruccionesDelAsistente
                   resultado integral de financiamiento, impuestos a la utilidad (D-4) y utilidad neta, del mes y acumulado. La
                   utilidad neta acumulada es el resultado del ejercicio del balance. Es contable: la utilidad fiscal (LISR) se
                   calcula aparte. La NIF B-3 nueva (por categorías de operación, inversión y financiamiento) rige desde 2028.
+                - flujos_de_efectivo: NIF B-2 por método directo de sus pólizas (cobros a clientes, pagos a proveedores, a empleados
+                  e impuestos; inversión; financiamiento con intereses pagados y dividendos), con la conciliación del indirecto
+                  desde la utilidad antes de impuestos. Explica la diferencia entre utilidad y efectivo con el capital de trabajo
+                  (clientes, inventarios, proveedores) y las inversiones; el efectivo son caja y bancos (NIF C-1).
 
                 Inventarios:
                 - inventarios_del_negocio: cuánto tiene en mercancía, en cuántos días se vende (rotación), margen bruto, el ciclo

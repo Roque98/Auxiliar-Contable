@@ -405,6 +405,106 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         return dto;
     }
 
+    // ------------------------------------------------------------------------------------------- flujos de efectivo
+
+    public async Task<FlujosDeEfectivoDto> GetFlujosAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
+        var corte = anio * 100 + mes;
+        // El periodo empieza en enero o, si los saldos de apertura son de después, en su mes (antes no hay pólizas)
+        var desde = libro.ClaveApertura is { } ca && ca > anio * 100 + 1 ? ca : anio * 100 + 1;
+        var dto = new FlujosDeEfectivoDto { Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, Desde = $"{desde / 100}-{desde % 100:00}" };
+        dto.Avisos.AddRange(libro.Avisos);
+        if (desde > anio * 100 + 1)
+        {
+            dto.Avisos.Add($"Los saldos de apertura son de {desde % 100:00}/{desde / 100}: el flujo va de ese mes a {mes:00}/{anio}.");
+        }
+
+        var polizas = libro.Movimientos.GroupBy(m => m.Poliza).Select(g => new AnalisisDeProveedores.PolizaDelLibro(g.First().Clave, g.Key)).ToList();
+        string Nombre(string c) => HojaContable.DelCatalogo(c)?.Nombre ?? HojaContable.DelCatalogo(HojaContable.Rubro(c))?.Nombre ?? "";
+        var anual = FlujosDeEfectivo.Calcular(polizas, desde, corte, Nombre);
+        var delMes = FlujosDeEfectivo.Calcular(polizas, corte, corte, Nombre);
+        dto.EfectivoAlInicio = Math.Round(libro.Apertura.Where(a => FlujosDeEfectivo.EsEfectivo(a.Cuenta)).Sum(a => a.Deudor - a.Acreedor)
+                                          + libro.Movimientos.Where(m => m.Clave < desde && FlujosDeEfectivo.EsEfectivo(m.M.Cuenta)).Sum(m => m.M.Debe - m.M.Haber), 2);
+        dto.Operacion = anual.Total(FlujosDeEfectivo.Operacion);
+        dto.Inversion = anual.Total(FlujosDeEfectivo.Inversion);
+        dto.Financiamiento = anual.Total(FlujosDeEfectivo.Financiamiento);
+        dto.Excedente = Math.Round(dto.Operacion + dto.Inversion, 2);
+        dto.IncrementoNeto = Math.Round(dto.Excedente + dto.Financiamiento, 2);
+        dto.EfectivoAlFinal = Math.Round(dto.EfectivoAlInicio + dto.IncrementoNeto, 2);
+        dto.IncrementoDelMes = delMes.CambioEnEfectivo;
+
+        static string Explicacion(string a) => a switch
+        {
+            FlujosDeEfectivo.Operacion => "Lo que genera o consume el negocio en su día a día: cobros a clientes, pagos a proveedores, a empleados e impuestos.",
+            FlujosDeEfectivo.Inversion => "Lo que invertiste o recuperaste en activo fijo, intangibles, acciones y préstamos que diste.",
+            _ => "Lo que te prestaron o pagaste de préstamos e intereses, lo que aportaron los dueños y lo que se les devolvió o repartió.",
+        };
+        foreach (var (clave, nombre) in new[] { (FlujosDeEfectivo.Operacion, "Actividades de operación"), (FlujosDeEfectivo.Inversion, "Actividades de inversión"), (FlujosDeEfectivo.Financiamiento, "Actividades de financiamiento") })
+        {
+            dto.Actividades.Add(new ActividadDeFlujoDto
+            {
+                Clave = clave, Nombre = nombre, Explicacion = Explicacion(clave), Total = anual.Total(clave), DelMes = delMes.Total(clave),
+                Conceptos = anual.Conceptos.Where(c => c.Actividad == clave).Select(c => new ConceptoDelEstadoDeFlujosDto
+                {
+                    Nombre = c.Nombre, Importe = c.Importe,
+                    DelMes = delMes.Conceptos.Where(x => x.Actividad == clave && x.Nombre == c.Nombre).Sum(x => x.Importe),
+                    TotalDePolizas = c.Polizas.Count,
+                    Polizas = c.Polizas.Take(30).Select(x => new PolizaDeFlujoDto
+                    {
+                        Fecha = AnalisisDeProveedores.FechaDe(x.Poliza).ToString("yyyy-MM-dd"), Poliza = $"{x.Poliza.Poliza.Tipo} {x.Poliza.Poliza.Numero}",
+                        Concepto = x.Poliza.Poliza.Concepto, Importe = x.Importe,
+                    }).ToList(),
+                }).ToList(),
+            });
+        }
+
+        dto.Indirecto = anual.Indirecto.Where(r => r.Importe != 0 || r.Nombre.StartsWith("Utilidad", StringComparison.Ordinal))
+            .Select(r => new RenglonDeFlujoDto { Nombre = r.Nombre, Importe = r.Importe }).ToList();
+
+        // Lo que conviene revisar
+        if (!dto.HayContabilidad)
+        {
+            dto.Avisos.Add("Todavía no hay pólizas: el flujo de efectivo sale en ceros.");
+        }
+
+        if (dto.Operacion < 0)
+        {
+            dto.Avisos.Add("La operación consumió efectivo en el periodo: el negocio pagó más de lo que cobró en su día a día y lo cubrió con lo que tenía, con inversiones o con financiamiento.");
+        }
+
+        if (dto.Excedente < 0 && dto.Financiamiento > 0)
+        {
+            dto.Avisos.Add("La operación y las inversiones necesitaron más efectivo del que generaron: la diferencia vino de préstamos o de aportaciones (efectivo a obtener de financiamiento, NIF B-2, párrafo 52.3.7).");
+        }
+
+        if (dto.EfectivoAlFinal < 0)
+        {
+            dto.Avisos.Add("Caja y bancos quedan en negativo: falta registrar algún ingreso o los saldos de apertura, o hay un sobregiro.");
+        }
+
+        if (polizas.Any(p => p.Clave >= desde && p.Clave <= corte && p.Poliza.Movimientos.Any(m => m.Cuenta.StartsWith("103", StringComparison.Ordinal) || m.Cuenta.StartsWith("104", StringComparison.Ordinal))))
+        {
+            dto.Avisos.Add("Hay inversiones (103/104) en actividades de inversión: si son a muy corto plazo (hasta tres meses), de alta liquidez y sin riesgo de cambio de valor, son equivalentes de efectivo (NIF C-1) y van junto a caja y bancos.");
+        }
+
+        var sinEfectivo = anual.Indirecto.FirstOrDefault(r => r.Nombre.StartsWith("Operaciones sin efectivo", StringComparison.Ordinal)).Importe;
+        if (sinEfectivo != 0)
+        {
+            dto.Avisos.Add("Hubo operaciones de inversión o financiamiento sin efectivo (por ejemplo, activo comprado a crédito): no entran al flujo hasta que se pagan, y se revelan en notas (NIF B-2, párrafos 51.2 y 62.1). Cuando se paga a un acreedor un activo fijo, aquí se ve como pago de operación.");
+        }
+
+        if (Math.Abs(anual.CambioEnEfectivo - dto.IncrementoNeto) >= 0.01m)
+        {
+            dto.Avisos.Add($"El flujo no cuadra con el cambio en caja y bancos por {anual.CambioEnEfectivo - dto.IncrementoNeto:N2}.");
+        }
+
+        dto.Fichas = Fichas(["A", "B-2", "C-1"]);
+        return dto;
+    }
+
     /// <summary>
     /// Los saldos de apertura de cuentas de resultados que son del mismo ejercicio: cuando la apertura es a mitad del año,
     /// traen lo de enero a su mes. Con apertura en enero (o de otro año) son de años anteriores.
