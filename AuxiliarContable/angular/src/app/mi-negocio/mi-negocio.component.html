@@ -367,11 +367,11 @@
       <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen del estado de actividades">
         <div><p class="mn-etiqueta">Patrimonio al inicio</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="a.patrimonioAlInicio < 0">{{ a.patrimonioAlInicio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
         <div><p class="mn-etiqueta">Cambio neto</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="a.cambioNetoTotal < 0">{{ a.cambioNetoTotal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
-          <small>{{ a.cambioNetoTotal < 0 ? 'disminución' : 'incremento' }} en el patrimonio</small></div>
+          <small>{{ a.cambioNetoTotal < 0 ? 'disminución' : 'incremento' }} en el patrimonio@if (a.hayAnterior) {; antes {{ a.cambioNetoTotalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}}</small></div>
         <div><p class="mn-etiqueta">Patrimonio al final</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="a.patrimonioAlFinal < 0">{{ a.patrimonioAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
           <small>el del balance: {{ a.patrimonioDelBalance | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
       </section>
-      <p class="mn-nota">De {{ nombreDelMes(+a.desde.slice(5)) }} a {{ nombreDelMes(a.mes) }} {{ a.anio }}. Para asociaciones y fundaciones (personas morales con fines no lucrativos): en lugar del estado de resultados y del de cambios en el capital, la NIF B-16 pide este estado. Muestra los ingresos (los donativos aparte), los gastos y cuánto cambió cada tipo de patrimonio según las restricciones de los donantes. Toca un renglón para ver sus pólizas.</p>
+      <p class="mn-nota">De {{ nombreDelMes(+a.desde.slice(5)) }} a {{ nombreDelMes(a.mes) }} {{ a.anio }}. Para asociaciones y fundaciones (personas morales con fines no lucrativos): en lugar del estado de resultados y del de cambios en el capital, la NIF B-16 pide este estado. Muestra los ingresos (los donativos aparte), los gastos y cuánto cambió cada tipo de patrimonio según las restricciones de los donantes. Toca un renglón para ver sus pólizas.@if (a.hayAnterior) { «Antes» es {{ a.anterior }}.}</p>
       @for (x of a.avisos; track x) {
         <div class="ig-alerta ig-alerta-aviso" role="status">{{ x }}</div>
       }
@@ -408,7 +408,8 @@
                 <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has('ac-' + s.clave + r.clave)" (click)="alternar('ac-' + s.clave + r.clave)">
                   <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has('ac-' + s.clave + r.clave)" [class.bi-chevron-right]="!abiertos().has('ac-' + s.clave + r.clave)" aria-hidden="true"></i>
                     {{ r.clase === 'gasto' ? 'Menos: ' : '' }}{{ r.nombre }}</span></span>
-                  <span class="mn-cifras"><span class="ig-cifra" [class.mn-alerta]="r.importe < 0">{{ r.importe | currency: 'MXN' : 'symbol-narrow' }}</span></span>
+                  <span class="mn-cifras"><span class="ig-cifra" [class.mn-alerta]="r.importe < 0">{{ r.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
+                    @if (a.hayAnterior) { <small>antes {{ r.importeAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
                 </button>
                 @if (abiertos().has('ac-' + s.clave + r.clave)) {
                   <ul class="mn-lista mn-sublista">
@@ -417,7 +418,7 @@
                         <span class="ig-cifra">{{ p.importe | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
                     }
                     @if (r.totalDePolizas > r.polizas.length) { <li class="mn-nota">Y {{ r.totalDePolizas - r.polizas.length }} póliza(s) más.</li> }
-                    @if (!r.polizas.length) { <li class="mn-nota">Viene de los saldos de apertura.</li> }
+                    @if (!r.polizas.length) { <li class="mn-nota">{{ r.importe ? 'Viene de los saldos de apertura.' : 'Solo hubo en el periodo anterior.' }}</li> }
                   </ul>
                 }
               </li>
@@ -425,7 +426,8 @@
               <li class="mn-nota">Sin movimientos en el periodo.</li>
             }
             <li><div class="mn-fila mn-fila-fija mn-nivel"><span class="mn-quien">{{ s.nombreDelCambio }}</span>
-              <span class="ig-cifra" [class.mn-alerta]="s.cambioNeto < 0">{{ s.cambioNeto | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+              <span class="mn-cifras"><span class="ig-cifra" [class.mn-alerta]="s.cambioNeto < 0">{{ s.cambioNeto | currency: 'MXN' : 'symbol-narrow' }}</span>
+                @if (a.hayAnterior) { <small>antes {{ s.cambioNetoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span></div></li>
             <li><div class="mn-fila mn-fila-fija"><span class="mn-quien">Al inicio · al final</span>
               <span class="ig-cifra">{{ s.patrimonioAlInicio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} · {{ s.patrimonioAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span></div></li>
           </ul>

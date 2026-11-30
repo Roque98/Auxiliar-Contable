@@ -75,13 +75,17 @@ public class PaqueteDeEstadosTests
                 new SeccionDeActividadesDto { Clave = EstadoDeActividades.Permanente, Nombre = "Patrimonio restringido permanentemente", NombreDelCambio = "Incremento en el patrimonio restringido permanentemente" },
             ],
         };
+        (act.HayAnterior, act.Anterior, act.CambioNetoTotalAnterior, act.PatrimonioAlFinalAnterior) = (true, "el ejercicio 2025", 1000m, 5000m);
+        act.Secciones[0].Renglones[0].ImporteAnterior = 5000;
         var notasB16 = NotasDeLosEstados.Armar(b, e, f, k, null, act);
         notasB16.Notas.ShouldContain(x => x.Titulo == "Patrimonio contable" && x.PorCompletar.Any(p => p.Clave == "restricciones"));
         notasB16.Notas.ShouldNotContain(x => x.Titulo == "Capital contable");
         var b16 = PaqueteDeEstados.Texto("Fundación de prueba", b, e, f, k, notasB16, act);
         b16.ShouldContain("2. Estado de actividades");
         b16.ShouldNotContain("Estado de cambios en el capital contable");
-        b16.ShouldContain("| Menos: Gastos de administración | -$2,000.00 |");
+        b16.ShouldContain("| Donativos recibidos | $6,000.00 | $5,000.00 |");     // con su comparativo
+        b16.ShouldContain("| Menos: Gastos de administración | -$2,000.00 | $0.00 |");
+        b16.ShouldContain("| Patrimonio contable al inicio del periodo | $5,000.00 | $4,000.00 |");
         b16.ShouldContain("| Total del patrimonio contable | $9,000.00 | $5,000.00 |");
     }
 }
