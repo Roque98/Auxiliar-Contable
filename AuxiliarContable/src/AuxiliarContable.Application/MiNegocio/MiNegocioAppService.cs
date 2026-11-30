@@ -31,13 +31,15 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private readonly LectorDeRenglones _lector;
     private readonly IPerfilFiscalAppService _perfiles;
     private readonly IRepository<Contabilidad.ConciliacionBancaria, Guid> _conciliaciones;
+    private readonly IRepository<DeclaracionDeRentas, Guid> _declaraciones;
 
     public const int MaxProductos = 200;
 
     public MiNegocioAppService(Autorizador autorizador, HojaContable hoja, ListaSat69B lista, IRepository<Documento, Guid> documentos,
         IAsyncQueryableExecuter ejecutor, IRepository<RenglonDeCfdi, Guid> renglones, LectorDeRenglones lector, IPerfilFiscalAppService perfiles,
-        IRepository<Contabilidad.ConciliacionBancaria, Guid> conciliaciones)
+        IRepository<Contabilidad.ConciliacionBancaria, Guid> conciliaciones, IRepository<DeclaracionDeRentas, Guid> declaraciones)
     {
+        _declaraciones = declaraciones;
         _conciliaciones = conciliaciones;
         _renglones = renglones;
         _lector = lector;
@@ -558,20 +560,35 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         Validar(anio, mes);
         var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
         var polizas = libro.Movimientos.GroupBy(m => m.Poliza).Select(g => new AnalisisDeProveedores.PolizaDelLibro(g.First().Clave, g.Key)).ToList();
-        var calculos = AnalisisDeArrendamientos.Calcular(polizas, anio, mes, NombreDeCuenta, HojaContable.NombreDelTercero);
+        var declaracion = await DeclaracionAsync(organizacionId);
+        var declarados = declaracion.Arrendadores.ToDictionary(a => a.Rfc, StringComparer.Ordinal);
+        var calculos = AnalisisDeArrendamientos.Calcular(polizas, anio, mes, NombreDeCuenta, HojaContable.NombreDelTercero,
+            declarados.Keys.ToHashSet(StringComparer.Ordinal), declaracion.Cuentas);
         var rfcPropio = await RfcDelClienteAsync(organizacionId);
         var dto = new ArrendamientosDto
         {
             Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, EsPersonaMoral = rfcPropio.Length == 12, Lista69B = Lista(),
+            Declaracion = declaracion,
         };
         var inicio = new DateOnly(anio, mes, 1).AddMonths(-11);
         foreach (var c in calculos.Values.OrderByDescending(c => c.RentaDelAnio))
         {
+            var dicho = declarados.GetValueOrDefault(c.Rfc);
+            if (dicho?.Nombre is { Length: > 0 } nombreDicho)
+            {
+                c.Nombre = nombreDicho;
+            }
+            else if (c.Rfc == AnalisisDeArrendamientos.SinRfc)
+            {
+                c.Nombre = $"Renta sin RFC en la póliza (cuenta {string.Join(", ", declaracion.Cuentas)})";
+            }
+
             var vigente = AnalisisDeArrendamientos.Vigente(c);
             var (isr, iva) = AnalisisDeArrendamientos.Esperado(c, dto.EsPersonaMoral);
             var a = new ArrendadorDto
             {
                 Rfc = c.Rfc, Nombre = c.Nombre.Length > 0 ? c.Nombre : c.Rfc, PersonaFisica = c.PersonaFisica, RentaDelAnio = c.RentaDelAnio,
+                Declarado = dicho != null, Local = dicho?.Local, Relacion = dicho?.Relacion, ParteRelacionada = dicho?.Relacion is "socio" or "grupo",
                 RentaVigente = vigente?.Renta ?? 0, UltimoMes = vigente is { } v ? $"{v.Clave / 100}-{v.Clave % 100:00}" : "",
                 Aumento = AnalisisDeArrendamientos.Aumento(c, anio, mes), MesesSinRenta = AnalisisDeArrendamientos.MesesSinRenta(c, anio, mes),
                 IvaDelAnio = c.IvaDelAnio, RetencionIsr = c.RetencionIsr, RetencionIva = c.RetencionIva, RetencionIsrEsperada = isr,
@@ -617,18 +634,147 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
                 a.Avisos.Add("El arrendador está en la lista 69-B del SAT: sus facturas podrían no tener efectos fiscales.");
             }
 
+            if (a.Declarado && a.RentaDelAnio == 0)
+            {
+                a.Avisos.Add("Dijiste que es tu arrendador, pero no hay pólizas con su RFC en el año: registra la renta con su factura (o dime en qué cuenta la registras).");
+            }
+
             dto.Arrendadores.Add(a);
         }
 
+        // Los que dijo que son sus arrendadores y no tienen ninguna póliza
+        foreach (var d in declaracion.Arrendadores.Where(d => !calculos.ContainsKey(d.Rfc)))
+        {
+            dto.Arrendadores.Add(new ArrendadorDto
+            {
+                Rfc = d.Rfc, Nombre = d.Nombre ?? d.Rfc, PersonaFisica = d.Rfc.Length == 13, Declarado = true, Local = d.Local, Relacion = d.Relacion,
+                ParteRelacionada = d.Relacion is "socio" or "grupo",
+                Avisos = ["Dijiste que es tu arrendador, pero no hay pólizas con su RFC: registra la renta con su factura (o dime en qué cuenta la registras)."],
+            });
+        }
+
+        // Partes relacionadas y familia: para todos, tengan o no pólizas
+        foreach (var a in dto.Arrendadores)
+        {
+            if (a.ParteRelacionada)
+            {
+                a.Avisos.Add("Es parte relacionada (participa en la administración, el control o el capital de tu negocio, o es del mismo grupo; art. 179 LISR): "
+                             + "la renta debe ser la que pactarían partes independientes (valor de mercado) y hay que conservar la documentación que lo demuestre (art. 76-IX LISR)"
+                             + (dto.EsPersonaMoral ? "; como persona moral, también la información de operaciones con partes relacionadas (art. 76-X y XII)." : "."));
+            }
+            else if (a.Relacion == "familiar")
+            {
+                a.Avisos.Add("Es familiar: si además participa en la administración, el control o el capital de tu negocio, es parte relacionada (art. 179 LISR) y la renta debe ser a valor de mercado. Aunque no lo sea, ten contrato por escrito, factura de cada mes y pagos por transferencia: una renta entre familia sin soporte es de lo primero que el SAT cuestiona.");
+            }
+        }
+
+        dto.Locales = dto.Arrendadores.Where(a => !string.IsNullOrWhiteSpace(a.Local)).GroupBy(a => a.Local!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new RentaDelLocalDto { Local = g.First().Local!.Trim(), RentaMensual = Math.Round(g.Sum(a => a.RentaVigente), 2), Arrendadores = g.Count() })
+            .OrderByDescending(l => l.RentaMensual).ToList();
         dto.RentaDelAnio = Math.Round(dto.Arrendadores.Sum(a => a.RentaDelAnio), 2);
         dto.RentaMensual = Math.Round(dto.Arrendadores.Where(a => string.CompareOrdinal(a.UltimoMes, $"{inicio:yyyy-MM}") >= 0).Sum(a => a.RentaVigente), 2);
         dto.Avisos.AddRange(libro.Avisos);
-        if (dto.HayContabilidad && dto.Arrendadores.Count == 0)
+        var motivo = declaracion.SinRenta switch
         {
-            dto.Avisos.Add("No hay rentas registradas (cuentas de arrendamiento con el RFC del arrendador): si el local es propio o prestado, es normal.");
+            "propio" => "el local es tuyo",
+            "casa" => "el negocio está en tu casa",
+            "prestado" => "el local es prestado",
+            _ => null,
+        };
+        if (motivo != null && dto.Arrendadores.Count == 0)
+        {
+            dto.Avisos.Add($"Dijiste que no pagas renta: {motivo}."
+                           + (declaracion.SinRenta == "prestado" ? " Conviene tener por escrito el comodato (préstamo de uso) para acreditar el domicilio fiscal." : ""));
+        }
+        else if (motivo != null && dto.Arrendadores.Any(a => a.RentaDelAnio > 0))
+        {
+            dto.Avisos.Add($"Dijiste que {motivo}, pero hay rentas registradas: si son de otro local o sucursal, dime cuál es para separarlas.");
+        }
+        else if (dto.HayContabilidad && dto.Arrendadores.Count == 0)
+        {
+            dto.Avisos.Add("No hay rentas registradas (cuentas de arrendamiento con el RFC del arrendador). Si pagas renta, dime quién es tu arrendador o en qué cuenta la registras; si el local es tuyo, está en tu casa o es prestado, dilo para no volver a preguntarte.");
         }
 
         return dto;
+    }
+
+    public async Task<DeclaracionDeRentasDto> GuardarRentasAsync(Guid organizacionId, DeclaracionDeRentasDto entrada)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Subir);
+        var limpia = Limpiar(entrada);
+        var existente = await _declaraciones.FirstOrDefaultAsync(d => d.OrganizacionId == organizacionId);
+        var json = System.Text.Json.JsonSerializer.Serialize(limpia);
+        if (existente is null)
+        {
+            var nueva = new DeclaracionDeRentas(GuidGenerator.Create(), organizacionId);
+            nueva.Cambiar(json);
+            await _declaraciones.InsertAsync(nueva, autoSave: true);
+        }
+        else
+        {
+            existente.Cambiar(json);
+            await _declaraciones.UpdateAsync(existente, autoSave: true);
+        }
+
+        return limpia;
+    }
+
+    public async Task<DeclaracionDeRentasDto> GetRentasDeclaradasAsync(Guid organizacionId)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        return await DeclaracionAsync(organizacionId);
+    }
+
+    private async Task<DeclaracionDeRentasDto> DeclaracionAsync(Guid organizacionId)
+    {
+        var d = await _declaraciones.FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId);
+        return d is null ? new DeclaracionDeRentasDto() : System.Text.Json.JsonSerializer.Deserialize<DeclaracionDeRentasDto>(d.Datos) ?? new DeclaracionDeRentasDto();
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex FormatoDeRfc = new(@"^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$");
+    private static readonly System.Text.RegularExpressions.Regex FormatoDeCuenta = new(@"^\d{3}(\.\d{1,4}){0,3}$");
+
+    /// <summary>Valida y normaliza lo que dijo el negocio: RFC, relación y motivo conocidos, cuentas con formato, textos cortos.</summary>
+    public static DeclaracionDeRentasDto Limpiar(DeclaracionDeRentasDto e)
+    {
+        static string? Corto(string? s, int max) => string.IsNullOrWhiteSpace(s) ? null : s.Trim().Length > max ? s.Trim()[..max] : s.Trim();
+        var sinRenta = Corto(e.SinRenta, 20)?.ToLowerInvariant();
+        if (sinRenta is not (null or "propio" or "casa" or "prestado"))
+        {
+            throw new UserFriendlyException("El motivo de no pagar renta debe ser: propio, casa o prestado.");
+        }
+
+        var arrendadores = new List<ArrendadorDeclaradoDto>();
+        foreach (var a in e.Arrendadores ?? [])
+        {
+            var rfc = (a.Rfc ?? "").Trim().ToUpperInvariant();
+            if (!FormatoDeRfc.IsMatch(rfc))
+            {
+                throw new UserFriendlyException($"El RFC «{rfc}» no tiene el formato de un RFC.");
+            }
+
+            var relacion = Corto(a.Relacion, 20)?.ToLowerInvariant();
+            if (relacion is not (null or "familiar" or "socio" or "grupo"))
+            {
+                throw new UserFriendlyException("La relación con el arrendador debe ser: familiar, socio o grupo.");
+            }
+
+            arrendadores.RemoveAll(x => x.Rfc == rfc);
+            arrendadores.Add(new ArrendadorDeclaradoDto { Rfc = rfc, Nombre = Corto(a.Nombre, 200), Local = Corto(a.Local, 80), Relacion = relacion });
+        }
+
+        var cuentas = (e.Cuentas ?? []).Select(c => (c ?? "").Trim()).Where(c => c.Length > 0).Distinct().ToList();
+        if (cuentas.FirstOrDefault(c => !FormatoDeCuenta.IsMatch(c)) is { } mala)
+        {
+            throw new UserFriendlyException($"La cuenta «{mala}» no tiene el formato de una cuenta contable (por ejemplo 603.45 o 603.99.01).");
+        }
+
+        if (arrendadores.Count > 50 || cuentas.Count > 20)
+        {
+            throw new UserFriendlyException("Son demasiados arrendadores o cuentas.");
+        }
+
+        return new DeclaracionDeRentasDto { SinRenta = sinRenta, Nota = Corto(e.Nota, 500), Arrendadores = arrendadores, Cuentas = cuentas };
     }
 
     /// <summary>El nombre de la cuenta en el código agrupador: la cuenta, su subcuenta de dos niveles o su rubro.</summary>

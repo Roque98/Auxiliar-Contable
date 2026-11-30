@@ -7,7 +7,7 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { ArrendamientosDto, BalanceGeneralDto, BancosDelNegocioDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
 
 type Pestana = 'balance' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
 
@@ -53,6 +53,12 @@ export class MiNegocioComponent implements OnInit {
   readonly bancos = signal<BancosDelNegocioDto | null>(null);
   readonly inventarios = signal<InventariosDto | null>(null);
   readonly rentas = signal<ArrendamientosDto | null>(null);
+  /** Lo que el negocio dice de sus rentas, mientras lo edita. */
+  readonly declarando = signal(false);
+  readonly guardando = signal(false);
+  decl: DeclaracionDeRentasDto = { arrendadores: [], cuentas: [] };
+  nuevo: ArrendadorDeclaradoDto = { rfc: '' };
+  cuentasTexto = '';
   /** Para las barras del inventario: el mes con más entradas o salidas es el 100 %. */
   readonly maximoDelInventario = computed(() => Math.max(1, ...(this.inventarios()?.porMes ?? []).map(m => Math.max(m.entradas, m.salidas))));
   /** Para las barras del flujo: el mes con más entradas o salidas es el 100 %. */
@@ -141,6 +147,60 @@ export class MiNegocioComponent implements OnInit {
     } else {
       this.api.proveedores(id, this.anio, this.mes).subscribe({ next: p => { this.proveedores.set(p); listo(); }, error: fallo });
     }
+  }
+
+  /** Abre el formulario con lo declarado; con un arrendador detectado, lo trae listo para ponerle local o relación. */
+  declarar(rfc?: string, nombre?: string): void {
+    const d = this.rentas()?.declaracion ?? { arrendadores: [], cuentas: [] };
+    this.decl = { sinRenta: d.sinRenta ?? null, nota: d.nota ?? null, arrendadores: d.arrendadores.map(a => ({ ...a })), cuentas: [...d.cuentas] };
+    this.cuentasTexto = d.cuentas.join(', ');
+    const previo = rfc ? this.decl.arrendadores.find(a => a.rfc === rfc) : undefined;
+    this.nuevo = previo ? { ...previo } : { rfc: rfc ?? '', nombre: nombre ?? null, local: null, relacion: null };
+    this.declarando.set(true);
+  }
+
+  agregarArrendador(): void {
+    const rfc = this.nuevo.rfc.trim().toUpperCase();
+    if (!rfc) {
+      return;
+    }
+    this.decl.arrendadores = [...this.decl.arrendadores.filter(a => a.rfc !== rfc), { ...this.nuevo, rfc, relacion: this.nuevo.relacion || null }];
+    this.nuevo = { rfc: '' };
+  }
+
+  quitarArrendador(rfc: string): void {
+    this.decl.arrendadores = this.decl.arrendadores.filter(a => a.rfc !== rfc);
+  }
+
+  guardarRentas(): void {
+    const id = this.clienteId();
+    if (!id) {
+      return;
+    }
+    if (this.nuevo.rfc.trim()) {
+      this.agregarArrendador();
+    }
+    const cuerpo: DeclaracionDeRentasDto = {
+      ...this.decl,
+      sinRenta: this.decl.sinRenta || null,
+      cuentas: this.cuentasTexto.split(/[,;\s]+/).map(c => c.trim()).filter(c => c.length > 0),
+    };
+    this.guardando.set(true);
+    this.api.guardarRentas(id, cuerpo).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.declarando.set(false);
+        this.cargar();
+      },
+      error: e => {
+        this.guardando.set(false);
+        this.error.set(mensajeDeError(e, 'No se pudo guardar.'));
+      },
+    });
+  }
+
+  textoDeRelacion(r: string | null | undefined): string {
+    return r === 'socio' ? 'socio o participa en tu negocio' : r === 'grupo' ? 'empresa de tu grupo' : r === 'familiar' ? 'familiar' : '';
   }
 
   alternar(clave: string): void {

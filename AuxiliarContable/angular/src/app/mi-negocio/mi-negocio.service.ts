@@ -159,14 +159,34 @@ export interface ArrendamientosDto {
   rentaDelAnio: number;
   rentaMensual: number;
   arrendadores: ArrendadorDto[];
+  locales: { local: string; rentaMensual: number; arrendadores: number }[];
+  declaracion: DeclaracionDeRentasDto;
   lista69B: ListaSatDto;
   avisos: string[];
+}
+
+export interface ArrendadorDeclaradoDto {
+  rfc: string;
+  nombre?: string | null;
+  local?: string | null;
+  relacion?: 'familiar' | 'socio' | 'grupo' | null;
+}
+
+export interface DeclaracionDeRentasDto {
+  sinRenta?: 'propio' | 'casa' | 'prestado' | null;
+  nota?: string | null;
+  arrendadores: ArrendadorDeclaradoDto[];
+  cuentas: string[];
 }
 
 export interface ArrendadorDto {
   rfc: string;
   nombre: string;
   personaFisica: boolean;
+  declarado: boolean;
+  local?: string | null;
+  relacion?: string | null;
+  parteRelacionada: boolean;
   rentaDelAnio: number;
   rentaVigente: number;
   ultimoMes: string;
@@ -295,6 +315,11 @@ export class MiNegocioService {
 
   arrendamientos(organizacionId: string, anio: number, mes: number): Observable<ArrendamientosDto> {
     return this.rest.request<void, ArrendamientosDto>({ method: 'GET', url: `${this.base}/arrendamientos/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  guardarRentas(organizacionId: string, declaracion: DeclaracionDeRentasDto): Observable<DeclaracionDeRentasDto> {
+    return this.rest.request<DeclaracionDeRentasDto, DeclaracionDeRentasDto>(
+      { method: 'POST', url: `${this.base}/guardar-rentas/${organizacionId}`, body: declaracion }, this.api);
   }
 
   inventarios(organizacionId: string, anio: number, mes: number): Observable<InventariosDto> {

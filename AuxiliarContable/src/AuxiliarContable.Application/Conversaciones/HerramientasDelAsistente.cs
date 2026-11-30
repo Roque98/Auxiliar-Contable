@@ -63,6 +63,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string BancosDelNegocio = "bancos_del_negocio";
     public const string InventariosDelNegocio = "inventarios_del_negocio";
     public const string RentasDelNegocio = "rentas_del_negocio";
+    public const string DeclararRentas = "declarar_rentas";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
     public const string BuscarClaveSat = "buscar_clave_sat";
@@ -538,6 +539,12 @@ public class HerramientasDelAsistente : ITransientDependency
                 "(persona moral que paga a persona física: 10 % ISR o 1.25 % RESICO y 2/3 del IVA), lo que se le debe, el depósito en " +
                 "garantía, la lista 69-B y sus pólizas. Úsala para «¿cuánto pago de renta?», «¿retuve bien?», «¿me falta alguna factura de renta?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(DeclararRentas,
+                "GUARDA lo que el usuario te DICE de sus rentas, solo cuando lo dice expresamente en el chat: quién es su arrendador " +
+                "(RFC, nombre, local o sucursal, y si es familiar, socio —participa en la administración, el control o el capital— o " +
+                "empresa de su grupo), en qué cuenta contable registra la renta, o que no paga renta (propio: el local es suyo; casa: el " +
+                "negocio está en su casa; prestado). sin_renta «ninguno» borra el motivo. Cambia solo lo que mandes; devuelve cómo quedó.",
+                """{"type":"object","properties":{"agregar_arrendador":{"type":"object","properties":{"rfc":{"type":"string","maxLength":13},"nombre":{"type":"string","maxLength":200},"local":{"type":"string","maxLength":80},"relacion":{"type":"string","enum":["ninguna","familiar","socio","grupo"]}},"required":["rfc"]},"quitar_arrendador":{"type":"string","maxLength":13},"agregar_cuenta":{"type":"string","maxLength":20},"quitar_cuenta":{"type":"string","maxLength":20},"sin_renta":{"type":"string","enum":["propio","casa","prestado","ninguno"]},"nota":{"type":"string","maxLength":500}}}"""),
             DeLeyes,
             DeSentencias,
         };
@@ -631,6 +638,7 @@ public class HerramientasDelAsistente : ITransientDependency
             BancosDelNegocio => "Revisó el dinero en bancos",
             InventariosDelNegocio => "Revisó el inventario",
             RentasDelNegocio => "Revisó las rentas",
+            DeclararRentas => "Guardó lo que dijiste de tus rentas",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
             PasarAMisLeyes => "Pasó la ley a «Mis leyes»",
@@ -949,6 +957,52 @@ public class HerramientasDelAsistente : ITransientDependency
         return JsonSerializer.Serialize(r, Json);
     }
 
+    /// <summary>Cambia solo lo que mandó el modelo sobre lo que ya estaba declarado, y lo guarda (valida el servicio).</summary>
+    private async Task<string> DeclararRentasAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var d = await _negocio.GetRentasDeclaradasAsync(organizacionId);
+        if (entrada.ValueKind == JsonValueKind.Object && entrada.TryGetProperty("agregar_arrendador", out var a) && a.ValueKind == JsonValueKind.Object)
+        {
+            var rfc = (Opcional(a, "rfc") ?? "").Trim().ToUpperInvariant();
+            var previo = d.Arrendadores.FirstOrDefault(x => x.Rfc == rfc);
+            d.Arrendadores.RemoveAll(x => x.Rfc == rfc);
+            var relacion = Opcional(a, "relacion");
+            d.Arrendadores.Add(new MiNegocio.ArrendadorDeclaradoDto
+            {
+                Rfc = rfc, Nombre = Opcional(a, "nombre") ?? previo?.Nombre, Local = Opcional(a, "local") ?? previo?.Local,
+                Relacion = relacion == null ? previo?.Relacion : relacion == "ninguna" ? null : relacion,
+            });
+        }
+
+        if (Opcional(entrada, "quitar_arrendador") is { } quitar)
+        {
+            d.Arrendadores.RemoveAll(x => x.Rfc == quitar.Trim().ToUpperInvariant());
+        }
+
+        if (Opcional(entrada, "agregar_cuenta") is { } cuenta && !d.Cuentas.Contains(cuenta.Trim()))
+        {
+            d.Cuentas.Add(cuenta.Trim());
+        }
+
+        if (Opcional(entrada, "quitar_cuenta") is { } sinCuenta)
+        {
+            d.Cuentas.Remove(sinCuenta.Trim());
+        }
+
+        if (Opcional(entrada, "sin_renta") is { } motivo)
+        {
+            d.SinRenta = motivo == "ninguno" ? null : motivo;
+        }
+
+        if (Opcional(entrada, "nota") is { } nota)
+        {
+            d.Nota = nota;
+        }
+
+        var guardada = await _negocio.GuardarRentasAsync(organizacionId, d);
+        return JsonSerializer.Serialize(new { guardado = true, declaracion = guardada, nota = "Dile en una frase qué quedó guardado y que lo puede cambiar en Mi negocio › Rentas." }, Json);
+    }
+
     private async Task<string> ArmarArchivoAsync(JsonElement entrada)
     {
         var archivo = await GenerarArchivoAsync(entrada);
@@ -1065,6 +1119,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 BancosDelNegocio => await BancosDelNegocioAsync(organizacionId, uso.Entrada),
                 InventariosDelNegocio => await InventariosDelNegocioAsync(organizacionId, uso.Entrada),
                 RentasDelNegocio => await RentasDelNegocioAsync(organizacionId, uso.Entrada),
+                DeclararRentas => await DeclararRentasAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),

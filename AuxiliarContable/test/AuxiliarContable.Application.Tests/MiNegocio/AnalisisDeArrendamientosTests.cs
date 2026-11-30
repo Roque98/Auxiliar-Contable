@@ -53,6 +53,41 @@ public class AnalisisDeArrendamientosTests
     }
 
     [Fact]
+    public void Lo_que_dice_el_negocio_cambia_lo_que_es_renta()
+    {
+        var libro = new[]
+        {
+            // El arrendador declarado registró su renta en «otros gastos»; el que nadie declaró, también: ese no cuenta
+            P("2026-01-05", 1, Arrendador, ("603.99", 8000, 0), ("118.01", 1280, 0), ("102.01", 0, 9280)),
+            P("2026-01-06", 2, "OTR010101AAA", ("603.99", 500, 0), ("102.01", 0, 500)),
+            // Una renta sin RFC en la póliza, en la cuenta que dijo que usa para la renta de la bodega
+            P("2026-01-07", 3, "", ("603.98", 3000, 0), ("102.01", 0, 3000)),
+        };
+        var c = AnalisisDeArrendamientos.Calcular(libro, 2026, 1, Nombre, x => x, declarados: new System.Collections.Generic.HashSet<string> { Arrendador },
+            cuentasDeRenta: ["603.98"]);
+
+        c.Keys.ShouldBe([Arrendador, AnalisisDeArrendamientos.SinRfc], ignoreOrder: true);
+        c[Arrendador].RentaDelAnio.ShouldBe(8000m);          // el IVA y el banco no son renta
+        c[AnalisisDeArrendamientos.SinRfc].RentaDelAnio.ShouldBe(3000m);
+    }
+
+    [Fact]
+    public void Valida_lo_que_dice_el_negocio()
+    {
+        var d = MiNegocioAppService.Limpiar(new DeclaracionDeRentasDto
+        {
+            SinRenta = " Propio ", Cuentas = ["603.99", "603.99", " "],
+            Arrendadores = [new() { Rfc = "pepj800101ab1", Local = "  Sucursal centro ", Relacion = "SOCIO" }, new() { Rfc = "PEPJ800101AB1", Nombre = "Juan" }],
+        });
+        (d.SinRenta, d.Cuentas.Count).ShouldBe(("propio", 1));
+        var a = d.Arrendadores.ShouldHaveSingleItem();      // el mismo RFC dos veces: se queda el último
+        (a.Rfc, a.Nombre, a.Local).ShouldBe(("PEPJ800101AB1", "Juan", null));
+        Should.Throw<Volo.Abp.UserFriendlyException>(() => MiNegocioAppService.Limpiar(new DeclaracionDeRentasDto { Arrendadores = [new() { Rfc = "NO ES RFC" }] }));
+        Should.Throw<Volo.Abp.UserFriendlyException>(() => MiNegocioAppService.Limpiar(new DeclaracionDeRentasDto { Cuentas = ["renta"] }));
+        Should.Throw<Volo.Abp.UserFriendlyException>(() => MiNegocioAppService.Limpiar(new DeclaracionDeRentasDto { SinRenta = "regalado" }));
+    }
+
+    [Fact]
     public void Reconoce_la_retencion_de_resico()
     {
         var c = AnalisisDeArrendamientos.Calcular([Renta(1, 10000, 125, 1066.67m)], 2026, 1, Nombre, x => x).Values.Single();

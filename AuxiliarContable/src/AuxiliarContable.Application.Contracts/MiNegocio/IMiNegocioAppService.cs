@@ -52,6 +52,41 @@ public interface IMiNegocioAppService : IApplicationService
     /// debe, el depósito en garantía, su situación en la lista 69-B y sus pólizas.
     /// </summary>
     Task<ArrendamientosDto> GetArrendamientosAsync(Guid organizacionId, int anio, int mes);
+
+    /// <summary>
+    /// Lo que el negocio dice de sus rentas: sus arrendadores (con su local o sucursal y si son parte relacionada o
+    /// familia), las cuentas contables donde registra la renta, o que no paga renta y por qué. Reemplaza lo anterior.
+    /// </summary>
+    Task<DeclaracionDeRentasDto> GuardarRentasAsync(Guid organizacionId, DeclaracionDeRentasDto entrada);
+
+    Task<DeclaracionDeRentasDto> GetRentasDeclaradasAsync(Guid organizacionId);
+}
+
+/// <summary>Lo que el negocio dice de sus rentas (ver <see cref="IMiNegocioAppService.GuardarRentasAsync"/>).</summary>
+public class DeclaracionDeRentasDto
+{
+    /// <summary>Por qué no paga renta: propio (el local es suyo), casa (el negocio está en su casa), prestado; null si paga.</summary>
+    public string? SinRenta { get; set; }
+
+    /// <summary>Lo que quiera aclarar, en sus palabras (máximo 500 caracteres).</summary>
+    public string? Nota { get; set; }
+
+    public List<ArrendadorDeclaradoDto> Arrendadores { get; set; } = [];
+
+    /// <summary>Cuentas contables donde registra la renta (p. ej. 603.99), además de las de arrendamiento.</summary>
+    public List<string> Cuentas { get; set; } = [];
+}
+
+public class ArrendadorDeclaradoDto
+{
+    public string Rfc { get; set; } = "";
+    public string? Nombre { get; set; }
+
+    /// <summary>El local o la sucursal que le renta (matriz, sucursal centro, bodega…).</summary>
+    public string? Local { get; set; }
+
+    /// <summary>familiar, socio (participa en la administración, el control o el capital), grupo (empresa del mismo grupo); null si ninguno.</summary>
+    public string? Relacion { get; set; }
 }
 
 public class ArrendamientosDto
@@ -69,8 +104,20 @@ public class ArrendamientosDto
     public decimal RentaMensual { get; set; }
 
     public List<ArrendadorDto> Arrendadores { get; set; } = [];
+
+    /// <summary>La renta vigente por local o sucursal (de lo declarado); vacío si no dijo locales.</summary>
+    public List<RentaDelLocalDto> Locales { get; set; } = [];
+
+    public DeclaracionDeRentasDto Declaracion { get; set; } = new();
     public ListaSatDto Lista69B { get; set; } = new();
     public List<string> Avisos { get; set; } = [];
+}
+
+public class RentaDelLocalDto
+{
+    public string Local { get; set; } = "";
+    public decimal RentaMensual { get; set; }
+    public int Arrendadores { get; set; }
 }
 
 public class ArrendadorDto
@@ -78,6 +125,15 @@ public class ArrendadorDto
     public string Rfc { get; set; } = "";
     public string Nombre { get; set; } = "";
     public bool PersonaFisica { get; set; }
+
+    /// <summary>El negocio dijo que es su arrendador.</summary>
+    public bool Declarado { get; set; }
+
+    public string? Local { get; set; }
+    public string? Relacion { get; set; }
+
+    /// <summary>Socio o empresa del grupo: parte relacionada (art. 179 LISR).</summary>
+    public bool ParteRelacionada { get; set; }
     public decimal RentaDelAnio { get; set; }
     public decimal RentaVigente { get; set; }
 
