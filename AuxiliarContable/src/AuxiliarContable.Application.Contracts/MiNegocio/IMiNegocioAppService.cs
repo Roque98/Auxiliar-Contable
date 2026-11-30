@@ -22,6 +22,9 @@ public interface IMiNegocioAppService : IApplicationService
     /// <summary>El estado de flujos de efectivo (NIF B-2): directo con sus pólizas y la conciliación del indirecto.</summary>
     Task<FlujosDeEfectivoDto> GetFlujosAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>El estado de cambios en el capital contable (NIF B-4), de enero (o de la apertura) al mes.</summary>
+    Task<CambiosEnElCapitalDto> GetCapitalAsync(Guid organizacionId, int anio, int mes);
+
     Task<ProveedoresDto> GetProveedoresAsync(Guid organizacionId, int anio, int mes);
 
     Task<FichaDeProveedorDto> GetProveedorAsync(Guid organizacionId, int anio, int mes, string rfc);
@@ -654,6 +657,69 @@ public class RenglonDeFlujoDto
 {
     public string Nombre { get; set; } = "";
     public decimal Importe { get; set; }
+}
+
+/// <summary>El estado de cambios en el capital contable (NIF B-4): de los saldos iniciales a los finales de cada rubro.</summary>
+public class CambiosEnElCapitalDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool HayContabilidad { get; set; }
+
+    /// <summary>Desde qué mes va el periodo (AAAA-MM): enero, o el de los saldos de apertura si es después.</summary>
+    public string Desde { get; set; } = "";
+
+    /// <summary>Los rubros del capital que tienen saldo o movimiento (columnas del estado).</summary>
+    public List<ColumnaDeCapitalDto> Columnas { get; set; } = [];
+
+    /// <summary>Saldos iniciales, ajustes, movimientos de propietarios, de reservas, resultado integral y saldos finales.</summary>
+    public List<RenglonDeCapitalDto> Renglones { get; set; } = [];
+
+    public decimal CapitalAlInicio { get; set; }
+    public decimal MovimientosDePropietarios { get; set; }
+    public decimal ResultadoIntegral { get; set; }
+    public decimal CapitalAlFinal { get; set; }
+
+    /// <summary>El capital del balance al mes: los saldos finales deben ser lo mismo.</summary>
+    public decimal CapitalDelBalance { get; set; }
+
+    public Dictionary<string, FichaNifDto> Fichas { get; set; } = [];
+    public List<string> Avisos { get; set; } = [];
+}
+
+public class ColumnaDeCapitalDto
+{
+    public string Clave { get; set; } = "";
+    public string Nombre { get; set; } = "";
+
+    /// <summary>Capital contribuido o capital ganado (NIF B-4, párrafo 51.4).</summary>
+    public string Grupo { get; set; } = "";
+
+    public string Explicacion { get; set; } = "";
+}
+
+public class RenglonDeCapitalDto
+{
+    public string Clave { get; set; } = "";
+    public string Nombre { get; set; } = "";
+
+    /// <summary>saldo, ajustes, propietarios, reservas o integral.</summary>
+    public string Seccion { get; set; } = "";
+
+    public string Explicacion { get; set; } = "";
+
+    /// <summary>Saldos y subtotales (se resaltan).</summary>
+    public bool Nivel { get; set; }
+
+    /// <summary>Un importe por columna, en el orden de <see cref="CambiosEnElCapitalDto.Columnas"/>; positivo aumenta el capital.</summary>
+    public List<decimal> Importes { get; set; } = [];
+
+    public decimal Total { get; set; }
+
+    /// <summary>Las pólizas que lo forman, las más recientes primero (hasta 30).</summary>
+    public List<PolizaDeFlujoDto> Polizas { get; set; } = [];
+
+    public int TotalDePolizas { get; set; }
 }
 
 /// <summary>Una NIF en pocas palabras (resumen propio del compendio NIF 2026, con los párrafos que lo sustentan).</summary>

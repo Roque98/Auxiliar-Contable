@@ -49,6 +49,8 @@
       (click)="cambiarPestana('resultados')"><i class="bi bi-graph-up" aria-hidden="true"></i> Estado de resultados</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'flujos'" [attr.aria-selected]="pestana() === 'flujos'"
       (click)="cambiarPestana('flujos')"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Flujo de efectivo</button>
+    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'capital'" [attr.aria-selected]="pestana() === 'capital'"
+      (click)="cambiarPestana('capital')"><i class="bi bi-pie-chart" aria-hidden="true"></i> Cambios en el capital</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'bancos'" [attr.aria-selected]="pestana() === 'bancos'"
       (click)="cambiarPestana('bancos')"><i class="bi bi-bank" aria-hidden="true"></i> Bancos</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'inventarios'" [attr.aria-selected]="pestana() === 'inventarios'"
@@ -65,7 +67,7 @@
 
   @if (niveles().length) {
     <nav class="mn-migas" aria-label="Dónde estás">
-      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'resultados' ? 'Estado de resultados' : pestana() === 'flujos' ? 'Flujo de efectivo' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
+      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'resultados' ? 'Estado de resultados' : pestana() === 'flujos' ? 'Flujo de efectivo' : pestana() === 'capital' ? 'Cambios en el capital' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
       @for (x of niveles(); track $index; let i = $index, last = $last) {
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         @if (last) {
@@ -271,6 +273,77 @@
           </section>
         }
       </div>
+    }
+  } @else if (pestana() === 'capital') {
+    @if (capital(); as k) {
+      <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen de los cambios en el capital">
+        <div><p class="mn-etiqueta">Capital al inicio</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="k.capitalAlInicio < 0">{{ k.capitalAlInicio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+        <div><p class="mn-etiqueta">Movimientos de los dueños</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="k.movimientosDePropietarios < 0">{{ k.movimientosDePropietarios | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+          <small>aportaciones, reembolsos y dividendos</small></div>
+        <div><p class="mn-etiqueta">Resultado integral</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="k.resultadoIntegral < 0">{{ k.resultadoIntegral | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+        <div><p class="mn-etiqueta">Capital al final</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="k.capitalAlFinal < 0">{{ k.capitalAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+          <small>el del balance: {{ k.capitalDelBalance | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
+      </section>
+      <p class="mn-nota">De {{ nombreDelMes(+k.desde.slice(5)) }} a {{ nombreDelMes(k.mes) }} {{ k.anio }}. Explica, rubro por rubro, cómo pasó tu capital de lo que había al inicio a lo que hay al cierre (NIF B-4): lo que aportaron o se llevaron los dueños, las reservas y el resultado. Toca un renglón para verlo por rubro y sus pólizas.</p>
+      @for (a of k.avisos; track a) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+      }
+      <div class="mn-chips">
+        @for (x of ['A', 'B-4', 'C-11']; track x) {
+          @if (k.fichas[x]; as fi) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: fi }"></ng-container> }
+        }
+      </div>
+      <section class="ig-panel mn-seccion">
+        <ul class="mn-lista">
+          @for (r of k.renglones; track r.clave) {
+            @if (r.seccion === 'propietarios' && k.renglones[$index - 1]?.seccion !== 'propietarios') {
+              <li class="mn-nota">Movimientos de propietarios</li>
+            }
+            <li>
+              <button type="button" class="mn-fila" [class.mn-nivel]="r.nivel" [attr.aria-expanded]="abiertos().has('ca-' + r.clave)" (click)="alternar('ca-' + r.clave)">
+                <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has('ca-' + r.clave)" [class.bi-chevron-right]="!abiertos().has('ca-' + r.clave)" aria-hidden="true"></i>
+                  {{ r.nombre }}</span><small>{{ r.explicacion }}</small></span>
+                <span class="ig-cifra" [class.mn-alerta]="r.total < 0">{{ r.total | currency: 'MXN' : 'symbol-narrow' }}</span>
+              </button>
+              @if (abiertos().has('ca-' + r.clave)) {
+                <ul class="mn-lista mn-sublista">
+                  @for (c of k.columnas; track c.clave; let j = $index) {
+                    @if (r.importes[j] !== 0) {
+                      <li><div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ c.nombre }}<small>{{ c.grupo }}</small></span>
+                        <span class="ig-cifra" [class.mn-alerta]="r.importes[j] < 0">{{ r.importes[j] | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+                    }
+                  }
+                  @for (p of r.polizas; track $index) {
+                    <li><div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ p.concepto }}<small>{{ p.fecha }} · {{ p.poliza }}</small></span>
+                      <span class="ig-cifra">{{ p.importe | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+                  }
+                  @if (r.totalDePolizas > r.polizas.length) { <li class="mn-nota">Y {{ r.totalDePolizas - r.polizas.length }} póliza(s) más.</li> }
+                  @if (r.clave === 'utilidad') { <li class="mn-nota">El detalle está en la pestaña «Estado de resultados».</li> }
+                </ul>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+      <section class="ig-panel mn-seccion">
+        <h3 class="mn-subtitulo">Por rubro del capital</h3>
+        <div class="ig-tabla-caja">
+          <table class="ig-tabla">
+            <thead>
+              <tr><th scope="col">Concepto</th>
+                @for (c of k.columnas; track c.clave) { <th scope="col" class="ig-num" [title]="c.explicacion">{{ c.nombre }}</th> }
+                <th scope="col" class="ig-num">Total</th></tr>
+            </thead>
+            <tbody>
+              @for (r of k.renglones; track r.clave) {
+                <tr [class.mn-nivel]="r.nivel"><th scope="row">{{ r.nombre }}</th>
+                  @for (v of r.importes; track $index) { <td class="ig-num ig-cifra" [class.mn-alerta]="v < 0">{{ v | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</td> }
+                  <td class="ig-num ig-cifra" [class.mn-alerta]="r.total < 0">{{ r.total | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
     }
   } @else if (pestana() === 'flujos') {
     @if (flujos(); as f) {

@@ -130,6 +130,36 @@ export interface ConceptoDelEstadoDeFlujosDto {
   totalDePolizas: number;
 }
 
+/** El estado de cambios en el capital contable (NIF B-4): de los saldos iniciales a los finales de cada rubro. */
+export interface CambiosEnElCapitalDto {
+  anio: number;
+  mes: number;
+  hayContabilidad: boolean;
+  desde: string;
+  columnas: { clave: string; nombre: string; grupo: string; explicacion: string }[];
+  renglones: RenglonDeCapitalDto[];
+  capitalAlInicio: number;
+  movimientosDePropietarios: number;
+  resultadoIntegral: number;
+  capitalAlFinal: number;
+  capitalDelBalance: number;
+  fichas: Record<string, FichaNifDto>;
+  avisos: string[];
+}
+
+export interface RenglonDeCapitalDto {
+  clave: string;
+  nombre: string;
+  seccion: 'saldo' | 'ajustes' | 'propietarios' | 'reservas' | 'integral';
+  explicacion: string;
+  nivel: boolean;
+  /** Un importe por columna, en el orden de las columnas. */
+  importes: number[];
+  total: number;
+  polizas: { fecha: string; poliza: string; concepto: string; importe: number }[];
+  totalDePolizas: number;
+}
+
 export interface ListaSatDto {
   disponible: boolean;
   corte?: string | null;
@@ -406,6 +436,10 @@ export class MiNegocioService {
   private readonly rest = inject(RestService);
   private readonly base = '/api/app/mi-negocio';
   private readonly api = { apiName: 'Default' };
+
+  capital(organizacionId: string, anio: number, mes: number): Observable<CambiosEnElCapitalDto> {
+    return this.rest.request<void, CambiosEnElCapitalDto>({ method: 'GET', url: `${this.base}/capital/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
 
   flujos(organizacionId: string, anio: number, mes: number): Observable<FlujosDeEfectivoDto> {
     return this.rest.request<void, FlujosDeEfectivoDto>({ method: 'GET', url: `${this.base}/flujos/${organizacionId}`, params: { anio, mes } }, this.api);

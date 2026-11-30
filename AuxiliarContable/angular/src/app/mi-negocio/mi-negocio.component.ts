@@ -7,9 +7,9 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
 
-type Pestana = 'balance' | 'resultados' | 'flujos' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
+type Pestana = 'balance' | 'resultados' | 'flujos' | 'capital' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
 
 /** Un paso de la bajada: una cuenta, un proveedor o una factura. */
 type Nivel =
@@ -49,6 +49,7 @@ export class MiNegocioComponent implements OnInit {
   readonly balance = signal<BalanceGeneralDto | null>(null);
   readonly resultados = signal<EstadoDeResultadosDto | null>(null);
   readonly flujos = signal<FlujosDeEfectivoDto | null>(null);
+  readonly capital = signal<CambiosEnElCapitalDto | null>(null);
   readonly proveedores = signal<ProveedoresDto | null>(null);
   readonly precios = signal<PreciosDto | null>(null);
   readonly clientesDelNegocio = signal<ClientesDto | null>(null);
@@ -88,7 +89,7 @@ export class MiNegocioComponent implements OnInit {
       this.mes = mes;
     }
     const vista = q.get('vista');
-    if (vista === 'resultados' || vista === 'flujos' || vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos' || vista === 'inventarios' || vista === 'rentas') {
+    if (vista === 'resultados' || vista === 'flujos' || vista === 'capital' || vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos' || vista === 'inventarios' || vista === 'rentas') {
       this.pestana.set(vista);
     }
     this.perfiles.clientes().subscribe({
@@ -136,6 +137,8 @@ export class MiNegocioComponent implements OnInit {
     };
     if (this.pestana() === 'balance') {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
+    } else if (this.pestana() === 'capital') {
+      this.api.capital(id, this.anio, this.mes).subscribe({ next: k => { this.capital.set(k); listo(); }, error: fallo });
     } else if (this.pestana() === 'flujos') {
       this.api.flujos(id, this.anio, this.mes).subscribe({ next: f => { this.flujos.set(f); listo(); }, error: fallo });
     } else if (this.pestana() === 'resultados') {
