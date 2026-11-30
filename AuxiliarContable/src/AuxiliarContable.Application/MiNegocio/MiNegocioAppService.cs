@@ -109,9 +109,12 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         // Los resultados (ingresos, costos y gastos) todavía no traspasados son parte del capital
         decimal Resultado(Func<int, bool> cuando) => Math.Round(libro.Movimientos
             .Where(m => cuando(m.Clave) && "4567".Contains(m.M.Cuenta[0])).Sum(m => m.M.Haber - m.M.Debe), 2);
-        var delEjercicio = Resultado(c => c >= anio * 100 + 1);
+        // Con apertura a mitad del año, sus cuentas de resultados traen lo de enero a ese mes: son del ejercicio
+        var aperturaDelEjercicio = Math.Round(AperturaDelEjercicio(libro, anio).Sum(a => a.Acreedor - a.Deudor), 2);
+        var delEjercicio = Resultado(c => c >= anio * 100 + 1) + aperturaDelEjercicio;
         var anteriores = Resultado(c => c < anio * 100 + 1)
-                         + Math.Round(libro.Apertura.Where(a => a.Cuenta.Length > 0 && "4567".Contains(a.Cuenta[0])).Sum(a => a.Acreedor - a.Deudor), 2);
+                         + Math.Round(libro.Apertura.Where(a => a.Cuenta.Length > 0 && "4567".Contains(a.Cuenta[0])).Sum(a => a.Acreedor - a.Deudor), 2)
+                         - aperturaDelEjercicio;
         if (anteriores != 0)
         {
             capital.Rubros.Add(new RubroContableDto
@@ -158,55 +161,78 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         {
             foreach (var g in s.Rubros.GroupBy(r => r.Grupo.Length > 0 ? r.Grupo : s.Nombre))
             {
-                var grupo = new GrupoDelBalanceDto { Nombre = g.Key, Total = Math.Round(g.Sum(r => r.Saldo), 2) };
-                var porNorma = new Dictionary<string, NormaDelBalanceDto>(StringComparer.Ordinal);
-                foreach (var r in g)
+                s.Grupos.Add(new GrupoDelBalanceDto
                 {
-                    var nombres = string.Join(' ', r.Cuentas.Select(c => c.Nombre).Prepend(r.Nombre));
-                    var (principal, tambien) = NormasDelBalance.Encuadrar(r.Virtual ? (r.Clave == "resultado_del_ejercicio" ? "C-11, B-3" : "C-11") : r.Nif, nombres);
-                    if (principal.Length == 0)
-                    {
-                        principal = "otras";
-                    }
-
-                    var n = porNorma.TryGetValue(principal, out var x) ? x : porNorma[principal] = new NormaDelBalanceDto
-                    {
-                        Clave = principal,
-                        Nombre = NormasDelBalance.Ficha(principal)?.Nombre is { Length: > 0 } nombre ? nombre
-                            : principal == "otras" ? "Sin norma en el código agrupador" : $"NIF {principal}",
-                    };
-                    n.Rubros.Add(r);
-                    n.Saldo = Math.Round(n.Saldo + r.Saldo, 2);
-                    foreach (var t in tambien.Where(t => !n.TambienAplica.Contains(t)))
-                    {
-                        n.TambienAplica.Add(t);
-                    }
-
-                    claves.Add(principal);
-                    claves.UnionWith(tambien);
-                }
-
-                grupo.Normas = porNorma.Values.OrderBy(n => NormasDelBalance.Orden(n.Clave)).ToList();
-                s.Grupos.Add(grupo);
+                    Nombre = g.Key, Total = Math.Round(g.Sum(r => r.Saldo), 2),
+                    Normas = PorNorma(g, claves, r => r.Virtual ? (r.Clave == "resultado_del_ejercicio" ? "C-11, B-3" : "C-11") : r.Nif),
+                });
             }
         }
 
-        // La serie E por su actividad o régimen (del perfil)
-        var perfil = await _perfiles.GetAsync(organizacionId);
-        string? Campo(string c) => perfil.Campos.FirstOrDefault(x => x.Clave == c)?.Valor;
-        dto.PorActividad = NormasDelBalance.PorActividad(Campo(CamposDelPerfil.Regimenes), Campo(CamposDelPerfil.ActividadesEconomicas), Campo(CamposDelPerfil.Giro));
+        dto.PorActividad = await PorActividadAsync(organizacionId);
         claves.UnionWith(dto.PorActividad);
-        dto.Fichas = claves.Select(NormasDelBalance.Ficha).Where(f => f != null).ToDictionary(f => f!.Clave, f => f!, StringComparer.Ordinal);
+        dto.Fichas = Fichas(claves);
+        (dto.Catalogo, dto.CatalogoArchivo) = await CatalogoPropioAsync(organizacionId,
+            dto.Secciones.SelectMany(s => s.Rubros).SelectMany(r => r.Cuentas).ToList(), dto.Avisos, "del balance");
+    }
 
-        // El catálogo propio: el último que subió; el motor da su cuenta para cada código agrupador
-        var catalogo = (await _documentos.GetListAsync(d => d.OrganizacionId == organizacionId && d.Tipo == TipoDeDocumento.CatalogoDeCuentas))
-            .OrderByDescending(d => d.CreationTime).FirstOrDefault();
-        if (catalogo is null)
+    /// <summary>Agrupa los rubros por su NIF principal (serie C si la hay) con las que también aplican; junta las claves usadas.</summary>
+    private static List<NormaDelBalanceDto> PorNorma(IEnumerable<RubroContableDto> rubros, ISet<string> claves, Func<RubroContableDto, string> nifDe)
+    {
+        var porNorma = new Dictionary<string, NormaDelBalanceDto>(StringComparer.Ordinal);
+        foreach (var r in rubros)
         {
-            return;
+            var nombres = string.Join(' ', r.Cuentas.Select(c => c.Nombre).Prepend(r.Nombre));
+            var (principal, tambien) = NormasDelBalance.Encuadrar(nifDe(r), nombres);
+            if (principal.Length == 0)
+            {
+                principal = "otras";
+            }
+
+            var n = porNorma.TryGetValue(principal, out var x) ? x : porNorma[principal] = new NormaDelBalanceDto
+            {
+                Clave = principal,
+                Nombre = NormasDelBalance.Ficha(principal)?.Nombre is { Length: > 0 } nombre ? nombre
+                    : principal == "otras" ? "Sin norma en el código agrupador" : $"NIF {principal}",
+            };
+            n.Rubros.Add(r);
+            n.Saldo = Math.Round(n.Saldo + r.Saldo, 2);
+            foreach (var t in tambien.Where(t => !n.TambienAplica.Contains(t)))
+            {
+                n.TambienAplica.Add(t);
+            }
+
+            claves.Add(principal);
+            claves.UnionWith(tambien);
         }
 
-        var cuentas = dto.Secciones.SelectMany(s => s.Rubros).SelectMany(r => r.Cuentas).ToList();
+        return porNorma.Values.OrderBy(n => NormasDelBalance.Orden(n.Clave)).ToList();
+    }
+
+    private static Dictionary<string, FichaNifDto> Fichas(IEnumerable<string> claves) =>
+        claves.Select(NormasDelBalance.Ficha).Where(f => f != null).ToDictionary(f => f!.Clave, f => f!, StringComparer.Ordinal);
+
+    /// <summary>La serie E (y la B-16) que le toca por su actividad o régimen, del perfil.</summary>
+    private async Task<List<string>> PorActividadAsync(Guid organizacionId)
+    {
+        var perfil = await _perfiles.GetAsync(organizacionId);
+        string? Campo(string c) => perfil.Campos.FirstOrDefault(x => x.Clave == c)?.Valor;
+        return NormasDelBalance.PorActividad(Campo(CamposDelPerfil.Regimenes), Campo(CamposDelPerfil.ActividadesEconomicas), Campo(CamposDelPerfil.Giro));
+    }
+
+    /// <summary>
+    /// El catálogo propio: el último que subió; el motor da su cuenta para cada código agrupador y se pone en cada cuenta.
+    /// Devuelve de dónde salen los números («propio» con el archivo, o «sat»).
+    /// </summary>
+    private async Task<(string Catalogo, string? Archivo)> CatalogoPropioAsync(Guid organizacionId, List<SaldoDeCuentaDto> cuentas, List<string> avisos, string de)
+    {
+        var catalogo = (await _documentos.GetListAsync(d => d.OrganizacionId == organizacionId && d.Tipo == TipoDeDocumento.CatalogoDeCuentas))
+            .OrderByDescending(d => d.CreationTime).FirstOrDefault();
+        if (catalogo is null || cuentas.Count == 0)
+        {
+            return ("sat", null);
+        }
+
         try
         {
             var almacen = LazyServiceProvider.LazyGetRequiredService<AlmacenDeDocumentos>();
@@ -215,8 +241,8 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
                 cuentas.Select(c => c.Clave).Distinct().ToList());
             if (eq.Fuente is null)
             {
-                dto.Avisos.Add(eq.Aviso ?? "No se pudo leer tu catálogo de cuentas: se usa el código agrupador del SAT.");
-                return;
+                avisos.Add(eq.Aviso ?? "No se pudo leer tu catálogo de cuentas: se usa el código agrupador del SAT.");
+                return ("sat", null);
             }
 
             var porAgrupador = eq.Equivalencias.Where(e => !e.Estado.StartsWith("NUEVA", StringComparison.Ordinal))
@@ -230,19 +256,163 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
                 }
             }
 
-            dto.Catalogo = "propio";
-            dto.CatalogoArchivo = eq.Fuente;
             var sinCuenta = cuentas.Count(c => c.CuentaPropia == null);
             if (sinCuenta > 0)
             {
-                dto.Avisos.Add($"{sinCuenta} cuenta(s) del balance no tienen equivalente en tu catálogo «{eq.Fuente}»: se muestran con el código agrupador del SAT.");
+                avisos.Add($"{sinCuenta} cuenta(s) {de} no tienen equivalente en tu catálogo «{eq.Fuente}»: se muestran con el código agrupador del SAT.");
             }
+
+            return ("propio", eq.Fuente);
         }
         catch (MotorFiscal.MotorFiscalNoDisponibleException)
         {
-            dto.Avisos.Add("No se pudo leer tu catálogo de cuentas ahora: se muestran los números del código agrupador del SAT.");
+            avisos.Add("No se pudo leer tu catálogo de cuentas ahora: se muestran los números del código agrupador del SAT.");
+            return ("sat", null);
         }
     }
+
+    // ------------------------------------------------------------------------------------------- estado de resultados
+
+    public async Task<EstadoDeResultadosDto> GetResultadosAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
+        var dto = new EstadoDeResultadosDto { Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, MesesConPolizas = libro.Meses };
+        dto.Avisos.AddRange(libro.Avisos);
+        var apertura = AperturaDelEjercicio(libro, anio);
+        if (apertura.Count > 0)
+        {
+            dto.Avisos.Add($"Los saldos de apertura de {libro.ClaveApertura % 100:00}/{anio} traen ingresos y gastos de los meses anteriores: se suman al acumulado, pero al abrir una cuenta solo ves sus pólizas.");
+        }
+
+        var porCuenta = EstadoDeResultados.Calcular(libro.Movimientos.Select(m => (m.Clave, m.M.Cuenta, m.M.Debe, m.M.Haber)), anio, mes,
+            apertura.Select(a => (a.Cuenta, a.Deudor, a.Acreedor)));
+        var claves = new HashSet<string>(StringComparer.Ordinal) { "A", "B-3" };
+        var efecto = new Dictionary<string, (decimal Mes, decimal Acumulado)>(StringComparer.Ordinal);
+        var desconocidos = new SortedSet<string>(StringComparer.Ordinal);
+        var renglones = new Dictionary<string, RenglonDeResultadosDto>(StringComparer.Ordinal);
+        foreach (var r in EstadoDeResultados.Renglones)
+        {
+            var signo = r.Acreedor ? 1 : -1;
+            var rubros = porCuenta.Where(kv => EstadoDeResultados.RenglonDe(HojaContable.Rubro(kv.Key)) == r.Clave)
+                .GroupBy(kv => HojaContable.Rubro(kv.Key)).OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g =>
+                {
+                    if (!EstadoDeResultados.Conocido(g.Key))
+                    {
+                        desconocidos.Add(g.Key);
+                    }
+
+                    var cat = HojaContable.DelCatalogo(g.Key);
+                    var cuentas = g.Where(kv => kv.Value.Acumulado != 0).OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                        .Select(kv => new SaldoDeCuentaDto { Clave = kv.Key, Nombre = HojaContable.DelCatalogo(kv.Key)?.Nombre ?? kv.Key, Saldo = signo * kv.Value.Acumulado })
+                        .ToList();
+                    return new RubroContableDto
+                    {
+                        Clave = g.Key, Nombre = cat?.Nombre ?? $"Cuenta {g.Key}", Grupo = cat?.Seccion ?? "", Nif = cat?.Nif ?? "B-3",
+                        Saldo = Math.Round(cuentas.Sum(c => c.Saldo), 2), Cuentas = cuentas,
+                    };
+                })
+                .Where(x => x.Cuentas.Count > 0).ToList();
+            var delMes = Math.Round(porCuenta.Where(kv => EstadoDeResultados.RenglonDe(HojaContable.Rubro(kv.Key)) == r.Clave).Sum(kv => kv.Value.DelMes), 2);
+            var acumulado = Math.Round(rubros.Sum(x => x.Saldo) * signo, 2);
+            efecto[r.Clave] = (delMes, acumulado);
+            renglones[r.Clave] = new RenglonDeResultadosDto
+            {
+                Clave = r.Clave, Nombre = r.Nombre, Explicacion = r.Explicacion, Resta = !r.Acreedor,
+                DelMes = signo * delMes, Acumulado = signo * acumulado, Normas = PorNorma(rubros, claves, x => x.Nif),
+            };
+        }
+
+        var acum = EstadoDeResultados.Utilidades(efecto.ToDictionary(kv => kv.Key, kv => kv.Value.Acumulado));
+        var delMesN = EstadoDeResultados.Utilidades(efecto.ToDictionary(kv => kv.Key, kv => kv.Value.Mes));
+        RenglonDeResultadosDto Nivel(string clave, string nombre, string explicacion, Func<EstadoDeResultados.Niveles, decimal> de) =>
+            new() { Clave = clave, Nombre = nombre, Explicacion = explicacion, Nivel = true, DelMes = de(delMesN), Acumulado = de(acum) };
+        bool Hay(string r) => renglones[r].Acumulado != 0 || renglones[r].DelMes != 0;
+        var lista = new List<RenglonDeResultadosDto> { renglones["ingresos"], renglones["costo"] };
+        lista.Add(Nivel("bruta", "Utilidad (pérdida) bruta", "Ventas netas menos su costo. La NIF B-3 deja a tu elección presentarla.", n => n.Bruta));
+        lista.Add(renglones["gastos"]);
+        if (Hay("otros"))
+        {
+            lista.Add(renglones["otros"]);
+        }
+
+        lista.Add(Nivel("operacion", "Utilidad (pérdida) de operación", "Lo que deja el negocio antes de intereses e impuestos. No lo exige la NIF B-3, pero es lo usual.", n => n.Operacion));
+        lista.Add(renglones["rif"]);
+        if (Hay("participacion"))
+        {
+            lista.Add(renglones["participacion"]);
+        }
+
+        lista.Add(Nivel("antes", "Utilidad (pérdida) antes de impuestos a la utilidad", "", n => n.AntesDeImpuestos));
+        lista.Add(renglones["impuestos"]);
+        lista.Add(Nivel("neta", "Utilidad (pérdida) neta", "De operaciones continuas; no hay operaciones discontinuadas registradas.", n => n.Neta));
+        lista.Add(Nivel("integral", "Resultado integral", "Utilidad neta más otros resultados integrales (ORI); no hay ORI registrados en las pólizas.", n => n.Neta));
+        foreach (var x in lista)
+        {
+            x.PorcentajeDeVentas = acum.Ventas == 0 ? null : Math.Round(x.Acumulado / acum.Ventas * 100, 1);
+        }
+
+        dto.Renglones = lista;
+        (dto.VentasNetas, dto.UtilidadBruta, dto.UtilidadDeOperacion, dto.UtilidadAntesDeImpuestos, dto.UtilidadNeta) =
+            (acum.Ventas, acum.Bruta, acum.Operacion, acum.AntesDeImpuestos, acum.Neta);
+        dto.UtilidadNetaDelMes = delMesN.Neta;
+        dto.MargenNeto = acum.Ventas == 0 ? null : Math.Round(acum.Neta / acum.Ventas * 100, 1);
+
+        // Lo que conviene revisar
+        if (!dto.HayContabilidad)
+        {
+            dto.Avisos.Add("Todavía no hay pólizas: el estado de resultados sale en ceros.");
+        }
+
+        bool Tiene(string rubro) => porCuenta.Any(kv => HojaContable.Rubro(kv.Key) == rubro && kv.Value.Acumulado != 0);
+        if (acum.Ventas > 0 && renglones["costo"].Acumulado == 0)
+        {
+            dto.Avisos.Add("No hay costo de ventas registrado: si vendes mercancía, falta registrar lo que te costó lo vendido (NIF C-4); si das servicios, puede ser correcto.");
+        }
+
+        if (Tiene("502"))
+        {
+            dto.Avisos.Add("Hay compras (502) en el costo: el costo de ventas es lo que costó lo vendido, no lo comprado. Si llevas inventarios periódicos, se ajusta con el inventario inicial y final (NIF C-4).");
+        }
+
+        if (Tiene("607") || Tiene("610"))
+        {
+            dto.Avisos.Add("La PTU va dentro de los costos y gastos, no en otros gastos (NIF D-3, párrafo 51.3); aquí está en gastos generales. La parte de los trabajadores de producción puede ir al costo de ventas.");
+        }
+
+        if (acum.AntesDeImpuestos != 0 && renglones["impuestos"].Acumulado == 0)
+        {
+            dto.Avisos.Add("No hay impuestos a la utilidad registrados (611): la utilidad neta todavía no descuenta el ISR del ejercicio ni el diferido (NIF D-4).");
+        }
+
+        if (desconocidos.Count > 0)
+        {
+            dto.Avisos.Add($"Cuenta(s) {string.Join(", ", desconocidos)} sin renglón en el código agrupador: se ubicaron por su número (4 ingresos, 5 costo, 6 gastos, 7 otros).");
+        }
+
+        dto.PorActividad = await PorActividadAsync(organizacionId);
+        if (dto.PorActividad.Contains("B-16"))
+        {
+            dto.Avisos.Add("Por ser persona moral con fines no lucrativos, la NIF B-16 pide un estado de actividades en lugar del estado de resultados: este sirve de referencia.");
+        }
+
+        claves.UnionWith(dto.PorActividad);
+        dto.Fichas = Fichas(claves);
+        (dto.Catalogo, dto.CatalogoArchivo) = await CatalogoPropioAsync(organizacionId,
+            lista.SelectMany(r => r.Normas).SelectMany(n => n.Rubros).SelectMany(r => r.Cuentas).ToList(), dto.Avisos, "del estado de resultados");
+        return dto;
+    }
+
+    /// <summary>
+    /// Los saldos de apertura de cuentas de resultados que son del mismo ejercicio: cuando la apertura es a mitad del año,
+    /// traen lo de enero a su mes. Con apertura en enero (o de otro año) son de años anteriores.
+    /// </summary>
+    private static List<MotorFiscal.SaldoDeApertura> AperturaDelEjercicio(HojaContable.Libro libro, int anio) =>
+        libro.ClaveApertura is { } ca && ca / 100 == anio && ca % 100 > 1
+            ? libro.Apertura.Where(a => EstadoDeResultados.EsDeResultados(a.Cuenta)).ToList()
+            : [];
 
     // ------------------------------------------------------------------------------------------- proveedores
 

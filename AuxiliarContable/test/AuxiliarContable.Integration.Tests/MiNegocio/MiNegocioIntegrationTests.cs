@@ -89,6 +89,28 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task El_estado_de_resultados_sigue_la_B3_y_cuadra_con_el_balance()
+    {
+        var e = await ComoAsync(Usuario, () => _negocio.GetResultadosAsync(_cliente, Dia.Year, Dia.Month));
+        e.HayContabilidad.ShouldBeTrue();
+        // Vendió 20,000 sin costo ni gastos registrados: la utilidad neta es el resultado del ejercicio del balance
+        (e.VentasNetas, e.UtilidadBruta, e.UtilidadNeta, e.UtilidadNetaDelMes, e.MargenNeto).ShouldBe((20000m, 20000m, 20000m, 20000m, (decimal?)100m));
+        e.Renglones.Select(r => r.Clave).ShouldBe(["ingresos", "costo", "bruta", "gastos", "operacion", "rif", "antes", "impuestos", "neta", "integral"]);
+        var ventas = e.Renglones[0];
+        var norma = ventas.Normas.ShouldHaveSingleItem();
+        (norma.Clave, norma.Saldo).ShouldBe(("D-1", 20000m));
+        norma.Rubros.ShouldHaveSingleItem().Cuentas.ShouldHaveSingleItem().Clave.ShouldBe("401.01");
+        e.Avisos.ShouldContain(a => a.Contains("No hay costo de ventas"));
+        e.Avisos.ShouldContain(a => a.Contains("impuestos a la utilidad"));
+        e.Fichas.Keys.ShouldContain("B-3");
+        e.Fichas.Keys.ShouldContain("D-1");
+        e.Catalogo.ShouldBe("sat");
+
+        var b = await ComoAsync(Usuario, () => _negocio.GetBalanceAsync(_cliente, Dia.Year, Dia.Month));
+        b.Secciones.Single(s => s.Clave == "capital").Rubros.Single(r => r.Clave == "resultado_del_ejercicio").Saldo.ShouldBe(e.UtilidadNeta);
+    }
+
+    [Fact]
     public async Task El_balance_cuadra_y_el_proveedor_tiene_su_ficha()
     {
         var b = await ComoAsync(Usuario, () => _negocio.GetBalanceAsync(_cliente, Dia.Year, Dia.Month));
@@ -192,6 +214,7 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     {
         var otro = await CrearOrganizacionAsync("Otra tienda");
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetBalanceAsync(otro, Dia.Year, Dia.Month)));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetResultadosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetInventariosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(otro, Dia.Year, Dia.Month)));
         // Sin rentas registradas, la lista viene vacía y lo explica

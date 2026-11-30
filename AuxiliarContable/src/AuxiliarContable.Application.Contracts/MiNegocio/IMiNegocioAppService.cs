@@ -16,6 +16,9 @@ public interface IMiNegocioAppService : IApplicationService
 {
     Task<BalanceGeneralDto> GetBalanceAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>El estado de resultado integral (NIF B-3, por función) del mes y acumulado de enero al mes, con sus NIF y cuentas.</summary>
+    Task<EstadoDeResultadosDto> GetResultadosAsync(Guid organizacionId, int anio, int mes);
+
     Task<ProveedoresDto> GetProveedoresAsync(Guid organizacionId, int anio, int mes);
 
     Task<FichaDeProveedorDto> GetProveedorAsync(Guid organizacionId, int anio, int mes, string rfc);
@@ -516,6 +519,62 @@ public class BalanceGeneralDto
     public Dictionary<string, FichaNifDto> Fichas { get; set; } = [];
 
     public List<string> Avisos { get; set; } = [];
+}
+
+/// <summary>El estado de resultado integral con la estructura de la NIF B-3 (clasificación por función).</summary>
+public class EstadoDeResultadosDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool HayContabilidad { get; set; }
+    public int MesesConPolizas { get; set; }
+
+    /// <summary>Renglones y niveles de utilidad en orden: ventas, costo, utilidad bruta, gastos… resultado integral.</summary>
+    public List<RenglonDeResultadosDto> Renglones { get; set; } = [];
+
+    public decimal VentasNetas { get; set; }
+    public decimal UtilidadBruta { get; set; }
+    public decimal UtilidadDeOperacion { get; set; }
+    public decimal UtilidadAntesDeImpuestos { get; set; }
+
+    /// <summary>Acumulada de enero al mes; es el «resultado del ejercicio» del capital en el balance.</summary>
+    public decimal UtilidadNeta { get; set; }
+
+    public decimal UtilidadNetaDelMes { get; set; }
+
+    /// <summary>Utilidad neta entre ventas netas, en % (null sin ventas).</summary>
+    public decimal? MargenNeto { get; set; }
+
+    public string Catalogo { get; set; } = "sat";
+    public string? CatalogoArchivo { get; set; }
+    public List<string> PorActividad { get; set; } = [];
+    public Dictionary<string, FichaNifDto> Fichas { get; set; } = [];
+    public List<string> Avisos { get; set; } = [];
+}
+
+/// <summary>Un renglón del estado de resultados (con sus NIF, rubros y cuentas) o un nivel de utilidad.</summary>
+public class RenglonDeResultadosDto
+{
+    /// <summary>ingresos, costo, gastos, otros, rif, participacion, impuestos; o bruta, operacion, antes, neta, integral (niveles).</summary>
+    public string Clave { get; set; } = "";
+
+    public string Nombre { get; set; } = "";
+    public string Explicacion { get; set; } = "";
+
+    /// <summary>Es un nivel de utilidad (subtotal), no un renglón con cuentas.</summary>
+    public bool Nivel { get; set; }
+
+    /// <summary>Se resta (costo o gasto, en sentido deudor); si no, suma (ingreso o neto, positivo si es a favor).</summary>
+    public bool Resta { get; set; }
+
+    public decimal DelMes { get; set; }
+    public decimal Acumulado { get; set; }
+
+    /// <summary>Lo acumulado entre las ventas netas acumuladas, en % (null sin ventas).</summary>
+    public decimal? PorcentajeDeVentas { get; set; }
+
+    /// <summary>Las NIF del renglón con sus rubros y cuentas (importes acumulados en el sentido del renglón).</summary>
+    public List<NormaDelBalanceDto> Normas { get; set; } = [];
 }
 
 /// <summary>Una NIF en pocas palabras (resumen propio del compendio NIF 2026, con los párrafos que lo sustentan).</summary>

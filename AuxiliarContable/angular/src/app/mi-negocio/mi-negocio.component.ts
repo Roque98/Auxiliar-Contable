@@ -7,9 +7,9 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, EstadoDeResultadosDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
 
-type Pestana = 'balance' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
+type Pestana = 'balance' | 'resultados' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
 
 /** Un paso de la bajada: una cuenta, un proveedor o una factura. */
 type Nivel =
@@ -47,6 +47,7 @@ export class MiNegocioComponent implements OnInit {
 
   readonly pestana = signal<Pestana>('balance');
   readonly balance = signal<BalanceGeneralDto | null>(null);
+  readonly resultados = signal<EstadoDeResultadosDto | null>(null);
   readonly proveedores = signal<ProveedoresDto | null>(null);
   readonly precios = signal<PreciosDto | null>(null);
   readonly clientesDelNegocio = signal<ClientesDto | null>(null);
@@ -86,7 +87,7 @@ export class MiNegocioComponent implements OnInit {
       this.mes = mes;
     }
     const vista = q.get('vista');
-    if (vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos' || vista === 'inventarios' || vista === 'rentas') {
+    if (vista === 'resultados' || vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos' || vista === 'inventarios' || vista === 'rentas') {
       this.pestana.set(vista);
     }
     this.perfiles.clientes().subscribe({
@@ -134,6 +135,8 @@ export class MiNegocioComponent implements OnInit {
     };
     if (this.pestana() === 'balance') {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
+    } else if (this.pestana() === 'resultados') {
+      this.api.resultados(id, this.anio, this.mes).subscribe({ next: r => { this.resultados.set(r); listo(); }, error: fallo });
     } else if (this.pestana() === 'precios') {
       this.api.precios(id, this.anio, this.mes, null, this.lado()).subscribe({ next: p => { this.precios.set(p); listo(); }, error: fallo });
     } else if (this.pestana() === 'bancos') {
@@ -293,6 +296,12 @@ export class MiNegocioComponent implements OnInit {
 
   volverA(i: number): void {
     this.niveles.set(this.niveles().slice(0, i + 1));
+  }
+
+  /** Las NIF de un renglón del estado de resultados, sin repetir: «D-1», «C-4, D-2». */
+  normasDe(r: RenglonDeResultadosDto): string {
+    const claves = r.normas.flatMap(n => [n.clave, ...n.tambienAplica]).filter(c => c !== 'otras');
+    return [...new Set(claves)].join(', ');
   }
 
   nombreDelMes(m: number): string {
