@@ -29,6 +29,7 @@ public class RenglonDeCfdi : BasicAggregateRoot<Guid>
     public string EmisorRfc { get; protected set; } = "";
     public string EmisorNombre { get; protected set; } = "";
     public string ReceptorRfc { get; protected set; } = "";
+    public string ReceptorNombre { get; protected set; } = "";
     public string Moneda { get; protected set; } = "MXN";
     public decimal TipoDeCambio { get; protected set; } = 1;
     public string ClaveProdServ { get; protected set; } = "";
@@ -54,6 +55,7 @@ public class RenglonDeCfdi : BasicAggregateRoot<Guid>
         EmisorRfc = c.EmisorRfc;
         EmisorNombre = Corta(c.EmisorNombre, MaxNombre);
         ReceptorRfc = c.ReceptorRfc;
+        ReceptorNombre = Corta(c.ReceptorNombre, MaxNombre);
         Moneda = c.Moneda;
         TipoDeCambio = c.TipoDeCambio;
         ClaveProdServ = r.ClaveProdServ;
@@ -81,7 +83,10 @@ public static class RenglonesDelCfdi
     public const int Max = 500;
 
     public sealed record Cabecera(string? Uuid, DateOnly Fecha, string Tipo, string EmisorRfc, string EmisorNombre, string ReceptorRfc,
-        string Moneda, decimal TipoDeCambio);
+        string Moneda, decimal TipoDeCambio)
+    {
+        public string ReceptorNombre { get; init; } = "";
+    }
 
     public sealed record Concepto(string ClaveProdServ, string ClaveUnidad, string Unidad, string Descripcion, decimal Cantidad,
         decimal ValorUnitario, decimal Importe, decimal Descuento);
@@ -104,7 +109,7 @@ public static class RenglonesDelCfdi
             var tipo = (lector.GetAttribute("TipoDeComprobante") ?? "").Trim().ToUpperInvariant();
             var moneda = (lector.GetAttribute("Moneda") ?? "MXN").Trim().ToUpperInvariant();
             var tc = Num(lector.GetAttribute("TipoCambio"));
-            string emisorRfc = "", emisorNombre = "", receptorRfc = "";
+            string emisorRfc = "", emisorNombre = "", receptorRfc = "", receptorNombre = "";
             string? uuid = null;
             var conceptos = new List<Concepto>();
             while (lector.Read())
@@ -122,6 +127,7 @@ public static class RenglonesDelCfdi
                         break;
                     case "Receptor" when lector.Depth == 1:
                         receptorRfc = (lector.GetAttribute("Rfc") ?? "").Trim().ToUpperInvariant();
+                        receptorNombre = (lector.GetAttribute("Nombre") ?? "").Trim();
                         break;
                     case "Concepto" when lector.Depth == 2 && conceptos.Count < Max:
                         conceptos.Add(new Concepto(
@@ -141,7 +147,7 @@ public static class RenglonesDelCfdi
             }
 
             return (new Cabecera(uuid, fecha, tipo, emisorRfc, emisorNombre, receptorRfc, moneda.Length == 0 ? "MXN" : moneda,
-                moneda is "MXN" or "" || tc <= 0 ? 1 : tc), conceptos);
+                moneda is "MXN" or "" || tc <= 0 ? 1 : tc) { ReceptorNombre = receptorNombre }, conceptos);
         }
         catch (XmlException)
         {

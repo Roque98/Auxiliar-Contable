@@ -7,14 +7,15 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { BalanceGeneralDto, FichaDeProveedorDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
+import { BalanceGeneralDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
 
-type Pestana = 'balance' | 'proveedores' | 'precios';
+type Pestana = 'balance' | 'proveedores' | 'clientes' | 'precios';
 
 /** Un paso de la bajada: una cuenta, un proveedor o una factura. */
 type Nivel =
   | { tipo: 'cuenta'; nombre: string; cuenta: CuentaContableDto }
   | { tipo: 'proveedor'; nombre: string; ficha: FichaDeProveedorDto; precios?: PreciosDto | null }
+  | { tipo: 'cliente'; nombre: string; cliente: FichaDeClienteDto; precios?: PreciosDto | null }
   | { tipo: 'factura'; nombre: string; factura: FacturaExplicadaDto };
 
 /**
@@ -48,6 +49,8 @@ export class MiNegocioComponent implements OnInit {
   readonly balance = signal<BalanceGeneralDto | null>(null);
   readonly proveedores = signal<ProveedoresDto | null>(null);
   readonly precios = signal<PreciosDto | null>(null);
+  readonly clientesDelNegocio = signal<ClientesDto | null>(null);
+  readonly lado = signal<'compras' | 'ventas'>('compras');
   readonly niveles = signal<Nivel[]>([]);
   readonly nivel = computed(() => this.niveles().at(-1) ?? null);
   readonly abiertos = signal<Set<string>>(new Set());
@@ -57,7 +60,8 @@ export class MiNegocioComponent implements OnInit {
   /** Para las barras: el mes con más compras o pagos es el 100 %. */
   readonly maximoDelMes = computed(() => {
     const n = this.nivel();
-    return n?.tipo === 'proveedor' ? Math.max(1, ...n.ficha.porMes.map(m => Math.max(m.compras, m.pagos))) : 1;
+    const meses = n?.tipo === 'proveedor' ? n.ficha.porMes : n?.tipo === 'cliente' ? n.cliente.porMes : [];
+    return Math.max(1, ...meses.map(m => Math.max(m.compras, m.pagos)));
   });
 
   ngOnInit(): void {
@@ -69,7 +73,7 @@ export class MiNegocioComponent implements OnInit {
       this.mes = mes;
     }
     const vista = q.get('vista');
-    if (vista === 'proveedores' || vista === 'precios') {
+    if (vista === 'proveedores' || vista === 'precios' || vista === 'clientes') {
       this.pestana.set(vista);
     }
     this.perfiles.clientes().subscribe({
@@ -118,7 +122,9 @@ export class MiNegocioComponent implements OnInit {
     if (this.pestana() === 'balance') {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
     } else if (this.pestana() === 'precios') {
-      this.api.precios(id, this.anio, this.mes).subscribe({ next: p => { this.precios.set(p); listo(); }, error: fallo });
+      this.api.precios(id, this.anio, this.mes, null, this.lado()).subscribe({ next: p => { this.precios.set(p); listo(); }, error: fallo });
+    } else if (this.pestana() === 'clientes') {
+      this.api.clientes(id, this.anio, this.mes).subscribe({ next: c => { this.clientesDelNegocio.set(c); listo(); }, error: fallo });
     } else {
       this.api.proveedores(id, this.anio, this.mes).subscribe({ next: p => { this.proveedores.set(p); listo(); }, error: fallo });
     }
@@ -143,6 +149,34 @@ export class MiNegocioComponent implements OnInit {
     this.concentrado.cuenta(id, this.anio, this.mes, clave).subscribe({
       next: c => this.empujar({ tipo: 'cuenta', nombre: `${c.clave} · ${c.nombre}`, cuenta: c }),
       error: e => this.fallo(e, 'No se pudo abrir la cuenta.'),
+    });
+  }
+
+  cambiarLado(l: 'compras' | 'ventas'): void {
+    this.lado.set(l);
+    this.cargar();
+  }
+
+  /** Un saldo de clientes (105) abre la ficha del cliente. */
+  esDeCliente(cuenta: string): boolean {
+    return cuenta.startsWith('105');
+  }
+
+  abrirCliente(rfc: string): void {
+    const id = this.clienteId();
+    if (!id) {
+      return;
+    }
+    this.cargando.set(true);
+    this.api.cliente(id, this.anio, this.mes, rfc).subscribe({
+      next: c => {
+        this.empujar({ tipo: 'cliente', nombre: c.nombre, cliente: c, precios: null });
+        this.api.precios(id, this.anio, this.mes, rfc, 'ventas').subscribe({
+          next: p => this.niveles.set(this.niveles().map(n => (n.tipo === 'cliente' && n.cliente.rfc === c.rfc ? { ...n, precios: p } : n))),
+          error: () => undefined,
+        });
+      },
+      error: e => this.fallo(e, 'No hay ventas ni saldo de este cliente en el periodo.'),
     });
   }
 

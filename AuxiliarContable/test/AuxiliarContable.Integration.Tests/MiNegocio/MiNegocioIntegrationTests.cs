@@ -111,6 +111,13 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         ficha.Antiguedad.Sum(t => t.Importe).ShouldBe(5800m);
         ficha.Operaciones.Select(o => o.Tipo).ShouldBe(["pago", "compra"]);
         ficha.Clasificacion.ShouldHaveSingleItem().Cuentas.ShouldHaveSingleItem().ShouldStartWith("115.01");
+        lista.Proveedores.ShouldNotContain(x => x.Rfc == "BBB010101BBB");     // el cliente no es proveedor
+
+        var clientes = await ComoAsync(Usuario, () => _negocio.GetClientesAsync(_cliente, Dia.Year, Dia.Month));
+        var c = clientes.Clientes.ShouldHaveSingleItem();
+        (c.Rfc, c.Nombre, c.VentasDelAnio, c.Saldo, c.PorcentajeACredito, c.Concentracion).ShouldBe(("BBB010101BBB", "Cliente de prueba", 20000m, 0m, 0m, 100m));
+        var fichaCliente = await ComoAsync(Usuario, () => _negocio.GetClienteAsync(_cliente, Dia.Year, Dia.Month, "BBB010101BBB"));
+        fichaCliente.Operaciones.ShouldHaveSingleItem().Tipo.ShouldBe("venta");
     }
 
     private const string RfcCliente = "TMN010101AB1";
@@ -141,6 +148,18 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         var delProveedor = await ComoAsync(Usuario, () => _negocio.GetPreciosAsync(_cliente, Dia.Year, Dia.Month, Proveedor));
         delProveedor.Productos.ShouldHaveSingleItem();
         (await ComoAsync(Usuario, () => _negocio.GetPreciosAsync(_cliente, Dia.Year, Dia.Month, "ZZZ010101ZZZ"))).Productos.ShouldBeEmpty();
+
+        // Lo que vende: una factura emitida por el cliente
+        await ComoAsync(Usuario, () => GetRequiredService<IBovedaAppService>().SubirAsync(_cliente, TipoDeDocumento.Cfdi,
+            new RemoteStreamContent(new MemoryStream(Encoding.UTF8.GetBytes(
+                $"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="{Dia:yyyy-MM-dd}T12:00:00" Total="2320" TipoDeComprobante="I"><cfdi:Emisor Rfc="{RfcCliente}" Nombre="TIENDA"/><cfdi:Receptor Rfc="CCC010101CCC" Nombre="CONSTRUCTORA DE PRUEBA"/><cfdi:Conceptos><cfdi:Concepto ClaveProdServ="31161500" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Tornillo" Cantidad="100" ValorUnitario="20" Importe="2000"/></cfdi:Conceptos><cfdi:Complemento><tfd:TimbreFiscalDigital UUID="7A9619FF-8B86-D011-B42D-00C04FC96503"/></cfdi:Complemento></cfdi:Comprobante>""")),
+                "venta.xml", "application/xml"),
+            Dia.Year, Dia.Month));
+        var ventas = await ComoAsync(Usuario, () => _negocio.GetPreciosAsync(_cliente, Dia.Year, Dia.Month, null, "ventas"));
+        ventas.Lado.ShouldBe("ventas");
+        var vendido = ventas.Productos.ShouldHaveSingleItem();
+        (vendido.Promedio, vendido.AhorroPosible).ShouldBe((20m, 0m));
+        vendido.Proveedores.ShouldHaveSingleItem().Nombre.ShouldBe("CONSTRUCTORA DE PRUEBA");
     }
 
     [Fact]

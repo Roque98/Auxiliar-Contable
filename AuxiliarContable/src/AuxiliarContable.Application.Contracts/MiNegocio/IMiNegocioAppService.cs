@@ -25,7 +25,76 @@ public interface IMiNegocioAppService : IApplicationService
     /// por proveedor, en el tiempo y contra la referencia anónima de otros clientes del despacho. Con <paramref name="rfc"/>,
     /// solo los productos que se le compran a ese proveedor (comparados con los demás).
     /// </summary>
-    Task<PreciosDto> GetPreciosAsync(Guid organizacionId, int anio, int mes, string? rfc);
+    /// <param name="lado">compras (lo que le compra a sus proveedores, por omisión) o ventas (lo que les vende a sus clientes).</param>
+    Task<PreciosDto> GetPreciosAsync(Guid organizacionId, int anio, int mes, string? rfc, string? lado = null);
+
+    Task<ClientesDto> GetClientesAsync(Guid organizacionId, int anio, int mes);
+
+    Task<FichaDeClienteDto> GetClienteAsync(Guid organizacionId, int anio, int mes, string rfc);
+}
+
+public class ClientesDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool HayContabilidad { get; set; }
+
+    /// <summary>Ventas sin IVA de enero al mes, a todos los clientes.</summary>
+    public decimal VentasDelAnio { get; set; }
+
+    /// <summary>Lo que le deben al cierre del mes (cuenta 105).</summary>
+    public decimal SaldoTotal { get; set; }
+
+    /// <summary>Lo que le deben con más de 90 días.</summary>
+    public decimal Vencido { get; set; }
+
+    public List<ClienteResumenDto> Clientes { get; set; } = [];
+    public ListaSatDto Lista69B { get; set; } = new();
+    public List<string> Avisos { get; set; } = [];
+}
+
+public class ClienteResumenDto
+{
+    public string Rfc { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public decimal VentasDelAnio { get; set; }
+
+    /// <summary>Lo que debe al cierre del mes (negativo: saldo a su favor o anticipo).</summary>
+    public decimal Saldo { get; set; }
+
+    /// <summary>% de las ventas del año que fueron a él.</summary>
+    public decimal Concentracion { get; set; }
+
+    public int? DiasPromedioDeCobro { get; set; }
+    public decimal PorcentajeACredito { get; set; }
+
+    /// <summary>Lo que debe con más de 90 días.</summary>
+    public decimal Vencido { get; set; }
+
+    public bool PublicoEnGeneral { get; set; }
+    public string? Situacion69B { get; set; }
+    public string? Nivel69B { get; set; }
+}
+
+public class FichaDeClienteDto : ClienteResumenDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public int Lugar { get; set; }
+    public int DeCuantos { get; set; }
+    public decimal VentasACredito { get; set; }
+    public decimal VentasDeContado { get; set; }
+    public decimal CobradoEnElAnio { get; set; }
+    public string? Explicacion69B { get; set; }
+    public List<TramoDeAntiguedadDto> Antiguedad { get; set; } = [];
+
+    /// <summary>Por mes: Compras = ventas, Pagos = cobros (mismo DTO que el de proveedores).</summary>
+    public List<ComprasDelMesDto> PorMes { get; set; } = [];
+
+    public List<OperacionConProveedorDto> Operaciones { get; set; } = [];
+    public bool OperacionesRecortadas { get; set; }
+    public ListaSatDto Lista69B { get; set; } = new();
+    public List<string> Avisos { get; set; } = [];
 }
 
 public class PreciosDto
@@ -35,6 +104,9 @@ public class PreciosDto
     public string Desde { get; set; } = "";
     public string Hasta { get; set; } = "";
     public string? Rfc { get; set; }
+
+    /// <summary>compras o ventas.</summary>
+    public string Lado { get; set; } = "compras";
 
     /// <summary>Si hay conceptos de facturas recibidas en el periodo (sin ellos no hay precios que comparar).</summary>
     public bool HayRenglones { get; set; }

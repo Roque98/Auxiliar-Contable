@@ -59,6 +59,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string PolizasDelMes = "polizas_del_mes";
     public const string ImpuestosDelMes = "impuestos_del_mes";
     public const string ProveedoresDelCliente = "proveedores_del_cliente";
+    public const string ClientesDelNegocio = "clientes_del_negocio";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
     public const string BuscarClaveSat = "buscar_clave_sat";
@@ -506,6 +507,14 @@ public class HerramientasDelAsistente : ITransientDependency
                 "ahorrado comprando al mejor, y la referencia anónima de otros clientes del despacho (mediana y rango, solo con 3 o " +
                 "más clientes). Úsala para «¿le compro caro?», «¿quién me lo da más barato?», «¿cuánto ha subido…?».",
                 """{"type":"object","properties":{"rfc":{"type":"string","maxLength":13},"productos":{"type":"boolean"},"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(ClientesDelNegocio,
+                "Los CLIENTES del negocio del cliente activo (a quién le vende), de sus pólizas: cuánto le vende a cada uno en el " +
+                "año (sin IVA), qué % de sus ventas pesa cada uno, qué parte es a crédito, en cuántos días le pagan, cuánto le " +
+                "deben, cuánto con más de 90 días (cartera vencida) y si están en la lista 69-B. Con «rfc», la ficha de uno " +
+                "(antigüedad de lo que debe, ventas y cobros de 12 meses, operaciones). Con «productos»: true, qué vende y a qué " +
+                "precio a cada cliente. Úsala para «¿quién me debe?», «¿quién me paga tarde?», «¿de quién dependo?», «¿a quién le " +
+                "vendo más barato?».",
+                """{"type":"object","properties":{"rfc":{"type":"string","maxLength":13},"productos":{"type":"boolean"},"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             DeLeyes,
             DeSentencias,
         };
@@ -595,6 +604,7 @@ public class HerramientasDelAsistente : ITransientDependency
             PolizasDelMes => "Consultó las pólizas",
             ImpuestosDelMes => "Consultó los impuestos",
             ProveedoresDelCliente => "Revisó a los proveedores",
+            ClientesDelNegocio => "Revisó a los clientes y la cobranza",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
             PasarAMisLeyes => "Pasó la ley a «Mis leyes»",
@@ -850,6 +860,35 @@ public class HerramientasDelAsistente : ITransientDependency
         }, Json);
     }
 
+    /// <summary>Los clientes del negocio o la ficha de uno; con «productos», lo que vende y a qué precio.</summary>
+    private async Task<string> ClientesDelNegocioAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var hoy = DateTime.Today;
+        var anio = Entero(entrada, "anio") ?? hoy.Year;
+        var mes = Entero(entrada, "mes") ?? (anio == hoy.Year ? hoy.Month : 12);
+        if (entrada.ValueKind == JsonValueKind.Object && entrada.TryGetProperty("productos", out var pr) && pr.ValueKind == JsonValueKind.True)
+        {
+            var precios = await _negocio.GetPreciosAsync(organizacionId, anio, mes, Opcional(entrada, "rfc"), "ventas");
+            var mas = Math.Max(0, precios.Productos.Count - 25);
+            precios.Productos = precios.Productos.Take(25).ToList();
+            return JsonSerializer.Serialize(new { precios, productosQueNoSeMuestran = mas }, Json);
+        }
+
+        if (Opcional(entrada, "rfc") is { Length: > 0 } rfc)
+        {
+            var f = await _negocio.GetClienteAsync(organizacionId, anio, mes, rfc);
+            f.Operaciones = f.Operaciones.Take(25).ToList();
+            return JsonSerializer.Serialize(f, Json);
+        }
+
+        var c = await _negocio.GetClientesAsync(organizacionId, anio, mes);
+        return JsonSerializer.Serialize(new
+        {
+            c.Anio, c.Mes, c.HayContabilidad, c.VentasDelAnio, c.SaldoTotal, c.Vencido, c.Avisos,
+            Clientes = c.Clientes.Take(40), Mas = Math.Max(0, c.Clientes.Count - 40),
+        }, Json);
+    }
+
     private async Task<string> ArmarArchivoAsync(JsonElement entrada)
     {
         var archivo = await GenerarArchivoAsync(entrada);
@@ -962,6 +1001,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 SolicitudesPendientes => SolicitudesJson(await _solicitudes.GetPendientesDelDespachoAsync()),
                 GenerarArchivo => await ArmarArchivoAsync(uso.Entrada),
                 ProveedoresDelCliente => await ProveedoresAsync(organizacionId, uso.Entrada),
+                ClientesDelNegocio => await ClientesDelNegocioAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),

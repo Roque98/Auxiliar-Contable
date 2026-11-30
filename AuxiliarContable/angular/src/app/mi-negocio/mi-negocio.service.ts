@@ -107,7 +107,52 @@ export interface ProductoCompradoDto {
   referencia?: { clientes: number; mediana: number; p25: number; p75: number; comparacion: 'arriba' | 'en_rango' | 'abajo' } | null;
 }
 
+export interface ClienteResumenDto {
+  rfc: string;
+  nombre: string;
+  ventasDelAnio: number;
+  saldo: number;
+  concentracion: number;
+  diasPromedioDeCobro?: number | null;
+  porcentajeACredito: number;
+  vencido: number;
+  publicoEnGeneral: boolean;
+  situacion69B?: string | null;
+  nivel69B?: 'grave' | 'alerta' | 'informativo' | null;
+}
+
+export interface ClientesDto {
+  anio: number;
+  mes: number;
+  hayContabilidad: boolean;
+  ventasDelAnio: number;
+  saldoTotal: number;
+  vencido: number;
+  clientes: ClienteResumenDto[];
+  lista69B: ListaSatDto;
+  avisos: string[];
+}
+
+export interface FichaDeClienteDto extends ClienteResumenDto {
+  anio: number;
+  mes: number;
+  lugar: number;
+  deCuantos: number;
+  ventasACredito: number;
+  ventasDeContado: number;
+  cobradoEnElAnio: number;
+  explicacion69B?: string | null;
+  antiguedad: { tramo: string; importe: number }[];
+  /** compras = ventas del mes, pagos = cobros del mes. */
+  porMes: { periodo: string; compras: number; pagos: number }[];
+  operaciones: OperacionConProveedorDto[];
+  operacionesRecortadas: boolean;
+  lista69B: ListaSatDto;
+  avisos: string[];
+}
+
 export interface PreciosDto {
+  lado: 'compras' | 'ventas';
   anio: number;
   mes: number;
   desde: string;
@@ -136,8 +181,16 @@ export class MiNegocioService {
     return this.rest.request<void, ProveedoresDto>({ method: 'GET', url: `${this.base}/proveedores/${organizacionId}`, params: { anio, mes } }, this.api);
   }
 
-  precios(organizacionId: string, anio: number, mes: number, rfc?: string | null): Observable<PreciosDto> {
-    const params: Record<string, string | number> = { anio, mes };
+  clientes(organizacionId: string, anio: number, mes: number): Observable<ClientesDto> {
+    return this.rest.request<void, ClientesDto>({ method: 'GET', url: `${this.base}/clientes/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  cliente(organizacionId: string, anio: number, mes: number, rfc: string): Observable<FichaDeClienteDto> {
+    return this.rest.request<void, FichaDeClienteDto>({ method: 'GET', url: `${this.base}/cliente/${organizacionId}`, params: { anio, mes, rfc } }, this.api);
+  }
+
+  precios(organizacionId: string, anio: number, mes: number, rfc?: string | null, lado: 'compras' | 'ventas' = 'compras'): Observable<PreciosDto> {
+    const params: Record<string, string | number> = { anio, mes, lado };
     if (rfc) {
       params['rfc'] = rfc;
     }

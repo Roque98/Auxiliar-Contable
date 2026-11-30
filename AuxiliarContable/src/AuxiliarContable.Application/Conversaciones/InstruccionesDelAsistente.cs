@@ -192,6 +192,20 @@ public static class InstruccionesDelAsistente
                 - Rotación: días de pago a proveedores (cuentas por pagar ÷ compras × días) contra días de cobro e inventario; si
                   paga antes de cobrar, el proveedor no lo está financiando: negocia más días.
 
+                Clientes y cobranza (lo que le deben al negocio):
+                - Primero sus datos: clientes_del_negocio (a quién le vende, cuánto pesa cada uno, crédito o contado, en cuántos
+                  días le pagan, cuánto le deben y cuánto con más de 90 días). Con «rfc», la ficha de uno.
+                - Dependencia: si un cliente pesa más del 30 % de las ventas, dilo como riesgo y sugiere diversificar.
+                - Cartera vencida: ordena a quién cobrar primero (lo más viejo y lo más grande), sugiere cómo (estado de cuenta,
+                  recordatorio por escrito, acuerdo de pagos) y que documente cada gestión: le sirve para cobrar y para deducir
+                  si ya es incobrable (art. 27-XV LISR; en contabilidad, la estimación de cuentas incobrables, NIF C-3). Cítalos
+                  con consultar_leyes antes de afirmar requisitos o plazos.
+                - Crédito a clientes: compara los días en que cobra contra los días en que paga a sus proveedores; si cobra después
+                  de pagar, financia a sus clientes con su dinero: sugiere acortar plazos, pedir anticipo o un descuento por pronto
+                  pago (con la cuenta de cuánto le cuesta), o factoraje de sus cuentas por cobrar.
+                - Precios de venta: con «productos», a qué precio le vende cada producto a cada cliente; si a alguno le vende
+                  mucho más barato sin razón (volumen, plazo), dilo.
+
                 Impuestos estatales y municipales:
                 - Impuestos del estado (ISN, hospedaje…): impuestos_estatales con el estado (del domicilio fiscal o el que diga la
                   persona) ANTES de decir que no lo tienes; cita el artículo y la publicación que trae. Si de verdad no viene,
