@@ -69,6 +69,8 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string NotasDelNegocio = "notas_a_los_estados";
     public const string DeclararRentas = "declarar_rentas";
     public const string CompletarNota = "completar_nota";
+    public const string ActividadesDelNegocio = "estado_de_actividades";
+    public const string DeclararRestricciones = "declarar_restricciones";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
     public const string BuscarClaveSat = "buscar_clave_sat";
@@ -568,6 +570,18 @@ public class HerramientasDelAsistente : ITransientDependency
                 "completar y los avisos por revisar antes de entregar. Úsala para «¿qué le falta a mis estados financieros?», " +
                 "«arma las notas», «¿qué tengo que revelar?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(ActividadesDelNegocio,
+                "El ESTADO DE ACTIVIDADES del cliente activo si es persona moral con fines no lucrativos (NIF B-16): por cada tipo de " +
+                "patrimonio (no restringido, restringido temporal y permanentemente) los ingresos (donativos aparte), aportaciones de " +
+                "patrocinadores, reclasificaciones, costos y gastos y el cambio neto; el patrimonio al inicio y al final, con sus " +
+                "pólizas y las restricciones declaradas. Úsala para «¿cuánto nos donaron?», «¿en qué se gastó?», «¿cómo va el patrimonio?».",
+                """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(DeclararRestricciones,
+                "GUARDA lo que el usuario te DICE de una no lucrativa, solo cuando lo dice expresamente en el chat: qué cuentas (o " +
+                "prefijos, p. ej. «302.04» o «401.31.02») son de patrimonio restringido temporalmente o permanentemente por " +
+                "disposición del donante, y qué cuentas de gasto son de servicios por programas (lo demás es apoyo). Cambia solo lo " +
+                "que mandes; devuelve cómo quedó.",
+                """{"type":"object","properties":{"agregar_temporal":{"type":"string","maxLength":20},"agregar_permanente":{"type":"string","maxLength":20},"agregar_programa":{"type":"string","maxLength":20},"quitar":{"type":"string","maxLength":20},"nota":{"type":"string","maxLength":500}}}"""),
             new(CompletarNota,
                 "GUARDA en las notas a los estados financieros lo que el usuario te DICE para un punto «por completar», solo cuando " +
                 "lo dice expresamente en el chat (la actividad, quién autorizó la emisión y cuándo, la fórmula de costo de los " +
@@ -685,6 +699,8 @@ public class HerramientasDelAsistente : ITransientDependency
             NotasDelNegocio => "Revisó las notas a los estados financieros",
             DeclararRentas => "Guardó lo que dijiste de tus rentas",
             CompletarNota => "Completó un punto de las notas",
+            ActividadesDelNegocio => "Revisó el estado de actividades",
+            DeclararRestricciones => "Guardó las restricciones del patrimonio",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
             PasarAMisLeyes => "Pasó la ley a «Mis leyes»",
@@ -1037,6 +1053,51 @@ public class HerramientasDelAsistente : ITransientDependency
         return JsonSerializer.Serialize(await _negocio.GetNotasAsync(organizacionId, anio, mes), Json);
     }
 
+    private async Task<string> ActividadesDelNegocioAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var hoy = DateTime.Today;
+        var anio = Entero(entrada, "anio") ?? hoy.Year;
+        var mes = Entero(entrada, "mes") ?? (anio == hoy.Year ? hoy.Month : 12);
+        var a = await _negocio.GetActividadesAsync(organizacionId, anio, mes);
+        a.Fichas = [];
+        foreach (var r in a.Secciones.SelectMany(s => s.Renglones))
+        {
+            r.Polizas = r.Polizas.Take(5).ToList();
+        }
+
+        return JsonSerializer.Serialize(a, Json);
+    }
+
+    private async Task<string> DeclararRestriccionesAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var d = (await _negocio.GetActividadesAsync(organizacionId, DateTime.Today.Year, DateTime.Today.Month)).Restricciones;
+        void Agregar(List<string> lista, string? c)
+        {
+            if (c is not null && !lista.Contains(c))
+            {
+                lista.Add(c);
+            }
+        }
+
+        if (Opcional(entrada, "quitar") is { } quitar)
+        {
+            d.Temporales.Remove(quitar);
+            d.Permanentes.Remove(quitar);
+            d.DeProgramas.Remove(quitar);
+        }
+
+        Agregar(d.Temporales, Opcional(entrada, "agregar_temporal"));
+        Agregar(d.Permanentes, Opcional(entrada, "agregar_permanente"));
+        Agregar(d.DeProgramas, Opcional(entrada, "agregar_programa"));
+        if (Opcional(entrada, "nota") is { } nota)
+        {
+            d.Nota = nota;
+        }
+
+        var guardada = await _negocio.GuardarRestriccionesAsync(organizacionId, d);
+        return JsonSerializer.Serialize(new { guardado = true, restricciones = guardada, nota = "Dile en una frase qué quedó y que lo puede cambiar en Mi negocio › Actividades." }, Json);
+    }
+
     private async Task<string> CompletarNotaAsync(Guid organizacionId, JsonElement entrada)
     {
         var anio = Entero(entrada, "anio") ?? DateTime.Today.Year;
@@ -1231,6 +1292,8 @@ public class HerramientasDelAsistente : ITransientDependency
                 NotasDelNegocio => await NotasDelNegocioAsync(organizacionId, uso.Entrada),
                 DeclararRentas => await DeclararRentasAsync(organizacionId, uso.Entrada),
                 CompletarNota => await CompletarNotaAsync(organizacionId, uso.Entrada),
+                ActividadesDelNegocio => await ActividadesDelNegocioAsync(organizacionId, uso.Entrada),
+                DeclararRestricciones => await DeclararRestriccionesAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),

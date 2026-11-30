@@ -51,6 +51,8 @@
       (click)="cambiarPestana('flujos')"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Flujo de efectivo</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'capital'" [attr.aria-selected]="pestana() === 'capital'"
       (click)="cambiarPestana('capital')"><i class="bi bi-pie-chart" aria-hidden="true"></i> Cambios en el capital</button>
+    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'actividades'" [attr.aria-selected]="pestana() === 'actividades'"
+      (click)="cambiarPestana('actividades')"><i class="bi bi-heart" aria-hidden="true"></i> Actividades (no lucrativas)</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'notas'" [attr.aria-selected]="pestana() === 'notas'"
       (click)="cambiarPestana('notas')"><i class="bi bi-journal-text" aria-hidden="true"></i> Notas</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'bancos'" [attr.aria-selected]="pestana() === 'bancos'"
@@ -69,7 +71,7 @@
 
   @if (niveles().length) {
     <nav class="mn-migas" aria-label="Dónde estás">
-      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'resultados' ? 'Estado de resultados' : pestana() === 'flujos' ? 'Flujo de efectivo' : pestana() === 'capital' ? 'Cambios en el capital' : pestana() === 'notas' ? 'Notas' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
+      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'resultados' ? 'Estado de resultados' : pestana() === 'flujos' ? 'Flujo de efectivo' : pestana() === 'capital' ? 'Cambios en el capital' : pestana() === 'actividades' ? 'Estado de actividades' : pestana() === 'notas' ? 'Notas' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
       @for (x of niveles(); track $index; let i = $index, last = $last) {
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         @if (last) {
@@ -360,6 +362,76 @@
         </div>
       </div>
     </ng-template>
+  } @else if (pestana() === 'actividades') {
+    @if (actividades(); as a) {
+      <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen del estado de actividades">
+        <div><p class="mn-etiqueta">Patrimonio al inicio</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="a.patrimonioAlInicio < 0">{{ a.patrimonioAlInicio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
+        <div><p class="mn-etiqueta">Cambio neto</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="a.cambioNetoTotal < 0">{{ a.cambioNetoTotal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+          <small>{{ a.cambioNetoTotal < 0 ? 'disminución' : 'incremento' }} en el patrimonio</small></div>
+        <div><p class="mn-etiqueta">Patrimonio al final</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="a.patrimonioAlFinal < 0">{{ a.patrimonioAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+          <small>el del balance: {{ a.patrimonioDelBalance | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
+      </section>
+      <p class="mn-nota">De {{ nombreDelMes(+a.desde.slice(5)) }} a {{ nombreDelMes(a.mes) }} {{ a.anio }}. Para asociaciones y fundaciones (personas morales con fines no lucrativos): en lugar del estado de resultados y del de cambios en el capital, la NIF B-16 pide este estado. Muestra los ingresos (los donativos aparte), los gastos y cuánto cambió cada tipo de patrimonio según las restricciones de los donantes. Toca un renglón para ver sus pólizas.</p>
+      @for (x of a.avisos; track x) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ x }}</div>
+      }
+      <div class="mn-chips">
+        @for (x of ['A', 'B-16', 'E-2']; track x) {
+          @if (a.fichas[x]; as fi) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: fi }"></ng-container> }
+        }
+      </div>
+      @if (!restringiendo()) {
+        <p><button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="restringir()"><i class="bi bi-pencil" aria-hidden="true"></i> Restricciones de los donantes y gastos de programas</button></p>
+      } @else {
+        <section class="ig-panel mn-seccion" aria-label="Restricciones del patrimonio">
+          <p class="mn-nota">El catálogo del SAT no distingue el patrimonio restringido: dime qué cuentas lo son. Puedes poner la cuenta completa o el inicio (302.04 abarca 302.04.01, 302.04.02…), separadas por coma.</p>
+          <label class="mn-campo">Restringido temporalmente (el donante fijó un plazo o un propósito)
+            <input class="ig-control" [(ngModel)]="restr.temporales" placeholder="302.04, 401.31.02" /></label>
+          <label class="mn-campo">Restringido permanentemente (no se puede gastar nunca, p. ej. un fondo)
+            <input class="ig-control" [(ngModel)]="restr.permanentes" placeholder="302.05" /></label>
+          <label class="mn-campo">Gastos de servicios por programas (lo demás se toma como actividades de apoyo)
+            <input class="ig-control" [(ngModel)]="restr.deProgramas" placeholder="601, 604" /></label>
+          <label class="mn-campo">¿Algo más que aclarar?<textarea class="ig-control" rows="2" maxlength="500" [(ngModel)]="restr.nota"></textarea></label>
+          <div class="mn-barra">
+            <button type="button" class="ig-btn ig-btn-principal" [disabled]="guardando()" (click)="guardarRestricciones()">Guardar</button>
+            <button type="button" class="ig-btn ig-btn-texto" (click)="restringiendo.set(false)">Cancelar</button>
+          </div>
+        </section>
+      }
+      @for (s of a.secciones; track s.clave) {
+        <section class="ig-panel mn-seccion" [attr.aria-label]="s.nombre">
+          <h3 class="mn-subtitulo">{{ s.nombre }}</h3>
+          <p class="mn-nota">{{ s.explicacion }}</p>
+          <ul class="mn-lista">
+            @for (r of s.renglones; track r.clave) {
+              <li>
+                <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has('ac-' + s.clave + r.clave)" (click)="alternar('ac-' + s.clave + r.clave)">
+                  <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has('ac-' + s.clave + r.clave)" [class.bi-chevron-right]="!abiertos().has('ac-' + s.clave + r.clave)" aria-hidden="true"></i>
+                    {{ r.clase === 'gasto' ? 'Menos: ' : '' }}{{ r.nombre }}</span></span>
+                  <span class="mn-cifras"><span class="ig-cifra" [class.mn-alerta]="r.importe < 0">{{ r.importe | currency: 'MXN' : 'symbol-narrow' }}</span></span>
+                </button>
+                @if (abiertos().has('ac-' + s.clave + r.clave)) {
+                  <ul class="mn-lista mn-sublista">
+                    @for (p of r.polizas; track $index) {
+                      <li><div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ p.concepto }}<small>{{ p.fecha }} · {{ p.poliza }}</small></span>
+                        <span class="ig-cifra">{{ p.importe | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+                    }
+                    @if (r.totalDePolizas > r.polizas.length) { <li class="mn-nota">Y {{ r.totalDePolizas - r.polizas.length }} póliza(s) más.</li> }
+                    @if (!r.polizas.length) { <li class="mn-nota">Viene de los saldos de apertura.</li> }
+                  </ul>
+                }
+              </li>
+            } @empty {
+              <li class="mn-nota">Sin movimientos en el periodo.</li>
+            }
+            <li><div class="mn-fila mn-fila-fija mn-nivel"><span class="mn-quien">{{ s.nombreDelCambio }}</span>
+              <span class="ig-cifra" [class.mn-alerta]="s.cambioNeto < 0">{{ s.cambioNeto | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
+            <li><div class="mn-fila mn-fila-fija"><span class="mn-quien">Al inicio · al final</span>
+              <span class="ig-cifra">{{ s.patrimonioAlInicio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} · {{ s.patrimonioAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span></div></li>
+          </ul>
+        </section>
+      }
+    }
   } @else if (pestana() === 'capital') {
     @if (capital(); as k) {
       <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen de los cambios en el capital">

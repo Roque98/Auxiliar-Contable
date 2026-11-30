@@ -215,6 +215,9 @@ public static class InstruccionesDelAsistente
                   movimientos de propietarios (aportaciones, reembolsos, dividendos y capitalizaciones, sin netear), de reservas
                   y el resultado integral (utilidad neta y ORI). Los saldos finales son el capital del balance. La reserva legal
                   (LGSM art. 20) y la disolución por pérdidas (art. 229) son mercantiles: dilo como recordatorio, no como dictamen.
+                - estado_de_actividades: el de una no lucrativa (NIF B-16) en lugar del de resultados y del de cambios en el
+                  capital. Sin restricciones declaradas todo va al patrimonio no restringido; si hay donativos con plazo o propósito
+                  del donante, pregunta en qué cuentas están y guárdalas con declarar_restricciones (no las supongas).
                 - notas_a_los_estados: las notas armadas con los cuatro estados; lo «por completar» lo escribe el despacho (no lo
                   inventes: pregúntalo). Lo ya escrito viene en el texto del punto; si trae deAnio, es de un ejercicio anterior:
                   pide confirmar que siga vigente. Cuando te digan la respuesta, guárdala con completar_nota. Los cuatro estados traen comparativo: el balance contra el cierre del año anterior (o la

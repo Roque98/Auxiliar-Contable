@@ -9,6 +9,7 @@ namespace AuxiliarContable.MiNegocio;
 /// El paquete para entregar: los cuatro estados financieros básicos (NIF B-6, B-3, B-4 y B-2) con su comparativo y las
 /// notas con lo que escribió el despacho, como texto con títulos y tablas que <see cref="Exportaciones.ArchivoDesdeTexto"/>
 /// convierte en PDF o Word. Cada estado en hoja aparte; lo que siga «por completar» sale marcado para que no se entregue así.
+/// Una no lucrativa (NIF B-16, párrafo 32.1) entrega situación financiera con su patrimonio por tipo, actividades y flujos.
 /// </summary>
 public static class PaqueteDeEstados
 {
@@ -26,7 +27,8 @@ public static class PaqueteDeEstados
     /// <summary>Sin barras ni saltos: el texto va dentro de una celda o de un renglón.</summary>
     private static string L(string? s) => (s ?? "").Replace('|', '/').Replace('\r', ' ').Replace('\n', ' ').Trim();
 
-    public static string Texto(string negocio, BalanceGeneralDto b, EstadoDeResultadosDto e, FlujosDeEfectivoDto f, CambiosEnElCapitalDto k, NotasDto n)
+    public static string Texto(string negocio, BalanceGeneralDto b, EstadoDeResultadosDto e, FlujosDeEfectivoDto f, CambiosEnElCapitalDto k, NotasDto n,
+        EstadoDeActividadesDto? a = null)
     {
         var (anio, mes) = (b.Anio, b.Mes);
         var corte = $"{DateTime.DaysInMonth(anio, mes)} de {Meses[mes - 1]} de {anio}";
@@ -67,11 +69,14 @@ public static class PaqueteDeEstados
         Linea($"# {L(negocio)}");
         Parrafo($"Estados financieros al {corte}");
         Parrafo("Contenido:");
-        Linea("1. Estado de situación financiera");
-        Linea("2. Estado de resultado integral");
-        Linea("3. Estado de cambios en el capital contable");
-        Linea("4. Estado de flujos de efectivo");
-        Linea("5. Notas a los estados financieros");
+        string[] contenido = a is null
+            ? ["Estado de situación financiera", "Estado de resultado integral", "Estado de cambios en el capital contable", "Estado de flujos de efectivo", "Notas a los estados financieros"]
+            : ["Estado de situación financiera", "Estado de actividades", "Estado de flujos de efectivo", "Notas a los estados financieros"];
+        for (var i = 0; i < contenido.Length; i++)
+        {
+            Linea($"{i + 1}. {contenido[i]}");
+        }
+
         Linea();
         if (b.HayAnterior || e.HayAnterior)
         {
@@ -97,8 +102,18 @@ public static class PaqueteDeEstados
 
         foreach (var sec in b.Secciones)
         {
-            Linea($"### {L(sec.Nombre)}");
             var filas = new List<IReadOnlyList<string>>();
+            if (sec.Clave == "capital" && a is not null)
+            {
+                // El patrimonio por tipo de restricción (NIF B-16, párrafo 51.6), al cierre y al inicio del periodo
+                Linea("### Patrimonio contable");
+                var cols = new[] { "Concepto", "Al cierre", "Al inicio del periodo" };
+                Tabla(cols, a.Secciones.Select(x => (IReadOnlyList<string>)[x.Nombre, P(x.PatrimonioAlFinal), P(x.PatrimonioAlInicio)])
+                    .Append([$"Total del patrimonio contable", P(a.PatrimonioAlFinal), P(a.PatrimonioAlInicio)]));
+                continue;
+            }
+
+            Linea($"### {L(sec.Nombre)}");
             if (sec.Clave == "capital")
             {
                 filas.AddRange(sec.Rubros.Where(r => r.Saldo != 0 || (r.SaldoAnterior ?? 0) != 0).Select(r => Fila(b.HayAnterior, r.Nombre, r.Saldo, r.SaldoAnterior)));
@@ -122,35 +137,58 @@ public static class PaqueteDeEstados
             Tabla(Columnas(b.HayAnterior), filas);
         }
 
-        Tabla(Columnas(b.HayAnterior), [Fila(b.HayAnterior, "Total del pasivo y del capital contable", b.Pasivo + b.Capital,
+        Tabla(Columnas(b.HayAnterior), [Fila(b.HayAnterior, a is null ? "Total del pasivo y del capital contable" : "Total del pasivo y del patrimonio contable", b.Pasivo + b.Capital,
             b.HayAnterior ? (b.PasivoAnterior ?? 0) + (b.CapitalAnterior ?? 0) : null)]);
 
-        // 2. Estado de resultado integral (NIF B-3)
-        Linea("[[salto]]");
-        Encabezado($"Estado de resultado integral por {periodo}");
-        if (e.HayAnterior)
+        if (a is not null)
         {
-            Parrafo($"Comparado con {e.Anterior}. Costos y gastos clasificados por función.");
+            // 2. Estado de actividades (NIF B-16, párrafos 52.4 a 52.15): cada tipo de patrimonio con su cambio neto
+            Linea("[[salto]]");
+            Encabezado($"Estado de actividades por {periodo}");
+            Parrafo(a.PorFuncion ? "Costos y gastos por función (NIF B-16, párrafo 52.17)." : "Costos y gastos por naturaleza (NIF B-16, párrafo 52.16).");
+            foreach (var x in a.Secciones)
+            {
+                Linea($"### {L(x.Nombre)}");
+                Tabla(["Concepto", "Importe"], x.Renglones.Select(rr => (IReadOnlyList<string>)[rr.Clase == "gasto" ? "Menos: " + rr.Nombre : rr.Nombre, P(rr.Importe)])
+                    .Append([x.NombreDelCambio, P(x.CambioNeto)]));
+            }
+
+            Tabla(["Concepto", "Importe"],
+            [
+                [a.CambioNetoTotal < 0 ? "Disminución neta en el patrimonio contable" : "Incremento neto en el patrimonio contable", P(a.CambioNetoTotal)],
+                ["Patrimonio contable al inicio del periodo", P(a.PatrimonioAlInicio)],
+                ["Patrimonio contable al final del periodo", P(a.PatrimonioAlFinal)],
+            ]);
         }
-
-        Tabla(Columnas(e.HayAnterior), e.Renglones.Where(r => r.Nivel || r.Acumulado != 0 || (r.AcumuladoAnterior ?? 0) != 0)
-            .Select(r => Fila(e.HayAnterior, (r.Resta ? "Menos: " : "") + r.Nombre, r.Acumulado, r.AcumuladoAnterior)));
-
-        // 3. Estado de cambios en el capital contable (NIF B-4): solo los rubros que se movieron
-        Linea("[[salto]]");
-        Encabezado($"Estado de cambios en el capital contable por {periodo}");
-        var usadas = Enumerable.Range(0, k.Columnas.Count).Where(i => k.Renglones.Any(r => i < r.Importes.Count && r.Importes[i] != 0)).ToList();
-        if (usadas.Count == 0 && k.Columnas.Count > 0)
+        else
         {
-            usadas.Add(0);
-        }
+            // 2. Estado de resultado integral (NIF B-3)
+            Linea("[[salto]]");
+            Encabezado($"Estado de resultado integral por {periodo}");
+            if (e.HayAnterior)
+            {
+                Parrafo($"Comparado con {e.Anterior}. Costos y gastos clasificados por función.");
+            }
 
-        Tabla(["Concepto", .. usadas.Select(i => k.Columnas[i].Nombre), "Total"],
-            k.Renglones.Where(r => r.Nivel || r.Total != 0 || r.Importes.Any(x => x != 0))
-                .Select(r => (IReadOnlyList<string>)new[] { r.Nombre }.Concat(usadas.Select(i => P(i < r.Importes.Count ? r.Importes[i] : 0))).Append(P(r.Total)).ToList()));
-        if (k.HayAnterior)
-        {
-            Parrafo($"Capital contable al final de {k.Anterior}: {P(k.Renglones.FirstOrDefault(r => r.Clave == "final")?.TotalAnterior ?? 0)}.");
+            Tabla(Columnas(e.HayAnterior), e.Renglones.Where(r => r.Nivel || r.Acumulado != 0 || (r.AcumuladoAnterior ?? 0) != 0)
+                .Select(r => Fila(e.HayAnterior, (r.Resta ? "Menos: " : "") + r.Nombre, r.Acumulado, r.AcumuladoAnterior)));
+
+            // 3. Estado de cambios en el capital contable (NIF B-4): solo los rubros que se movieron
+            Linea("[[salto]]");
+            Encabezado($"Estado de cambios en el capital contable por {periodo}");
+            var usadas = Enumerable.Range(0, k.Columnas.Count).Where(i => k.Renglones.Any(r => i < r.Importes.Count && r.Importes[i] != 0)).ToList();
+            if (usadas.Count == 0 && k.Columnas.Count > 0)
+            {
+                usadas.Add(0);
+            }
+
+            Tabla(["Concepto", .. usadas.Select(i => k.Columnas[i].Nombre), "Total"],
+                k.Renglones.Where(r => r.Nivel || r.Total != 0 || r.Importes.Any(x => x != 0))
+                    .Select(r => (IReadOnlyList<string>)new[] { r.Nombre }.Concat(usadas.Select(i => P(i < r.Importes.Count ? r.Importes[i] : 0))).Append(P(r.Total)).ToList()));
+            if (k.HayAnterior)
+            {
+                Parrafo($"Capital contable al final de {k.Anterior}: {P(k.Renglones.FirstOrDefault(r => r.Clave == "final")?.TotalAnterior ?? 0)}.");
+            }
         }
 
         // 4. Estado de flujos de efectivo (NIF B-2)
@@ -158,12 +196,12 @@ public static class PaqueteDeEstados
         Encabezado($"Estado de flujos de efectivo por {periodo}");
         Parrafo("Método directo." + (f.HayAnterior ? $" Comparado con {f.Anterior}." : ""));
         var flujo = new List<IReadOnlyList<string>> { Fila(f.HayAnterior, "Efectivo al inicio del periodo", f.EfectivoAlInicio, f.EfectivoAlInicioAnterior) };
-        foreach (var a in f.Actividades)
+        foreach (var act in f.Actividades)
         {
-            flujo.Add(Fila(f.HayAnterior, a.Nombre, a.Total, a.TotalAnterior));
-            flujo.AddRange(a.Conceptos.Where(c => c.Importe != 0 || (c.ImporteAnterior ?? 0) != 0)
+            flujo.Add(Fila(f.HayAnterior, act.Nombre, act.Total, act.TotalAnterior));
+            flujo.AddRange(act.Conceptos.Where(c => c.Importe != 0 || (c.ImporteAnterior ?? 0) != 0)
                 .Select(c => Fila(f.HayAnterior, "· " + c.Nombre, c.Importe, c.ImporteAnterior)));
-            if (a.Clave == "inversion")
+            if (act.Clave == "inversion")
             {
                 flujo.Add(Fila(f.HayAnterior, "Efectivo excedente (a obtener) para aplicar en actividades de financiamiento", f.Excedente, f.ExcedenteAnterior));
             }

@@ -61,5 +61,27 @@ public class PaqueteDeEstadosTests
         Encoding.ASCII.GetString(pdf.Contenido, 0, 4).ShouldBe("%PDF");
         var word = ArchivoDesdeTexto.Generar(FormatoDeArchivo.Word, "Estados", texto, maxCaracteres: PaqueteDeEstados.MaxCaracteres);
         (word.Nombre, word.Contenido[0], word.Contenido[1]).ShouldBe(("Estados.docx", (byte)'P', (byte)'K'));
+
+        // Una no lucrativa: situación financiera con el patrimonio por tipo, estado de actividades y flujos (NIF B-16, párrafo 32.1)
+        var act = new EstadoDeActividadesDto
+        {
+            Anio = 2026, Mes = 12, CambioNetoTotal = 4000, PatrimonioAlInicio = 5000, PatrimonioAlFinal = 9000,
+            Secciones =
+            [
+                new SeccionDeActividadesDto { Clave = EstadoDeActividades.NoRestringido, Nombre = "Patrimonio no restringido", NombreDelCambio = "Incremento en el patrimonio no restringido",
+                    CambioNeto = 4000, PatrimonioAlInicio = 5000, PatrimonioAlFinal = 9000,
+                    Renglones = [new RenglonDeActividadesDto { Nombre = "Donativos recibidos", Clase = "ingreso", Importe = 6000 }, new RenglonDeActividadesDto { Nombre = "Gastos de administración", Clase = "gasto", Importe = -2000 }] },
+                new SeccionDeActividadesDto { Clave = EstadoDeActividades.Temporal, Nombre = "Patrimonio restringido temporalmente", NombreDelCambio = "Incremento en el patrimonio restringido temporalmente" },
+                new SeccionDeActividadesDto { Clave = EstadoDeActividades.Permanente, Nombre = "Patrimonio restringido permanentemente", NombreDelCambio = "Incremento en el patrimonio restringido permanentemente" },
+            ],
+        };
+        var notasB16 = NotasDeLosEstados.Armar(b, e, f, k, null, act);
+        notasB16.Notas.ShouldContain(x => x.Titulo == "Patrimonio contable" && x.PorCompletar.Any(p => p.Clave == "restricciones"));
+        notasB16.Notas.ShouldNotContain(x => x.Titulo == "Capital contable");
+        var b16 = PaqueteDeEstados.Texto("Fundación de prueba", b, e, f, k, notasB16, act);
+        b16.ShouldContain("2. Estado de actividades");
+        b16.ShouldNotContain("Estado de cambios en el capital contable");
+        b16.ShouldContain("| Menos: Gastos de administración | -$2,000.00 |");
+        b16.ShouldContain("| Total del patrimonio contable | $9,000.00 | $5,000.00 |");
     }
 }

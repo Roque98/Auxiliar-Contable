@@ -7,9 +7,9 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
 
-type Pestana = 'balance' | 'resultados' | 'flujos' | 'capital' | 'notas' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
+type Pestana = 'balance' | 'resultados' | 'flujos' | 'capital' | 'actividades' | 'notas' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
 
 /** Un paso de la bajada: una cuenta, un proveedor o una factura. */
 type Nivel =
@@ -51,6 +51,10 @@ export class MiNegocioComponent implements OnInit {
   readonly flujos = signal<FlujosDeEfectivoDto | null>(null);
   readonly capital = signal<CambiosEnElCapitalDto | null>(null);
   readonly notas = signal<NotasDto | null>(null);
+  readonly actividades = signal<EstadoDeActividadesDto | null>(null);
+  /** Las restricciones del patrimonio mientras se editan (cuentas separadas por coma). */
+  readonly restringiendo = signal(false);
+  restr = { temporales: '', permanentes: '', deProgramas: '', nota: '' };
   readonly proveedores = signal<ProveedoresDto | null>(null);
   readonly precios = signal<PreciosDto | null>(null);
   readonly clientesDelNegocio = signal<ClientesDto | null>(null);
@@ -93,7 +97,7 @@ export class MiNegocioComponent implements OnInit {
       this.mes = mes;
     }
     const vista = q.get('vista');
-    if (vista === 'resultados' || vista === 'flujos' || vista === 'capital' || vista === 'notas' || vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos' || vista === 'inventarios' || vista === 'rentas') {
+    if (vista === 'resultados' || vista === 'flujos' || vista === 'capital' || vista === 'actividades' || vista === 'notas' || vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos' || vista === 'inventarios' || vista === 'rentas') {
       this.pestana.set(vista);
     }
     this.perfiles.clientes().subscribe({
@@ -143,6 +147,8 @@ export class MiNegocioComponent implements OnInit {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
     } else if (this.pestana() === 'notas') {
       this.api.notas(id, this.anio, this.mes).subscribe({ next: n => { this.notas.set(n); listo(); }, error: fallo });
+    } else if (this.pestana() === 'actividades') {
+      this.api.actividades(id, this.anio, this.mes).subscribe({ next: a => { this.actividades.set(a); listo(); }, error: fallo });
     } else if (this.pestana() === 'capital') {
       this.api.capital(id, this.anio, this.mes).subscribe({ next: k => { this.capital.set(k); listo(); }, error: fallo });
     } else if (this.pestana() === 'flujos') {
@@ -235,6 +241,38 @@ export class MiNegocioComponent implements OnInit {
       error: e => {
         this.bajando.set(null);
         this.error.set(mensajeDeError(e, 'No se pudo armar el archivo.'));
+      },
+    });
+  }
+
+  restringir(): void {
+    const r = this.actividades()?.restricciones;
+    this.restr = {
+      temporales: (r?.temporales ?? []).join(', '), permanentes: (r?.permanentes ?? []).join(', '),
+      deProgramas: (r?.deProgramas ?? []).join(', '), nota: r?.nota ?? '',
+    };
+    this.restringiendo.set(true);
+  }
+
+  guardarRestricciones(): void {
+    const id = this.clienteId();
+    if (!id) {
+      return;
+    }
+    const lista = (s: string) => s.split(/[,;\s]+/).map(c => c.trim()).filter(c => c.length > 0);
+    this.guardando.set(true);
+    this.api.guardarRestricciones(id, {
+      temporales: lista(this.restr.temporales), permanentes: lista(this.restr.permanentes), deProgramas: lista(this.restr.deProgramas),
+      nota: this.restr.nota.trim() || null,
+    }).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.restringiendo.set(false);
+        this.cargar();
+      },
+      error: e => {
+        this.guardando.set(false);
+        this.error.set(mensajeDeError(e, 'No se pudo guardar.'));
       },
     });
   }

@@ -174,6 +174,15 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         (await ComoAsync(Usuario, () => _negocio.GetNotasAsync(_cliente, Dia.Year, Dia.Month))).Faltan.ShouldBe(n.Faltan - 1);
         await Should.ThrowAsync<Volo.Abp.UserFriendlyException>(() => ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(_cliente, new TextoDeNotaDto { Anio = Dia.Year, Clave = "no vale!", Texto = "x" })));
 
+        // El estado de actividades (NIF B-16): sin ser no lucrativa lo avisa; con las restricciones declaradas, todo cuadra con el balance
+        await ComoAsync(Usuario, () => _negocio.GuardarRestriccionesAsync(_cliente, new RestriccionesDelPatrimonioDto { Temporales = ["302.04"], DeProgramas = ["601"] }));
+        var act = await ComoAsync(Usuario, () => _negocio.GetActividadesAsync(_cliente, Dia.Year, Dia.Month));
+        act.EsNoLucrativa.ShouldBeFalse();
+        act.Restricciones.Temporales.ShouldBe(["302.04"]);
+        act.Secciones.Select(s => s.Clave).ShouldBe([EstadoDeActividades.NoRestringido, EstadoDeActividades.Temporal, EstadoDeActividades.Permanente]);
+        act.PatrimonioAlFinal.ShouldBe(act.PatrimonioDelBalance);
+        act.PatrimonioAlFinal.ShouldBe(70000m);
+
         // El paquete para entregar, en PDF y en Word
         var pdf = await ComoAsync(Usuario, () => _negocio.GetPaqueteAsync(_cliente, Dia.Year, Dia.Month, "pdf"));
         (pdf.ContentType, pdf.FileName!.EndsWith(".pdf")).ShouldBe(("application/pdf", true));
@@ -291,6 +300,8 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetCapitalAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetNotasAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetPaqueteAsync(otro, Dia.Year, Dia.Month, "pdf")));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetActividadesAsync(otro, Dia.Year, Dia.Month)));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GuardarRestriccionesAsync(otro, new RestriccionesDelPatrimonioDto())));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(otro, new TextoDeNotaDto { Anio = Dia.Year, Clave = "actividad", Texto = "x" })));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetInventariosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(otro, Dia.Year, Dia.Month)));
