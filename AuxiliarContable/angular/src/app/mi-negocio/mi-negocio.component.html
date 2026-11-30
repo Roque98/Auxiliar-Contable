@@ -47,6 +47,8 @@
       (click)="cambiarPestana('balance')"><i class="bi bi-diagram-3" aria-hidden="true"></i> Balance general</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'bancos'" [attr.aria-selected]="pestana() === 'bancos'"
       (click)="cambiarPestana('bancos')"><i class="bi bi-bank" aria-hidden="true"></i> Bancos</button>
+    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'inventarios'" [attr.aria-selected]="pestana() === 'inventarios'"
+      (click)="cambiarPestana('inventarios')"><i class="bi bi-box-seam" aria-hidden="true"></i> Inventarios</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'proveedores'" [attr.aria-selected]="pestana() === 'proveedores'"
       (click)="cambiarPestana('proveedores')"><i class="bi bi-truck" aria-hidden="true"></i> Proveedores</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'clientes'" [attr.aria-selected]="pestana() === 'clientes'"
@@ -57,7 +59,7 @@
 
   @if (niveles().length) {
     <nav class="mn-migas" aria-label="Dónde estás">
-      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
+      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
       @for (x of niveles(); track $index; let i = $index, last = $last) {
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         @if (last) {
@@ -328,6 +330,84 @@
           </ul>
         }
       }
+    }
+  } @else if (pestana() === 'inventarios') {
+    @if (inventarios(); as iv) {
+      <section class="ig-panel mn-ecuacion">
+        <div class="mn-termino"><p class="mn-etiqueta">Inventario al cierre</p><p class="mn-cifra-grande ig-cifra" [class.mn-alerta]="iv.saldo < 0">{{ iv.saldo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+          @if (iv.estimacion) { <small class="mn-nota">menos {{ iv.estimacion | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} de estimación de obsoletos = {{ iv.saldoNeto | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</div>
+        <div class="mn-termino"><p class="mn-etiqueta">Se vende en</p><p class="mn-cifra-grande ig-cifra" [class.mn-alerta]="iv.diasDeInventario != null && iv.diasDeInventario > 120">{{ iv.diasDeInventario != null ? iv.diasDeInventario + ' días' : '—' }}</p>
+          @if (iv.rotacion != null) { <small class="mn-nota">da {{ iv.rotacion | number: '1.0-1' }} vueltas al año (costo de ventas / inventario promedio)</small> }</div>
+        <p class="mn-nota mn-ecuacion-pie">Al cierre de {{ nombreDelMes(iv.mes) }} {{ iv.anio }}, de la contabilidad (cuenta 115, NIF C-4).</p>
+      </section>
+      @for (a of iv.avisos; track a) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+      }
+      @if (iv.hayInventario || iv.costoDeVentasDelAnio) {
+        <div class="mn-indicadores">
+          <div><p class="mn-etiqueta">Margen bruto del año</p><p class="ig-cifra mn-cifra">{{ iv.margenBruto != null ? (iv.margenBruto | number: '1.0-1') + ' %' : '—' }}</p>
+            <small>ventas {{ iv.ventasDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} · costo {{ iv.costoDeVentasDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
+          <div><p class="mn-etiqueta">Ciclo del dinero</p><p class="ig-cifra mn-cifra">{{ iv.cicloDelDinero != null ? iv.cicloDelDinero + ' días' : '—' }}</p>
+            <small>{{ iv.diasDeInventario ?? '—' }} en bodega + {{ iv.diasDeCobro ?? '—' }} en cobrar − {{ iv.diasDePago ?? '—' }} en pagar</small></div>
+          <div><p class="mn-etiqueta">Inventario promedio</p><p class="ig-cifra mn-cifra">{{ iv.inventarioPromedio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>de los últimos 12 meses</small></div>
+        </div>
+      }
+
+      @if (iv.cuentas.length > 1) {
+        <section class="ig-panel mn-seccion">
+          <h3 class="mn-subtitulo">¿Qué tienes en inventario?</h3>
+          <ul class="mn-lista">
+            @for (c of iv.cuentas; track c.clave) {
+              <li><button type="button" class="mn-fila" (click)="abrirCuenta(c.clave)">
+                <span class="mn-quien">{{ c.nombre }}<small>{{ c.clave }}</small></span>
+                <span class="ig-cifra">{{ c.saldo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span></button></li>
+            }
+          </ul>
+        </section>
+      } @else if (iv.cuentas.length === 1) {
+        <p class="mn-nota"><button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="abrirCuenta(iv.cuentas[0].clave)">Ver las pólizas de {{ iv.cuentas[0].clave }} {{ iv.cuentas[0].nombre }}</button></p>
+      }
+
+      @if (iv.porMes.length && iv.hayInventario) {
+        <h3 class="mn-subtitulo-chico">Entradas y salidas del inventario por mes</h3>
+        <ul class="mn-grafica" aria-label="Entradas y salidas del inventario por mes">
+          @for (m of iv.porMes; track m.periodo) {
+            <li>
+              <span class="mn-grafica-mes">{{ m.periodo }}</span>
+              <span class="mn-grafica-barras">
+                <span class="mn-barra-pago" [style.width.%]="anchoDelInventario(m.entradas)" [attr.title]="'Entró ' + (m.entradas | currency: 'MXN' : 'symbol-narrow')"></span>
+                <span class="mn-barra-compra" [style.width.%]="anchoDelInventario(m.salidas)" [attr.title]="'Salió ' + (m.salidas | currency: 'MXN' : 'symbol-narrow')"></span>
+              </span>
+              <span class="mn-grafica-cifra ig-cifra" title="Inventario al cierre del mes">{{ m.saldo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span>
+            </li>
+          }
+        </ul>
+        <p class="mn-nota"><span class="mn-muestra mn-barra-pago"></span> entró (compras, producción) <span class="mn-muestra mn-barra-compra"></span> salió (lo vendido, mermas) · a la derecha, el inventario al cierre</p>
+      }
+
+      <section class="ig-panel mn-seccion">
+        <h3 class="mn-subtitulo">Productos que compras y vendes</h3>
+        <p class="mn-nota">De los conceptos de tus facturas de los últimos 12 meses, con la misma clave SAT y unidad. Lo que queda es lo comprado menos lo vendido en ese tiempo (sin lo que ya tenías antes): es una estimación, cuéntalo en tu bodega.</p>
+        @if (!iv.hayRenglones) {
+          <p class="ig-vacio">Todavía no hay XML de facturas en los últimos 12 meses: sube tus facturas de compra y de venta para verlo por producto.</p>
+        } @else {
+          <ul class="mn-lista">
+            @for (x of iv.productos; track x.clave + x.claveUnidad + x.descripcion) {
+              <li class="mn-fila mn-fila-fija">
+                <span class="mn-quien">{{ x.descripcion }}
+                  <small>Clave {{ x.clave }} · compraste {{ x.comprado | number: '1.0-2' }} a {{ x.costoPromedio | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }} · vendiste {{ x.vendido | number: '1.0-2' }} a {{ x.precioPromedio | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }} {{ x.unidad || x.claveUnidad }}</small>
+                  @if (x.lentoMovimiento) { <span class="ig-etiqueta ig-etiqueta-alerta">{{ x.diasSinVender }} días sin venderse</span> }
+                </span>
+                <span class="mn-cifras">
+                  <span class="ig-cifra" [class.mn-alerta]="x.margen != null && x.margen < 0">{{ x.margen != null ? (x.margen | number: '1.0-1') + ' % de margen' : '—' }}</span>
+                  <small>@if (x.existencia > 0) { quedan {{ x.existencia | number: '1.0-2' }} ({{ x.valorDeExistencia | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}) } @else { sin existencias estimadas }</small>
+                </span>
+              </li>
+            } @empty { <li class="ig-vacio">No hay productos que aparezcan tanto en tus compras como en tus ventas (si transformas lo que compras, el producto vendido tiene otra clave).</li> }
+          </ul>
+          @if (iv.productosRecortados) { <p class="mn-nota">Se muestran los primeros {{ iv.productos.length }}.</p> }
+        }
+      </section>
     }
   } @else if (pestana() === 'clientes') {
     @if (clientesDelNegocio(); as cl) {

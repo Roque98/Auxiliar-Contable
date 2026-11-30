@@ -151,6 +151,52 @@ export interface FichaDeClienteDto extends ClienteResumenDto {
   avisos: string[];
 }
 
+export interface InventariosDto {
+  anio: number;
+  mes: number;
+  hayContabilidad: boolean;
+  hayInventario: boolean;
+  saldo: number;
+  estimacion: number;
+  saldoNeto: number;
+  cuentas: { clave: string; nombre: string; saldo: number }[];
+  porMes: { periodo: string; entradas: number; salidas: number; saldo: number; costoDeVentas: number; ventas: number }[];
+  costoDeVentasDelAnio: number;
+  ventasDelAnio: number;
+  margenBruto?: number | null;
+  inventarioPromedio: number;
+  rotacion?: number | null;
+  diasDeInventario?: number | null;
+  diasDeCobro?: number | null;
+  diasDePago?: number | null;
+  cicloDelDinero?: number | null;
+  hayRenglones: boolean;
+  productos: ProductoDeInventarioDto[];
+  productosRecortados: boolean;
+  lentoMovimiento: number;
+  valorLentoMovimiento: number;
+  diasDeLentoMovimiento: number;
+  avisos: string[];
+}
+
+export interface ProductoDeInventarioDto {
+  clave: string;
+  claveUnidad: string;
+  unidad: string;
+  descripcion: string;
+  comprado: number;
+  costoPromedio: number;
+  vendido: number;
+  precioPromedio: number;
+  margen?: number | null;
+  existencia: number;
+  valorDeExistencia: number;
+  ultimaCompra: string;
+  ultimaVenta?: string | null;
+  diasSinVender: number;
+  lentoMovimiento: boolean;
+}
+
 export interface BancosDelNegocioDto {
   anio: number;
   mes: number;
@@ -208,6 +254,10 @@ export class MiNegocioService {
 
   bancos(organizacionId: string, anio: number, mes: number): Observable<BancosDelNegocioDto> {
     return this.rest.request<void, BancosDelNegocioDto>({ method: 'GET', url: `${this.base}/bancos/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  inventarios(organizacionId: string, anio: number, mes: number): Observable<InventariosDto> {
+    return this.rest.request<void, InventariosDto>({ method: 'GET', url: `${this.base}/inventarios/${organizacionId}`, params: { anio, mes } }, this.api);
   }
 
   clientes(organizacionId: string, anio: number, mes: number): Observable<ClientesDto> {

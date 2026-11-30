@@ -61,6 +61,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string ProveedoresDelCliente = "proveedores_del_cliente";
     public const string ClientesDelNegocio = "clientes_del_negocio";
     public const string BancosDelNegocio = "bancos_del_negocio";
+    public const string InventariosDelNegocio = "inventarios_del_negocio";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
     public const string BuscarClaveSat = "buscar_clave_sat";
@@ -523,6 +524,13 @@ public class HerramientasDelAsistente : ITransientDependency
                 "última conciliación, cada cuenta bancaria con su saldo y los movimientos que no tienen factura. Úsala para «¿me " +
                 "alcanza para pagar?», «¿a dónde se va mi dinero?», «¿cuánto pago de comisiones?», «¿qué depósitos no tienen factura?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(InventariosDelNegocio,
+                "El INVENTARIO del negocio del cliente activo, de su contabilidad y sus CFDI: saldo de inventarios (115) por " +
+                "subcuenta y la estimación de obsoletos (116), entradas y salidas por mes, costo de ventas, ventas y margen bruto, " +
+                "rotación y días de inventario, el ciclo del dinero (días de inventario + cobro − pago) y los productos que compra y " +
+                "vende con su costo, precio, margen, existencia estimada y los de lento movimiento (más de 90 días sin venderse). " +
+                "Úsala para «¿cuánto tengo en mercancía?», «¿qué no se vende?», «¿cuánto gano por producto?», «¿compro de más?».",
+                """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             DeLeyes,
             DeSentencias,
         };
@@ -614,6 +622,7 @@ public class HerramientasDelAsistente : ITransientDependency
             ProveedoresDelCliente => "Revisó a los proveedores",
             ClientesDelNegocio => "Revisó a los clientes y la cobranza",
             BancosDelNegocio => "Revisó el dinero en bancos",
+            InventariosDelNegocio => "Revisó el inventario",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
             PasarAMisLeyes => "Pasó la ley a «Mis leyes»",
@@ -908,6 +917,16 @@ public class HerramientasDelAsistente : ITransientDependency
         return JsonSerializer.Serialize(b, Json);
     }
 
+    private async Task<string> InventariosDelNegocioAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var hoy = DateTime.Today;
+        var anio = Entero(entrada, "anio") ?? hoy.Year;
+        var mes = Entero(entrada, "mes") ?? (anio == hoy.Year ? hoy.Month : 12);
+        var i = await _negocio.GetInventariosAsync(organizacionId, anio, mes);
+        i.Productos = i.Productos.Take(40).ToList();
+        return JsonSerializer.Serialize(i, Json);
+    }
+
     private async Task<string> ArmarArchivoAsync(JsonElement entrada)
     {
         var archivo = await GenerarArchivoAsync(entrada);
@@ -1022,6 +1041,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 ProveedoresDelCliente => await ProveedoresAsync(organizacionId, uso.Entrada),
                 ClientesDelNegocio => await ClientesDelNegocioAsync(organizacionId, uso.Entrada),
                 BancosDelNegocio => await BancosDelNegocioAsync(organizacionId, uso.Entrada),
+                InventariosDelNegocio => await InventariosDelNegocioAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),

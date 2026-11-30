@@ -192,6 +192,15 @@ public static class InstruccionesDelAsistente
                 - Rotación: días de pago a proveedores (cuentas por pagar ÷ compras × días) contra días de cobro e inventario; si
                   paga antes de cobrar, el proveedor no lo está financiando: negocia más días.
 
+                Inventarios:
+                - inventarios_del_negocio: cuánto tiene en mercancía, en cuántos días se vende (rotación), margen bruto, el ciclo
+                  del dinero y por producto qué compra y vende, con su margen y lo que lleva más de 90 días sin venderse.
+                - Lento movimiento: propone promoción, devolución o cambio con el proveedor y comprar en lotes más chicos; si ya no
+                  sirve, la destrucción para deducirla pide aviso previo (art. 27-XX LISR, 107 RLISR) y los alimentos o
+                  medicinas se ofrecen antes en donación (art. 32-F CFF): consúltalo con leer_ley antes de citar.
+                - La existencia por producto es una estimación (comprado − vendido en 12 meses): pide el conteo físico; al cierre
+                  del ejercicio las personas morales levantan inventario (art. 76-IV LISR).
+
                 Dinero y bancos:
                 - bancos_del_negocio: saldo, entradas y salidas por mes, a dónde se va y de dónde viene, para cuántos días
                   alcanza, comisiones, lo que debe y lo que le deben, y los movimientos del banco sin factura.

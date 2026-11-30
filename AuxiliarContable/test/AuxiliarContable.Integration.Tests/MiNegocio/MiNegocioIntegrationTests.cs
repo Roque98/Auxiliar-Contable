@@ -167,6 +167,16 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         var vendido = ventas.Productos.ShouldHaveSingleItem();
         (vendido.Promedio, vendido.AhorroPosible).ShouldBe((20m, 0m));
         vendido.Proveedores.ShouldHaveSingleItem().Nombre.ShouldBe("CONSTRUCTORA DE PRUEBA");
+
+        // El inventario: 10,000 de mercancía en 115.01, ventas sin costo de ventas registrado; y el tornillo, que compra y vende
+        var inv = await ComoAsync(Usuario, () => _negocio.GetInventariosAsync(_cliente, Dia.Year, Dia.Month));
+        (inv.HayInventario, inv.Saldo, inv.VentasDelAnio, inv.CostoDeVentasDelAnio).ShouldBe((true, 10000m, 20000m, 0m));
+        inv.Cuentas.ShouldHaveSingleItem().Clave.ShouldBe("115.01");
+        inv.Avisos.ShouldContain(x => x.Contains("costo de lo vendido"));
+        var producto = inv.Productos.ShouldHaveSingleItem();
+        (producto.Comprado, producto.CostoPromedio, producto.Vendido, producto.PrecioPromedio, producto.Margen, producto.Existencia)
+            .ShouldBe((200m, 11m, 100m, 20m, 45m, 100m));
+        producto.LentoMovimiento.ShouldBeFalse();
     }
 
     [Fact]
@@ -174,6 +184,7 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     {
         var otro = await CrearOrganizacionAsync("Otra tienda");
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetBalanceAsync(otro, Dia.Year, Dia.Month)));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetInventariosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetProveedorAsync(_cliente, Dia.Year, Dia.Month, "ZZZ010101ZZZ")));
     }
 }
