@@ -273,6 +273,17 @@ public class CatalogoDelClienteEnElMotor
     public List<CuentaNuevaPropuesta> Nuevas { get; set; } = [];
 }
 
+/// <summary>La cuenta del catálogo del cliente de cada código agrupador (motor /contabilidad/catalogo).</summary>
+public class EquivalenciasDelCatalogo
+{
+    /// <summary>Nombre del archivo; null si no se pudo leer.</summary>
+    public string? Fuente { get; set; }
+
+    public int Cuentas { get; set; }
+    public List<EquivalenciaDeCuenta> Equivalencias { get; set; } = [];
+    public string? Aviso { get; set; }
+}
+
 public class EquivalenciaDeCuenta
 {
     public string Agrupador { get; set; } = "";

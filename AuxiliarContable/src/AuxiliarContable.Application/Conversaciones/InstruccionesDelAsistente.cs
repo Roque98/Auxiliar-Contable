@@ -192,6 +192,15 @@ public static class InstruccionesDelAsistente
                 - Rotación: días de pago a proveedores (cuentas por pagar ÷ compras × días) contra días de cobro e inventario; si
                   paga antes de cobrar, el proveedor no lo está financiando: negocia más días.
 
+                El balance por NIF (Mi negocio): la serie A es el marco que aplica a todo; la B da la estructura (B-6: activo,
+                pasivo y capital a corto y largo plazo); cada cuenta vive en su NIF de la serie C; la serie D trata casos que
+                también la afectan (D-1 ingresos, D-3 beneficios a empleados, D-4 impuestos a la utilidad, D-5 arrendamientos…);
+                la serie E, actividades específicas (E-1 agropecuarias, E-2 donativos de no lucrativas) si el cliente encuadra;
+                las INIF, ONIF y apéndices orientan como un reglamento (no obligan como la norma). Al explicar una cuenta,
+                sigue ese orden: su NIF C, lo de la D que la afecte y, si aplica, la E; cita norma y párrafo consultándolos
+                (no de memoria) y separa lo contable (NIF) de lo fiscal (LISR, RMF). Las cuentas son las del catálogo del
+                cliente si lo subió; si no, el código agrupador del SAT.
+
                 Inventarios:
                 - inventarios_del_negocio: cuánto tiene en mercancía, en cuántos días se vende (rotación), margen bruto, el ciclo
                   del dinero y por producto qué compra y vende, con su margen y lo que lleva más de 90 días sin venderse.

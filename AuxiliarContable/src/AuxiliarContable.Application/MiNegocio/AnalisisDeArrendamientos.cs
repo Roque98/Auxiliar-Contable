@@ -26,6 +26,12 @@ public static class AnalisisDeArrendamientos
         public string Nombre { get; set; } = "";
         public SortedDictionary<int, decimal> RentaPorMes { get; } = [];
         public decimal RentaDelAnio { get; set; }
+
+        /// <summary>La renta del año cargada a costo (5xx: el local se usa para producir o dar el servicio).</summary>
+        public decimal EnCosto { get; set; }
+
+        /// <summary>La renta del año cargada a gasto (6xx: venta, administración…).</summary>
+        public decimal EnGasto { get; set; }
         public decimal IvaDelAnio { get; set; }
         public decimal RetencionIsr { get; set; }
         public decimal RetencionIva { get; set; }
@@ -104,6 +110,8 @@ public static class AnalisisDeArrendamientos
             if (delAnio)
             {
                 c.RentaDelAnio += renta;
+                c.EnCosto += movs.Where(m => m.Cuenta.StartsWith('5') && EsRentaDe(rfc, m.Cuenta)).Sum(m => m.Debe - m.Haber);
+                c.EnGasto += movs.Where(m => m.Cuenta.StartsWith('6') && EsRentaDe(rfc, m.Cuenta)).Sum(m => m.Debe - m.Haber);
                 if (renta != 0)
                 {
                     c.IvaDelAnio += movs.Where(m => Empieza(m.Cuenta, "118") || Empieza(m.Cuenta, "119")).Sum(m => m.Debe - m.Haber);
@@ -122,6 +130,8 @@ public static class AnalisisDeArrendamientos
         foreach (var c in porRfc.Values)
         {
             c.RentaDelAnio = Math.Round(c.RentaDelAnio, 2);
+            c.EnCosto = Math.Round(c.EnCosto, 2);
+            c.EnGasto = Math.Round(c.EnGasto, 2);
             c.IvaDelAnio = Math.Round(c.IvaDelAnio, 2);
             c.RetencionIsr = Math.Round(c.RetencionIsr, 2);
             c.RetencionIva = Math.Round(c.RetencionIva, 2);

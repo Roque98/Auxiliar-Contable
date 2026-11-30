@@ -135,6 +135,11 @@ public class ArrendadorDto
     /// <summary>Socio o empresa del grupo: parte relacionada (art. 179 LISR).</summary>
     public bool ParteRelacionada { get; set; }
     public decimal RentaDelAnio { get; set; }
+
+    /// <summary>Lo del año cargado a costo (5xx, el local se usa para producir o dar el servicio) y a gasto (6xx).</summary>
+    public decimal EnCosto { get; set; }
+
+    public decimal EnGasto { get; set; }
     public decimal RentaVigente { get; set; }
 
     /// <summary>El mes (AAAA-MM) de la última renta registrada.</summary>
@@ -497,7 +502,56 @@ public class BalanceGeneralDto
     public decimal Diferencia { get; set; }
 
     public List<SeccionDelBalanceDto> Secciones { get; set; } = [];
+
+    /// <summary>De dónde salen los números y nombres de las cuentas: «propio» (el catálogo que subió) o «sat» (código agrupador).</summary>
+    public string Catalogo { get; set; } = "sat";
+
+    /// <summary>El archivo del catálogo propio, si lo hay.</summary>
+    public string? CatalogoArchivo { get; set; }
+
+    /// <summary>Las NIF de la serie E (y su estructura) que le tocan por su actividad o régimen.</summary>
+    public List<string> PorActividad { get; set; } = [];
+
+    /// <summary>La ficha de cada NIF que aparece en el balance (por clave: C-3, D-1…), incluida la serie A como «A».</summary>
+    public Dictionary<string, FichaNifDto> Fichas { get; set; } = [];
+
     public List<string> Avisos { get; set; } = [];
+}
+
+/// <summary>Una NIF en pocas palabras (resumen propio del compendio NIF 2026, con los párrafos que lo sustentan).</summary>
+public class FichaNifDto
+{
+    public string Clave { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public string Que { get; set; } = "";
+    public string Reconoce { get; set; } = "";
+    public string Valua { get; set; } = "";
+    public string Presenta { get; set; } = "";
+    public string Revela { get; set; } = "";
+    public List<string> Citas { get; set; } = [];
+    public List<string> Relacionadas { get; set; } = [];
+    public string Nota { get; set; } = "";
+}
+
+/// <summary>Activo a corto plazo, activo a largo plazo… (NIF B-6), con las normas de sus cuentas.</summary>
+public class GrupoDelBalanceDto
+{
+    public string Nombre { get; set; } = "";
+    public decimal Total { get; set; }
+    public List<NormaDelBalanceDto> Normas { get; set; } = [];
+}
+
+/// <summary>Una NIF (principalmente de la serie C) con los rubros y cuentas que encuadran en ella.</summary>
+public class NormaDelBalanceDto
+{
+    public string Clave { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public decimal Saldo { get; set; }
+
+    /// <summary>Otras NIF que también afectan a estas cuentas (D-1, D-4, D-5, C-13…).</summary>
+    public List<string> TambienAplica { get; set; } = [];
+
+    public List<RubroContableDto> Rubros { get; set; } = [];
 }
 
 public class SeccionDelBalanceDto
@@ -511,6 +565,9 @@ public class SeccionDelBalanceDto
 
     /// <summary>Cada rubro con su saldo en el sentido de la sección (una depreciación acumulada resta del activo).</summary>
     public List<RubroContableDto> Rubros { get; set; } = [];
+
+    /// <summary>Los mismos rubros, por corto y largo plazo (NIF B-6) y por la NIF de sus cuentas.</summary>
+    public List<GrupoDelBalanceDto> Grupos { get; set; } = [];
 }
 
 public class ListaSatDto

@@ -41,6 +41,7 @@ public class AnalisisDeArrendamientosTests
 
         c.Nombre.ShouldBe("Juan Pérez");
         c.RentaDelAnio.ShouldBe(30500m);
+        (c.EnCosto, c.EnGasto).ShouldBe((0m, 30500m));       // 603: gasto
         c.Deposito.ShouldBe(10000m);
         (c.RetencionIsr, c.RetencionIva).ShouldBe((2000m, 2133.34m));
         AnalisisDeArrendamientos.Vigente(c).ShouldBe((202604, 10500m));

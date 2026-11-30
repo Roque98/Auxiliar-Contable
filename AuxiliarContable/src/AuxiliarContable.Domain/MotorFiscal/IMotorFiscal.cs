@@ -79,6 +79,14 @@ public interface IMotorFiscal
         ArchivoParaElMotor? catalogo = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// El catálogo propio del cliente (XML del Anexo 24, CSV o Excel) -> la cuenta suya que corresponde a cada código
+    /// agrupador de <paramref name="codigos"/>, para mostrar el balance con sus números y nombres.
+    /// </summary>
+    Task<EquivalenciasDelCatalogo> EquivalenciasDelCatalogoAsync(ArchivoParaElMotor catalogo, IReadOnlyCollection<string> codigos,
+        CancellationToken cancellationToken = default) =>
+        throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
+
+    /// <summary>
     /// La lista de raya o el reporte de incidencias (Excel, CSV, PDF o foto) -> incidencias propuestas por trabajador del
     /// periodo, con Claude. <paramref name="trabajadores"/>: (id, nombre) del despacho, para emparejar los nombres leídos.
     /// </summary>

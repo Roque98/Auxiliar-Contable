@@ -311,6 +311,11 @@ public class SaldoDeCuentaDto
 {
     public string Clave { get; set; } = "";
     public string Nombre { get; set; } = "";
+
+    /// <summary>Con el catálogo propio del cliente: su número y nombre de cuenta para este código agrupador.</summary>
+    public string? CuentaPropia { get; set; }
+
+    public string? NombrePropio { get; set; }
     public decimal Saldo { get; set; }
 }
 
