@@ -303,6 +303,10 @@ public class RubroContableDto
     public string Nif { get; set; } = "";
 
     public decimal Saldo { get; set; }
+
+    /// <summary>En el balance comparativo: el saldo al cierre del año anterior.</summary>
+    public decimal? SaldoAnterior { get; set; }
+
     public bool Virtual { get; set; }
     public List<SaldoDeCuentaDto> Cuentas { get; set; } = [];
 }

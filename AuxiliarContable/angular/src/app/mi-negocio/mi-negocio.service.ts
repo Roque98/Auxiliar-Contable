@@ -8,6 +8,7 @@ export interface SeccionDelBalanceDto {
   nombre: string;
   explicacion: string;
   total: number;
+  totalAnterior?: number | null;
   rubros: RubroContableDto[];
   grupos: GrupoDelBalanceDto[];
 }
@@ -15,6 +16,7 @@ export interface SeccionDelBalanceDto {
 export interface GrupoDelBalanceDto {
   nombre: string;
   total: number;
+  totalAnterior?: number | null;
   normas: NormaDelBalanceDto[];
 }
 
@@ -22,6 +24,7 @@ export interface NormaDelBalanceDto {
   clave: string;
   nombre: string;
   saldo: number;
+  saldoAnterior?: number | null;
   tambienAplica: string[];
   rubros: RubroContableDto[];
 }
@@ -50,6 +53,12 @@ export interface BalanceGeneralDto {
   pasivo: number;
   capital: number;
   diferencia: number;
+  /** Si hay periodo anterior para comparar, y cuál es. */
+  hayAnterior: boolean;
+  anterior: string;
+  activoAnterior?: number | null;
+  pasivoAnterior?: number | null;
+  capitalAnterior?: number | null;
   secciones: SeccionDelBalanceDto[];
   catalogo: 'propio' | 'sat';
   catalogoArchivo?: string | null;
@@ -72,6 +81,11 @@ export interface EstadoDeResultadosDto {
   utilidadNeta: number;
   utilidadNetaDelMes: number;
   margenNeto?: number | null;
+  /** Si hay periodo anterior para comparar, y cuál es. */
+  hayAnterior: boolean;
+  anterior: string;
+  ventasNetasAnterior?: number | null;
+  utilidadNetaAnterior?: number | null;
   catalogo: 'propio' | 'sat';
   catalogoArchivo?: string | null;
   porActividad: string[];
@@ -89,6 +103,7 @@ export interface RenglonDeResultadosDto {
   resta: boolean;
   delMes: number;
   acumulado: number;
+  acumuladoAnterior?: number | null;
   porcentajeDeVentas?: number | null;
   normas: NormaDelBalanceDto[];
 }
@@ -107,6 +122,13 @@ export interface FlujosDeEfectivoDto {
   incrementoNeto: number;
   efectivoAlFinal: number;
   incrementoDelMes: number;
+  /** Si hay periodo anterior para comparar, y cuál es. */
+  hayAnterior: boolean;
+  anterior: string;
+  efectivoAlInicioAnterior?: number | null;
+  excedenteAnterior?: number | null;
+  incrementoNetoAnterior?: number | null;
+  efectivoAlFinalAnterior?: number | null;
   actividades: ActividadDeFlujoDto[];
   indirecto: { nombre: string; importe: number }[];
   fichas: Record<string, FichaNifDto>;
@@ -119,6 +141,7 @@ export interface ActividadDeFlujoDto {
   explicacion: string;
   total: number;
   delMes: number;
+  totalAnterior?: number | null;
   conceptos: ConceptoDelEstadoDeFlujosDto[];
 }
 
@@ -126,6 +149,7 @@ export interface ConceptoDelEstadoDeFlujosDto {
   nombre: string;
   importe: number;
   delMes: number;
+  importeAnterior?: number | null;
   polizas: { fecha: string; poliza: string; concepto: string; importe: number }[];
   totalDePolizas: number;
 }
@@ -143,6 +167,9 @@ export interface CambiosEnElCapitalDto {
   resultadoIntegral: number;
   capitalAlFinal: number;
   capitalDelBalance: number;
+  /** Si hay periodo anterior para comparar, y cuál es. */
+  hayAnterior: boolean;
+  anterior: string;
   fichas: Record<string, FichaNifDto>;
   avisos: string[];
 }
@@ -156,8 +183,29 @@ export interface RenglonDeCapitalDto {
   /** Un importe por columna, en el orden de las columnas. */
   importes: number[];
   total: number;
+  totalAnterior?: number | null;
   polizas: { fecha: string; poliza: string; concepto: string; importe: number }[];
   totalDePolizas: number;
+}
+
+/** Las notas a los estados financieros: lo que sale de la contabilidad y lo que falta que escriba el despacho. */
+export interface NotasDto {
+  anio: number;
+  mes: number;
+  hayContabilidad: boolean;
+  anteriorDelBalance: string;
+  anteriorDelPeriodo: string;
+  notas: NotaDto[];
+  porRevisar: string[];
+}
+
+export interface NotaDto {
+  numero: number;
+  titulo: string;
+  normas: string;
+  parrafos: string[];
+  tabla: { concepto: string; actual: number; anterior?: number | null; total: boolean }[];
+  porCompletar: string[];
 }
 
 export interface ListaSatDto {
@@ -436,6 +484,10 @@ export class MiNegocioService {
   private readonly rest = inject(RestService);
   private readonly base = '/api/app/mi-negocio';
   private readonly api = { apiName: 'Default' };
+
+  notas(organizacionId: string, anio: number, mes: number): Observable<NotasDto> {
+    return this.rest.request<void, NotasDto>({ method: 'GET', url: `${this.base}/notas/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
 
   capital(organizacionId: string, anio: number, mes: number): Observable<CambiosEnElCapitalDto> {
     return this.rest.request<void, CambiosEnElCapitalDto>({ method: 'GET', url: `${this.base}/capital/${organizacionId}`, params: { anio, mes } }, this.api);

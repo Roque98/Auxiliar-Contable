@@ -25,6 +25,9 @@ public interface IMiNegocioAppService : IApplicationService
     /// <summary>El estado de cambios en el capital contable (NIF B-4), de enero (o de la apertura) al mes.</summary>
     Task<CambiosEnElCapitalDto> GetCapitalAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>Las notas a los estados financieros, armadas con los cuatro estados y lo que falta completar.</summary>
+    Task<NotasDto> GetNotasAsync(Guid organizacionId, int anio, int mes);
+
     Task<ProveedoresDto> GetProveedoresAsync(Guid organizacionId, int anio, int mes);
 
     Task<FichaDeProveedorDto> GetProveedorAsync(Guid organizacionId, int anio, int mes, string rfc);
@@ -510,6 +513,16 @@ public class BalanceGeneralDto
     /// <summary>Activo − (Pasivo + Capital): cero si todo cuadra.</summary>
     public decimal Diferencia { get; set; }
 
+    /// <summary>Si hay periodo anterior para comparar (NIF A-1, capítulo 80; NIF B-9 a fechas intermedias).</summary>
+    public bool HayAnterior { get; set; }
+
+    /// <summary>Con qué se compara: «31/12/2025», «los saldos de apertura» o «enero a junio de 2025».</summary>
+    public string Anterior { get; set; } = "";
+
+    public decimal? ActivoAnterior { get; set; }
+    public decimal? PasivoAnterior { get; set; }
+    public decimal? CapitalAnterior { get; set; }
+
     public List<SeccionDelBalanceDto> Secciones { get; set; } = [];
 
     /// <summary>De dónde salen los números y nombres de las cuentas: «propio» (el catálogo que subió) o «sat» (código agrupador).</summary>
@@ -551,6 +564,15 @@ public class EstadoDeResultadosDto
     /// <summary>Utilidad neta entre ventas netas, en % (null sin ventas).</summary>
     public decimal? MargenNeto { get; set; }
 
+    /// <summary>Si hay periodo anterior para comparar (NIF A-1, capítulo 80; NIF B-9 a fechas intermedias).</summary>
+    public bool HayAnterior { get; set; }
+
+    /// <summary>Con qué se compara: «31/12/2025», «los saldos de apertura» o «enero a junio de 2025».</summary>
+    public string Anterior { get; set; } = "";
+
+    public decimal? VentasNetasAnterior { get; set; }
+    public decimal? UtilidadNetaAnterior { get; set; }
+
     public string Catalogo { get; set; } = "sat";
     public string? CatalogoArchivo { get; set; }
     public List<string> PorActividad { get; set; } = [];
@@ -575,6 +597,9 @@ public class RenglonDeResultadosDto
 
     public decimal DelMes { get; set; }
     public decimal Acumulado { get; set; }
+
+    /// <summary>Lo acumulado del mismo periodo del año anterior.</summary>
+    public decimal? AcumuladoAnterior { get; set; }
 
     /// <summary>Lo acumulado entre las ventas netas acumuladas, en % (null sin ventas).</summary>
     public decimal? PorcentajeDeVentas { get; set; }
@@ -605,6 +630,17 @@ public class FlujosDeEfectivoDto
     public decimal EfectivoAlFinal { get; set; }
     public decimal IncrementoDelMes { get; set; }
 
+    /// <summary>Si hay periodo anterior para comparar (NIF A-1, capítulo 80; NIF B-9 a fechas intermedias).</summary>
+    public bool HayAnterior { get; set; }
+
+    /// <summary>Con qué se compara: «31/12/2025», «los saldos de apertura» o «enero a junio de 2025».</summary>
+    public string Anterior { get; set; } = "";
+
+    public decimal? EfectivoAlInicioAnterior { get; set; }
+    public decimal? ExcedenteAnterior { get; set; }
+    public decimal? IncrementoNetoAnterior { get; set; }
+    public decimal? EfectivoAlFinalAnterior { get; set; }
+
     /// <summary>Operación, inversión y financiamiento, con sus conceptos (método directo).</summary>
     public List<ActividadDeFlujoDto> Actividades { get; set; } = [];
 
@@ -624,6 +660,7 @@ public class ActividadDeFlujoDto
     public string Explicacion { get; set; } = "";
     public decimal Total { get; set; }
     public decimal DelMes { get; set; }
+    public decimal? TotalAnterior { get; set; }
     public List<ConceptoDelEstadoDeFlujosDto> Conceptos { get; set; } = [];
 }
 
@@ -635,6 +672,7 @@ public class ConceptoDelEstadoDeFlujosDto
     public decimal Importe { get; set; }
 
     public decimal DelMes { get; set; }
+    public decimal? ImporteAnterior { get; set; }
 
     /// <summary>Las pólizas que lo forman, las más recientes primero (hasta 30).</summary>
     public List<PolizaDeFlujoDto> Polizas { get; set; } = [];
@@ -683,6 +721,12 @@ public class CambiosEnElCapitalDto
     /// <summary>El capital del balance al mes: los saldos finales deben ser lo mismo.</summary>
     public decimal CapitalDelBalance { get; set; }
 
+    /// <summary>Si hay periodo anterior para comparar (NIF A-1, capítulo 80; NIF B-9 a fechas intermedias).</summary>
+    public bool HayAnterior { get; set; }
+
+    /// <summary>Con qué se compara: «31/12/2025», «los saldos de apertura» o «enero a junio de 2025».</summary>
+    public string Anterior { get; set; } = "";
+
     public Dictionary<string, FichaNifDto> Fichas { get; set; } = [];
     public List<string> Avisos { get; set; } = [];
 }
@@ -716,10 +760,55 @@ public class RenglonDeCapitalDto
 
     public decimal Total { get; set; }
 
+    /// <summary>El total del mismo renglón en el periodo anterior.</summary>
+    public decimal? TotalAnterior { get; set; }
+
     /// <summary>Las pólizas que lo forman, las más recientes primero (hasta 30).</summary>
     public List<PolizaDeFlujoDto> Polizas { get; set; } = [];
 
     public int TotalDePolizas { get; set; }
+}
+
+/// <summary>Las notas a los estados financieros: lo que se puede armar con la contabilidad y lo que falta que escriba el despacho.</summary>
+public class NotasDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool HayContabilidad { get; set; }
+
+    /// <summary>Con qué se compara el balance («31/12/2025») y los estados del periodo («enero a junio de 2025»); vacío si no hay.</summary>
+    public string AnteriorDelBalance { get; set; } = "";
+    public string AnteriorDelPeriodo { get; set; } = "";
+
+    public List<NotaDto> Notas { get; set; } = [];
+
+    /// <summary>Los avisos de los cuatro estados: conviene resolverlos antes de entregar.</summary>
+    public List<string> PorRevisar { get; set; } = [];
+}
+
+public class NotaDto
+{
+    public int Numero { get; set; }
+    public string Titulo { get; set; } = "";
+
+    /// <summary>Las NIF que la sustentan («C-1», «B-4, C-11»).</summary>
+    public string Normas { get; set; } = "";
+
+    public List<string> Parrafos { get; set; } = [];
+
+    /// <summary>La integración: actual y, si hay, anterior.</summary>
+    public List<RenglonDeNotaDto> Tabla { get; set; } = [];
+
+    /// <summary>Lo que la contabilidad no sabe y debe escribir el despacho (con la norma que lo pide).</summary>
+    public List<string> PorCompletar { get; set; } = [];
+}
+
+public class RenglonDeNotaDto
+{
+    public string Concepto { get; set; } = "";
+    public decimal Actual { get; set; }
+    public decimal? Anterior { get; set; }
+    public bool Total { get; set; }
 }
 
 /// <summary>Una NIF en pocas palabras (resumen propio del compendio NIF 2026, con los párrafos que lo sustentan).</summary>
@@ -742,6 +831,7 @@ public class GrupoDelBalanceDto
 {
     public string Nombre { get; set; } = "";
     public decimal Total { get; set; }
+    public decimal? TotalAnterior { get; set; }
     public List<NormaDelBalanceDto> Normas { get; set; } = [];
 }
 
@@ -751,6 +841,7 @@ public class NormaDelBalanceDto
     public string Clave { get; set; } = "";
     public string Nombre { get; set; } = "";
     public decimal Saldo { get; set; }
+    public decimal? SaldoAnterior { get; set; }
 
     /// <summary>Otras NIF que también afectan a estas cuentas (D-1, D-4, D-5, C-13…).</summary>
     public List<string> TambienAplica { get; set; } = [];
@@ -766,6 +857,7 @@ public class SeccionDelBalanceDto
     public string Nombre { get; set; } = "";
     public string Explicacion { get; set; } = "";
     public decimal Total { get; set; }
+    public decimal? TotalAnterior { get; set; }
 
     /// <summary>Cada rubro con su saldo en el sentido de la sección (una depreciación acumulada resta del activo).</summary>
     public List<RubroContableDto> Rubros { get; set; } = [];

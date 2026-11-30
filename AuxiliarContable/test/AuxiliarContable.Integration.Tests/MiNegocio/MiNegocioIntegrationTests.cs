@@ -141,6 +141,28 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Comparativo_contra_la_apertura_y_notas_con_la_integracion()
+    {
+        // Sin contabilidad del año anterior, el balance se compara con los saldos de apertura de enero
+        var b = await ComoAsync(Usuario, () => _negocio.GetBalanceAsync(_cliente, Dia.Year, Dia.Month));
+        (b.HayAnterior, b.ActivoAnterior, b.PasivoAnterior, b.CapitalAnterior).ShouldBe((true, (decimal?)50000m, (decimal?)0m, (decimal?)50000m));
+        b.Anterior.ShouldStartWith("los saldos de apertura");
+        var c1 = b.Secciones.Single(s => s.Clave == "activo").Grupos.Single().Normas.Single(n => n.Clave == "C-1");
+        (c1.Saldo, c1.SaldoAnterior).ShouldBe((67400m, (decimal?)50000m));
+        var e = await ComoAsync(Usuario, () => _negocio.GetResultadosAsync(_cliente, Dia.Year, Dia.Month));
+        e.HayAnterior.ShouldBeFalse();                          // no hay resultados del año anterior
+
+        var n = await ComoAsync(Usuario, () => _negocio.GetNotasAsync(_cliente, Dia.Year, Dia.Month));
+        n.Notas.First().Titulo.ShouldBe("Actividad de la entidad y bases de preparación");
+        n.Notas.Select(x => x.Numero).ShouldBe(Enumerable.Range(1, n.Notas.Count));
+        var efectivo = n.Notas.Single(x => x.Tabla.Count > 0 && x.Normas.Split(", ")[0] == "C-1");
+        efectivo.Tabla.Last().ShouldSatisfyAllConditions(t => t.Total.ShouldBeTrue(), t => t.Actual.ShouldBe(67400m), t => t.Anterior.ShouldBe(50000m));
+        n.Notas.Single(x => x.Titulo == "Capital contable").Tabla.Last().Actual.ShouldBe(70000m);
+        n.Notas.Single(x => x.Titulo == "Principales políticas contables").PorCompletar.ShouldContain(p => p.Contains("C-4"));
+        n.PorRevisar.ShouldNotBeEmpty();
+    }
+
+    [Fact]
     public async Task El_balance_cuadra_y_el_proveedor_tiene_su_ficha()
     {
         var b = await ComoAsync(Usuario, () => _negocio.GetBalanceAsync(_cliente, Dia.Year, Dia.Month));
@@ -247,6 +269,7 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetResultadosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetFlujosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetCapitalAsync(otro, Dia.Year, Dia.Month)));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetNotasAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetInventariosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(otro, Dia.Year, Dia.Month)));
         // Sin rentas registradas, la lista viene vacía y lo explica
