@@ -19,6 +19,9 @@ public interface IMiNegocioAppService : IApplicationService
     /// <summary>El estado de resultado integral (NIF B-3, por función) del mes y acumulado de enero al mes, con sus NIF y cuentas.</summary>
     Task<EstadoDeResultadosDto> GetResultadosAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>El estado de flujos de efectivo (NIF B-2): directo con sus pólizas y la conciliación del indirecto.</summary>
+    Task<FlujosDeEfectivoDto> GetFlujosAsync(Guid organizacionId, int anio, int mes);
+
     Task<ProveedoresDto> GetProveedoresAsync(Guid organizacionId, int anio, int mes);
 
     Task<FichaDeProveedorDto> GetProveedorAsync(Guid organizacionId, int anio, int mes, string rfc);
@@ -575,6 +578,82 @@ public class RenglonDeResultadosDto
 
     /// <summary>Las NIF del renglón con sus rubros y cuentas (importes acumulados en el sentido del renglón).</summary>
     public List<NormaDelBalanceDto> Normas { get; set; } = [];
+}
+
+/// <summary>El estado de flujos de efectivo (NIF B-2), de enero (o de la apertura) al mes.</summary>
+public class FlujosDeEfectivoDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool HayContabilidad { get; set; }
+
+    /// <summary>Desde qué mes va el periodo (AAAA-MM): enero, o el de los saldos de apertura si es después.</summary>
+    public string Desde { get; set; } = "";
+
+    public decimal EfectivoAlInicio { get; set; }
+    public decimal Operacion { get; set; }
+    public decimal Inversion { get; set; }
+
+    /// <summary>Operación + inversión: efectivo excedente para financiamiento (o, si es negativo, a obtener de él).</summary>
+    public decimal Excedente { get; set; }
+
+    public decimal Financiamiento { get; set; }
+    public decimal IncrementoNeto { get; set; }
+    public decimal EfectivoAlFinal { get; set; }
+    public decimal IncrementoDelMes { get; set; }
+
+    /// <summary>Operación, inversión y financiamiento, con sus conceptos (método directo).</summary>
+    public List<ActividadDeFlujoDto> Actividades { get; set; } = [];
+
+    /// <summary>La operación por el método indirecto; su suma es la operación del directo.</summary>
+    public List<RenglonDeFlujoDto> Indirecto { get; set; } = [];
+
+    public Dictionary<string, FichaNifDto> Fichas { get; set; } = [];
+    public List<string> Avisos { get; set; } = [];
+}
+
+public class ActividadDeFlujoDto
+{
+    /// <summary>operacion, inversion o financiamiento.</summary>
+    public string Clave { get; set; } = "";
+
+    public string Nombre { get; set; } = "";
+    public string Explicacion { get; set; } = "";
+    public decimal Total { get; set; }
+    public decimal DelMes { get; set; }
+    public List<ConceptoDelEstadoDeFlujosDto> Conceptos { get; set; } = [];
+}
+
+public class ConceptoDelEstadoDeFlujosDto
+{
+    public string Nombre { get; set; } = "";
+
+    /// <summary>Positivo si entró efectivo, negativo si salió.</summary>
+    public decimal Importe { get; set; }
+
+    public decimal DelMes { get; set; }
+
+    /// <summary>Las pólizas que lo forman, las más recientes primero (hasta 30).</summary>
+    public List<PolizaDeFlujoDto> Polizas { get; set; } = [];
+
+    public int TotalDePolizas { get; set; }
+}
+
+public class PolizaDeFlujoDto
+{
+    public string Fecha { get; set; } = "";
+
+    /// <summary>«Egresos 12».</summary>
+    public string Poliza { get; set; } = "";
+
+    public string Concepto { get; set; } = "";
+    public decimal Importe { get; set; }
+}
+
+public class RenglonDeFlujoDto
+{
+    public string Nombre { get; set; } = "";
+    public decimal Importe { get; set; }
 }
 
 /// <summary>Una NIF en pocas palabras (resumen propio del compendio NIF 2026, con los párrafos que lo sustentan).</summary>
