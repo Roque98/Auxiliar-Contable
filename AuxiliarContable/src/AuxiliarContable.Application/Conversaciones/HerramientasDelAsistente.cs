@@ -62,6 +62,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string ClientesDelNegocio = "clientes_del_negocio";
     public const string BancosDelNegocio = "bancos_del_negocio";
     public const string InventariosDelNegocio = "inventarios_del_negocio";
+    public const string RentasDelNegocio = "rentas_del_negocio";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
     public const string BuscarClaveSat = "buscar_clave_sat";
@@ -531,6 +532,12 @@ public class HerramientasDelAsistente : ITransientDependency
                 "vende con su costo, precio, margen, existencia estimada y los de lento movimiento (más de 90 días sin venderse). " +
                 "Úsala para «¿cuánto tengo en mercancía?», «¿qué no se vende?», «¿cuánto gano por producto?», «¿compro de más?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(RentasDelNegocio,
+                "Las RENTAS que paga el negocio del cliente activo, de su contabilidad: cada arrendador con su renta vigente, cuánto " +
+                "subió en doce meses, los meses sin renta registrada, el IVA, las retenciones de ISR e IVA hechas contra las que tocan " +
+                "(persona moral que paga a persona física: 10 % ISR o 1.25 % RESICO y 2/3 del IVA), lo que se le debe, el depósito en " +
+                "garantía, la lista 69-B y sus pólizas. Úsala para «¿cuánto pago de renta?», «¿retuve bien?», «¿me falta alguna factura de renta?».",
+                """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             DeLeyes,
             DeSentencias,
         };
@@ -623,6 +630,7 @@ public class HerramientasDelAsistente : ITransientDependency
             ClientesDelNegocio => "Revisó a los clientes y la cobranza",
             BancosDelNegocio => "Revisó el dinero en bancos",
             InventariosDelNegocio => "Revisó el inventario",
+            RentasDelNegocio => "Revisó las rentas",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
             PasarAMisLeyes => "Pasó la ley a «Mis leyes»",
@@ -927,6 +935,20 @@ public class HerramientasDelAsistente : ITransientDependency
         return JsonSerializer.Serialize(i, Json);
     }
 
+    private async Task<string> RentasDelNegocioAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var hoy = DateTime.Today;
+        var anio = Entero(entrada, "anio") ?? hoy.Year;
+        var mes = Entero(entrada, "mes") ?? (anio == hoy.Year ? hoy.Month : 12);
+        var r = await _negocio.GetArrendamientosAsync(organizacionId, anio, mes);
+        foreach (var a in r.Arrendadores)
+        {
+            a.Operaciones = a.Operaciones.Take(8).ToList();
+        }
+
+        return JsonSerializer.Serialize(r, Json);
+    }
+
     private async Task<string> ArmarArchivoAsync(JsonElement entrada)
     {
         var archivo = await GenerarArchivoAsync(entrada);
@@ -1042,6 +1064,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 ClientesDelNegocio => await ClientesDelNegocioAsync(organizacionId, uso.Entrada),
                 BancosDelNegocio => await BancosDelNegocioAsync(organizacionId, uso.Entrada),
                 InventariosDelNegocio => await InventariosDelNegocioAsync(organizacionId, uso.Entrada),
+                RentasDelNegocio => await RentasDelNegocioAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),

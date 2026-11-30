@@ -61,7 +61,7 @@ export interface OperacionConProveedorDto {
   fecha: string;
   poliza: string;
   concepto: string;
-  tipo: 'compra' | 'pago' | 'otro';
+  tipo: 'compra' | 'pago' | 'venta' | 'cobro' | 'renta' | 'deposito' | 'otro';
   forma?: 'credito' | 'contado' | null;
   importe: number;
   total?: number | null;
@@ -148,6 +148,43 @@ export interface FichaDeClienteDto extends ClienteResumenDto {
   operaciones: OperacionConProveedorDto[];
   operacionesRecortadas: boolean;
   lista69B: ListaSatDto;
+  avisos: string[];
+}
+
+export interface ArrendamientosDto {
+  anio: number;
+  mes: number;
+  hayContabilidad: boolean;
+  esPersonaMoral: boolean;
+  rentaDelAnio: number;
+  rentaMensual: number;
+  arrendadores: ArrendadorDto[];
+  lista69B: ListaSatDto;
+  avisos: string[];
+}
+
+export interface ArrendadorDto {
+  rfc: string;
+  nombre: string;
+  personaFisica: boolean;
+  rentaDelAnio: number;
+  rentaVigente: number;
+  ultimoMes: string;
+  aumento?: number | null;
+  mesesSinRenta: string[];
+  ivaDelAnio: number;
+  retencionIsr: number;
+  retencionIva: number;
+  retencionIsrEsperada: number;
+  retencionIvaEsperada: number;
+  resico: boolean;
+  saldo: number;
+  deposito: number;
+  pagadoEnElAnio: number;
+  situacion69B?: string | null;
+  nivel69B?: string | null;
+  porMes: { periodo: string; renta: number }[];
+  operaciones: OperacionConProveedorDto[];
   avisos: string[];
 }
 
@@ -254,6 +291,10 @@ export class MiNegocioService {
 
   bancos(organizacionId: string, anio: number, mes: number): Observable<BancosDelNegocioDto> {
     return this.rest.request<void, BancosDelNegocioDto>({ method: 'GET', url: `${this.base}/bancos/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  arrendamientos(organizacionId: string, anio: number, mes: number): Observable<ArrendamientosDto> {
+    return this.rest.request<void, ArrendamientosDto>({ method: 'GET', url: `${this.base}/arrendamientos/${organizacionId}`, params: { anio, mes } }, this.api);
   }
 
   inventarios(organizacionId: string, anio: number, mes: number): Observable<InventariosDto> {

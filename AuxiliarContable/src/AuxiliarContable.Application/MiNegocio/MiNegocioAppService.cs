@@ -550,6 +550,96 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         return dto;
     }
 
+    // ------------------------------------------------------------------------------------------- arrendamientos
+
+    public async Task<ArrendamientosDto> GetArrendamientosAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
+        var polizas = libro.Movimientos.GroupBy(m => m.Poliza).Select(g => new AnalisisDeProveedores.PolizaDelLibro(g.First().Clave, g.Key)).ToList();
+        var calculos = AnalisisDeArrendamientos.Calcular(polizas, anio, mes, NombreDeCuenta, HojaContable.NombreDelTercero);
+        var rfcPropio = await RfcDelClienteAsync(organizacionId);
+        var dto = new ArrendamientosDto
+        {
+            Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, EsPersonaMoral = rfcPropio.Length == 12, Lista69B = Lista(),
+        };
+        var inicio = new DateOnly(anio, mes, 1).AddMonths(-11);
+        foreach (var c in calculos.Values.OrderByDescending(c => c.RentaDelAnio))
+        {
+            var vigente = AnalisisDeArrendamientos.Vigente(c);
+            var (isr, iva) = AnalisisDeArrendamientos.Esperado(c, dto.EsPersonaMoral);
+            var a = new ArrendadorDto
+            {
+                Rfc = c.Rfc, Nombre = c.Nombre.Length > 0 ? c.Nombre : c.Rfc, PersonaFisica = c.PersonaFisica, RentaDelAnio = c.RentaDelAnio,
+                RentaVigente = vigente?.Renta ?? 0, UltimoMes = vigente is { } v ? $"{v.Clave / 100}-{v.Clave % 100:00}" : "",
+                Aumento = AnalisisDeArrendamientos.Aumento(c, anio, mes), MesesSinRenta = AnalisisDeArrendamientos.MesesSinRenta(c, anio, mes),
+                IvaDelAnio = c.IvaDelAnio, RetencionIsr = c.RetencionIsr, RetencionIva = c.RetencionIva, RetencionIsrEsperada = isr,
+                RetencionIvaEsperada = iva, Resico = c.EsResico, Saldo = c.Saldo, Deposito = c.Deposito, PagadoEnElAnio = c.PagadoEnElAnio,
+                PorMes = c.RentaPorMes.Where(kv => kv.Key >= inicio.Year * 100 + inicio.Month)
+                    .Select(kv => new RentaDelMesDto { Periodo = $"{kv.Key / 100}-{kv.Key % 100:00}", Renta = Math.Round(kv.Value, 2) }).ToList(),
+                Operaciones = await OperacionesAsync(organizacionId,
+                    c.Operaciones.OrderByDescending(o => o.Fecha).ThenByDescending(o => o.P.Poliza.Numero).Take(24).ToList()),
+            };
+            if (_lista.Buscar(c.Rfc) is { } r)
+            {
+                a.Situacion69B = r.Situacion;
+                a.Nivel69B = ListaSat69B.Significado(r.Situacion).Nivel;
+            }
+
+            if (a.MesesSinRenta.Count > 0)
+            {
+                a.Avisos.Add($"No hay renta registrada en {string.Join(", ", a.MesesSinRenta)}: pide la factura de esos meses (sin CFDI la renta no se deduce ni se acredita su IVA).");
+            }
+
+            if (isr > 0 && a.RetencionIsr < isr - 1)
+            {
+                a.Avisos.Add($"Se retuvieron ${a.RetencionIsr:N2} de ISR y tocaban unos ${isr:N2} (10 % de la renta, art. 116 LISR; 1.25 % si el arrendador está en RESICO, art. 113-J): lo no retenido lo debe el negocio como responsable solidario (art. 26-I CFF).");
+            }
+
+            if (iva > 0 && a.RetencionIva < iva - 1)
+            {
+                a.Avisos.Add($"Se retuvieron ${a.RetencionIva:N2} de IVA y tocaban unos ${iva:N2} (dos terceras partes del IVA, art. 1-A LIVA y 3-I-c de su Reglamento).");
+            }
+
+            if (a.Aumento is > 10)
+            {
+                a.Avisos.Add($"La renta subió {a.Aumento:N1} % en el año: revisa que coincida con lo pactado en el contrato (muchos la ajustan con el INPC).");
+            }
+
+            if (a.Saldo > a.RentaVigente * 2 && a.RentaVigente > 0)
+            {
+                a.Avisos.Add($"Se le deben ${a.Saldo:N2}, más de dos meses de renta: revisa si hay pagos sin registrar.");
+            }
+
+            if (a.Nivel69B == "grave")
+            {
+                a.Avisos.Add("El arrendador está en la lista 69-B del SAT: sus facturas podrían no tener efectos fiscales.");
+            }
+
+            dto.Arrendadores.Add(a);
+        }
+
+        dto.RentaDelAnio = Math.Round(dto.Arrendadores.Sum(a => a.RentaDelAnio), 2);
+        dto.RentaMensual = Math.Round(dto.Arrendadores.Where(a => string.CompareOrdinal(a.UltimoMes, $"{inicio:yyyy-MM}") >= 0).Sum(a => a.RentaVigente), 2);
+        dto.Avisos.AddRange(libro.Avisos);
+        if (dto.HayContabilidad && dto.Arrendadores.Count == 0)
+        {
+            dto.Avisos.Add("No hay rentas registradas (cuentas de arrendamiento con el RFC del arrendador): si el local es propio o prestado, es normal.");
+        }
+
+        return dto;
+    }
+
+    /// <summary>El nombre de la cuenta en el código agrupador: la cuenta, su subcuenta de dos niveles o su rubro.</summary>
+    private static string NombreDeCuenta(string cuenta)
+    {
+        var partes = cuenta.Split('.');
+        return HojaContable.DelCatalogo(cuenta)?.Nombre
+               ?? (partes.Length > 2 ? HojaContable.DelCatalogo($"{partes[0]}.{partes[1]}")?.Nombre : null)
+               ?? HojaContable.DelCatalogo(HojaContable.Rubro(cuenta))?.Nombre ?? "";
+    }
+
     // ------------------------------------------------------------------------------------------- precios
 
     public async Task<PreciosDto> GetPreciosAsync(Guid organizacionId, int anio, int mes, string? rfc, string? lado = null)

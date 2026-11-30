@@ -45,6 +45,72 @@ public interface IMiNegocioAppService : IApplicationService
     /// CFDI, los productos que compra y vende con su margen y los de lento movimiento.
     /// </summary>
     Task<InventariosDto> GetInventariosAsync(Guid organizacionId, int anio, int mes);
+
+    /// <summary>
+    /// Las rentas: cada arrendador con lo que se le paga al mes, cuánto subió, los meses sin renta registrada, las
+    /// retenciones de ISR e IVA hechas contra las que tocan (persona moral que le paga a persona física), lo que se le
+    /// debe, el depósito en garantía, su situación en la lista 69-B y sus pólizas.
+    /// </summary>
+    Task<ArrendamientosDto> GetArrendamientosAsync(Guid organizacionId, int anio, int mes);
+}
+
+public class ArrendamientosDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool HayContabilidad { get; set; }
+
+    /// <summary>El RFC del negocio es de persona moral (12 caracteres): retiene ISR e IVA a arrendadores personas físicas.</summary>
+    public bool EsPersonaMoral { get; set; }
+
+    public decimal RentaDelAnio { get; set; }
+
+    /// <summary>La suma de la renta vigente de cada arrendador.</summary>
+    public decimal RentaMensual { get; set; }
+
+    public List<ArrendadorDto> Arrendadores { get; set; } = [];
+    public ListaSatDto Lista69B { get; set; } = new();
+    public List<string> Avisos { get; set; } = [];
+}
+
+public class ArrendadorDto
+{
+    public string Rfc { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public bool PersonaFisica { get; set; }
+    public decimal RentaDelAnio { get; set; }
+    public decimal RentaVigente { get; set; }
+
+    /// <summary>El mes (AAAA-MM) de la última renta registrada.</summary>
+    public string UltimoMes { get; set; } = "";
+
+    /// <summary>Cuánto subió la renta en los doce meses, en %.</summary>
+    public decimal? Aumento { get; set; }
+
+    public List<string> MesesSinRenta { get; set; } = [];
+    public decimal IvaDelAnio { get; set; }
+    public decimal RetencionIsr { get; set; }
+    public decimal RetencionIva { get; set; }
+    public decimal RetencionIsrEsperada { get; set; }
+    public decimal RetencionIvaEsperada { get; set; }
+
+    /// <summary>La retención de ISR corresponde a RESICO (1.25 %).</summary>
+    public bool Resico { get; set; }
+
+    public decimal Saldo { get; set; }
+    public decimal Deposito { get; set; }
+    public decimal PagadoEnElAnio { get; set; }
+    public string? Situacion69B { get; set; }
+    public string? Nivel69B { get; set; }
+    public List<RentaDelMesDto> PorMes { get; set; } = [];
+    public List<OperacionConProveedorDto> Operaciones { get; set; } = [];
+    public List<string> Avisos { get; set; } = [];
+}
+
+public class RentaDelMesDto
+{
+    public string Periodo { get; set; } = "";
+    public decimal Renta { get; set; }
 }
 
 public class InventariosDto

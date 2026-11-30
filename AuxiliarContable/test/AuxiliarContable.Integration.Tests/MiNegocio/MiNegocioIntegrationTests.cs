@@ -185,6 +185,11 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         var otro = await CrearOrganizacionAsync("Otra tienda");
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetBalanceAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetInventariosAsync(otro, Dia.Year, Dia.Month)));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(otro, Dia.Year, Dia.Month)));
+        // Sin rentas registradas, la lista viene vacía y lo explica
+        var rentas = await ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(_cliente, Dia.Year, Dia.Month));
+        rentas.Arrendadores.ShouldBeEmpty();
+        rentas.Avisos.ShouldContain(x => x.Contains("No hay rentas"));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetProveedorAsync(_cliente, Dia.Year, Dia.Month, "ZZZ010101ZZZ")));
     }
 }
