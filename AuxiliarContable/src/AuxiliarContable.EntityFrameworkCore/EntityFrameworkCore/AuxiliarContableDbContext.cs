@@ -319,6 +319,7 @@ public class AuxiliarContableDbContext :
             b.Property(x => x.EmisorRfc).HasMaxLength(13);
             b.Property(x => x.EmisorNombre).HasMaxLength(Proveedores.RenglonDeCfdi.MaxNombre);
             b.Property(x => x.ReceptorRfc).HasMaxLength(13);
+            b.Property(x => x.ReceptorNombre).HasMaxLength(Proveedores.RenglonDeCfdi.MaxNombre);
             b.Property(x => x.Moneda).HasMaxLength(5);
             b.Property(x => x.ClaveProdServ).HasMaxLength(10);
             b.Property(x => x.ClaveUnidad).HasMaxLength(5);

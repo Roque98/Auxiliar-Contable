@@ -234,13 +234,132 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         return dto;
     }
 
+    // ------------------------------------------------------------------------------------------- clientes
+
+    public async Task<ClientesDto> GetClientesAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var (libro, calculos) = await CalcularClientesAsync(organizacionId, anio, mes);
+        var total = calculos.Values.Sum(c => c.VentasDelAnio);
+        var dto = new ClientesDto
+        {
+            Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, VentasDelAnio = Math.Round(total, 2),
+            SaldoTotal = Math.Round(calculos.Values.Sum(c => c.Saldo), 2), Lista69B = Lista(),
+            Clientes = calculos.Values.Select(c => ResumenDeCliente(new ClienteResumenDto(), c, total, anio, mes))
+                .OrderByDescending(c => c.VentasDelAnio).ThenByDescending(c => c.Saldo).ToList(),
+        };
+        dto.Vencido = Math.Round(dto.Clientes.Sum(c => c.Vencido), 2);
+        dto.Avisos.AddRange(libro.Avisos);
+        if (dto.Vencido > 0)
+        {
+            dto.Avisos.Add($"Hay ${dto.Vencido:N2} con más de 90 días sin cobrar: revisa la cobranza y, si ya es incobrable, cómo deducirlo (art. 27-XV LISR) y reconocerlo (NIF C-3).");
+        }
+
+        return dto;
+    }
+
+    public async Task<FichaDeClienteDto> GetClienteAsync(Guid organizacionId, int anio, int mes, string rfc)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        rfc = (rfc ?? "").Trim().ToUpperInvariant();
+        var (libro, calculos) = await CalcularClientesAsync(organizacionId, anio, mes);
+        if (!calculos.TryGetValue(rfc, out var c))
+        {
+            throw new EntityNotFoundException(typeof(FichaDeClienteDto), rfc);
+        }
+
+        var total = calculos.Values.Sum(x => x.VentasDelAnio);
+        var dto = ResumenDeCliente(new FichaDeClienteDto { Anio = anio, Mes = mes }, c, total, anio, mes);
+        var orden = calculos.Values.OrderByDescending(x => x.VentasDelAnio).Select(x => x.Rfc).ToList();
+        dto.Lugar = orden.IndexOf(rfc) + 1;
+        dto.DeCuantos = orden.Count;
+        dto.VentasACredito = Math.Round(c.ACreditoDelAnio, 2);
+        dto.VentasDeContado = Math.Round(c.DeContadoDelAnio, 2);
+        dto.CobradoEnElAnio = Math.Round(c.CobradoEnElAnio, 2);
+        dto.Lista69B = Lista();
+        if (dto.Situacion69B is { } s)
+        {
+            dto.Explicacion69B = ListaSat69B.Significado(s).Explicacion;
+        }
+
+        dto.Antiguedad = AnalisisDeClientes.Antiguedad(c, anio, mes).Select(t => new TramoDeAntiguedadDto { Tramo = t.Tramo, Importe = t.Importe }).ToList();
+        dto.PorMes = c.PorMes.Select(kv => new ComprasDelMesDto
+        {
+            Periodo = $"{kv.Key / 100}-{kv.Key % 100:00}", Compras = Math.Round(kv.Value.Ventas, 2), Pagos = Math.Round(kv.Value.Cobros, 2),
+        }).ToList();
+        var recientes = c.Operaciones.OrderByDescending(o => o.Fecha).ThenByDescending(o => o.P.Poliza.Numero).ToList();
+        dto.OperacionesRecortadas = recientes.Count > MaxOperaciones;
+        dto.Operaciones = await OperacionesAsync(organizacionId, recientes.Take(MaxOperaciones).ToList());
+        dto.Avisos.AddRange(libro.Avisos);
+        if (c.Saldo < 0)
+        {
+            dto.Avisos.Add("El saldo es a su favor: te pagó más de lo facturado (anticipo, pago duplicado o factura que falta).");
+        }
+
+        if (dto.Vencido > 0)
+        {
+            dto.Avisos.Add("Tiene saldo con más de 90 días: llámale, documenta la gestión de cobro (correos, estados de cuenta) y, si no se recupera, revisa la deducción por incobrable (art. 27-XV LISR).");
+        }
+
+        return dto;
+    }
+
+    private async Task<(HojaContable.Libro Libro, Dictionary<string, AnalisisDeClientes.Calculo> Calculos)> CalcularClientesAsync(Guid organizacionId, int anio, int mes)
+    {
+        var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
+        var polizas = libro.Movimientos.GroupBy(m => m.Poliza).Select(g => new AnalisisDeProveedores.PolizaDelLibro(g.First().Clave, g.Key));
+        return (libro, AnalisisDeClientes.Calcular(polizas, anio, mes, HojaContable.NombreDelTercero));
+    }
+
+    private T ResumenDeCliente<T>(T dto, AnalisisDeClientes.Calculo c, decimal total, int anio, int mes) where T : ClienteResumenDto
+    {
+        dto.Rfc = c.Rfc;
+        dto.PublicoEnGeneral = c.Rfc is "XAXX010101000" or "XEXX010101000";
+        dto.Nombre = dto.PublicoEnGeneral ? (c.Rfc == "XEXX010101000" ? "Público en general (extranjero)" : "Público en general (ventas de mostrador)")
+            : c.Nombre.Length > 0 ? c.Nombre : c.Rfc;
+        dto.VentasDelAnio = c.VentasDelAnio;
+        dto.Saldo = c.Saldo;
+        dto.Concentracion = total == 0 ? 0 : Math.Round(c.VentasDelAnio / total * 100, 1);
+        dto.DiasPromedioDeCobro = c.DiasPromedioDeCobro;
+        dto.PorcentajeACredito = c.PorcentajeACredito;
+        dto.Vencido = AnalisisDeClientes.Antiguedad(c, anio, mes).Last().Importe;
+        if (!dto.PublicoEnGeneral && _lista.Buscar(c.Rfc) is { } r)
+        {
+            dto.Situacion69B = r.Situacion;
+            dto.Nivel69B = ListaSat69B.Significado(r.Situacion).Nivel;
+        }
+
+        return dto;
+    }
+
+    /// <summary>Las operaciones con su archivo de origen (por UUID).</summary>
+    private async Task<List<OperacionConProveedorDto>> OperacionesAsync(Guid organizacionId, List<AnalisisDeProveedores.OperacionCalculada> operaciones)
+    {
+        var uuids = operaciones.Select(o => o.P.Poliza.Uuid?.ToUpperInvariant()).Where(u => !string.IsNullOrEmpty(u)).Distinct().ToList();
+        var docs = uuids.Count == 0
+            ? []
+            : await _ejecutor.ToListAsync((await _documentos.GetQueryableAsync())
+                .Where(d => d.OrganizacionId == organizacionId && d.Uuid != null && uuids.Contains(d.Uuid))
+                .Select(d => new { d.Uuid, d.NombreOriginal }));
+        var porUuid = docs.GroupBy(d => d.Uuid!).ToDictionary(g => g.Key, g => g.First().NombreOriginal);
+        return operaciones.Select(o => new OperacionConProveedorDto
+        {
+            Fecha = o.Fecha.ToString("yyyy-MM-dd"), Poliza = $"{o.P.Poliza.Tipo} {o.P.Poliza.Numero}", Concepto = o.P.Poliza.Concepto,
+            Tipo = o.Tipo, Forma = o.Forma, Importe = Math.Round(o.Importe, 2), Total = o.P.Poliza.Total, Uuid = o.P.Poliza.Uuid,
+            Archivo = o.P.Poliza.Uuid is { } u && porUuid.TryGetValue(u.ToUpperInvariant(), out var a) ? a : null,
+        }).ToList();
+    }
+
     // ------------------------------------------------------------------------------------------- precios
 
-    public async Task<PreciosDto> GetPreciosAsync(Guid organizacionId, int anio, int mes, string? rfc)
+    public async Task<PreciosDto> GetPreciosAsync(Guid organizacionId, int anio, int mes, string? rfc, string? lado = null)
     {
         await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         Validar(anio, mes);
         rfc = string.IsNullOrWhiteSpace(rfc) ? null : rfc.Trim().ToUpperInvariant();
+        var ventas = string.Equals(lado, "ventas", StringComparison.OrdinalIgnoreCase);
         // Lo que haya entrado y el vigilante aún no lea, se lee ya (para este cliente)
         await _lector.LeerPendientesAsync(organizacionId, 2000);
 
@@ -249,31 +368,36 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         var dto = new PreciosDto
         {
             Anio = anio, Mes = mes, Desde = desde.ToString("yyyy-MM-dd"), Hasta = hasta.ToString("yyyy-MM-dd"), Rfc = rfc,
-            MinimoDeClientes = AnalisisDePrecios.MinimoDeClientes,
+            Lado = ventas ? "ventas" : "compras", MinimoDeClientes = AnalisisDePrecios.MinimoDeClientes,
         };
 
-        var propias = await LineasAsync(r => r.OrganizacionId == organizacionId, desde, hasta);
+        // Compras: él es el receptor y la contraparte es el emisor (proveedor). Ventas: al revés (la contraparte es su cliente).
         var rfcCliente = await RfcDelClienteAsync(organizacionId);
-        var compras = propias.Where(l => l.Receptor == rfcCliente).Select(l => l.Linea).ToList();
-        dto.HayRenglones = compras.Count > 0;
+        var propias = (await FilasAsync(r => r.OrganizacionId == organizacionId, desde, hasta))
+            .Where(f => (ventas ? f.EmisorRfc : f.ReceptorRfc) == rfcCliente).Select(f => ALinea(f, ventas)).ToList();
+        dto.HayRenglones = propias.Count > 0;
         if (!dto.HayRenglones)
         {
-            dto.Avisos.Add("No hay conceptos de facturas recibidas en los últimos doce meses: los precios salen de los XML de las facturas de compra.");
+            dto.Avisos.Add(ventas
+                ? "No hay conceptos de facturas emitidas en los últimos doce meses: los precios salen de los XML de las facturas de venta."
+                : "No hay conceptos de facturas recibidas en los últimos doce meses: los precios salen de los XML de las facturas de compra.");
             return dto;
         }
 
-        // Lo que pagan otros clientes por las mismas claves (solo sus compras: el RFC que más aparece en sus facturas es el suyo)
-        var claves = compras.Select(l => l.Clave).Distinct().ToList();
-        var deOtros = await LineasAsync(r => r.OrganizacionId != organizacionId && claves.Contains(r.ClaveProdServ), desde, hasta);
+        // La referencia: lo mismo de otros clientes del despacho (sus compras o sus ventas: el RFC que más aparece en sus
+        // facturas es el suyo). Solo números, nunca quiénes.
+        var claves = propias.Select(l => l.Clave).Distinct().ToList();
+        var deOtros = await FilasAsync(r => r.OrganizacionId != organizacionId && claves.Contains(r.ClaveProdServ), desde, hasta);
         var principales = new Dictionary<Guid, string>();
-        foreach (var org in deOtros.Select(l => l.Linea.Organizacion).Distinct())
+        foreach (var org in deOtros.Select(f => f.Organizacion).Distinct())
         {
             principales[org] = await RfcPrincipalAsync(org);
         }
 
-        var comprasDeOtros = deOtros.Where(l => principales.GetValueOrDefault(l.Linea.Organizacion) == l.Receptor).Select(l => l.Linea).ToList();
+        var lineasDeOtros = deOtros.Where(f => principales.GetValueOrDefault(f.Organizacion) == (ventas ? f.EmisorRfc : f.ReceptorRfc))
+            .Select(f => ALinea(f, ventas)).ToList();
 
-        var productos = AnalisisDePrecios.Calcular(compras, comprasDeOtros);
+        var productos = AnalisisDePrecios.Calcular(propias, lineasDeOtros);
         if (rfc != null)
         {
             productos = productos.Where(p => p.Proveedores.Any(x => x.Rfc == rfc)).ToList();
@@ -286,8 +410,9 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             Promedio = p.Promedio, Minimo = p.Minimo, Maximo = p.Maximo, Primero = p.Primero, Ultimo = p.Ultimo,
             PrimeraFecha = p.PrimeraFecha.ToString("yyyy-MM-dd"), UltimaFecha = p.UltimaFecha.ToString("yyyy-MM-dd"),
             Variacion = p.Primero == 0 ? 0 : Math.Round((p.Ultimo - p.Primero) / p.Primero * 100, 1),
-            AhorroPosible = p.AhorroPosible,
-            Proveedores = p.Proveedores.Select((x, i) => new PrecioDeProveedorDto
+            // En ventas no hay «ahorro»: el más barato es el cliente al que le vende más barato
+            AhorroPosible = ventas ? 0 : p.AhorroPosible,
+            Proveedores = (ventas ? p.Proveedores.AsEnumerable().Reverse() : p.Proveedores).Select((x, i) => new PrecioDeProveedorDto
             {
                 Rfc = x.Rfc, Nombre = x.Nombre, Cantidad = x.Cantidad, Total = x.Total, Promedio = x.Promedio, Ultimo = x.Ultimo,
                 UltimaFecha = x.UltimaFecha.ToString("yyyy-MM-dd"), ElMejor = i == 0 && p.Proveedores.Count > 1,
@@ -303,16 +428,21 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         dto.AhorroPosible = Math.Round(dto.Productos.Sum(p => p.AhorroPosible), 2);
         if (dto.Productos.All(p => p.Referencia == null))
         {
-            dto.Avisos.Add($"Todavía no hay al menos {AnalisisDePrecios.MinimoDeClientes} clientes del despacho que compren estos productos: la referencia anónima aparecerá cuando los haya.");
+            dto.Avisos.Add($"Todavía no hay al menos {AnalisisDePrecios.MinimoDeClientes} clientes del despacho que {(ventas ? "vendan" : "compren")} estos productos: la referencia anónima aparecerá cuando los haya.");
         }
 
         return dto;
     }
 
-    private sealed record LineaConReceptor(AnalisisDePrecios.Linea Linea, string Receptor);
+    private sealed record Fila(Guid Organizacion, string EmisorRfc, string EmisorNombre, string ReceptorRfc, string ReceptorNombre, DateOnly Fecha,
+        string Clave, string ClaveUnidad, string Unidad, string Descripcion, decimal Cantidad, decimal Precio);
+
+    /// <summary>El renglón visto desde el cliente: en compras la contraparte es el emisor; en ventas, el receptor.</summary>
+    private static AnalisisDePrecios.Linea ALinea(Fila f, bool ventas) => new(f.Organizacion, ventas ? f.ReceptorRfc : f.EmisorRfc,
+        ventas ? f.ReceptorNombre : f.EmisorNombre, f.Fecha, f.Clave, f.ClaveUnidad, f.Unidad, f.Descripcion, f.Cantidad, f.Precio);
 
     /// <summary>Los conceptos de ingreso (I) del periodo, de facturas vigentes y no borradas.</summary>
-    private async Task<List<LineaConReceptor>> LineasAsync(System.Linq.Expressions.Expression<Func<RenglonDeCfdi, bool>> filtro, DateOnly desde, DateOnly hasta)
+    private async Task<List<Fila>> FilasAsync(System.Linq.Expressions.Expression<Func<RenglonDeCfdi, bool>> filtro, DateOnly desde, DateOnly hasta)
     {
         var docs = await _documentos.GetQueryableAsync();
         var q = from r in (await _renglones.GetQueryableAsync()).Where(filtro)
@@ -320,12 +450,12 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
                 where r.Fecha >= desde && r.Fecha <= hasta && r.TipoDeComprobante == "I" && (d.EstatusSat == null || d.EstatusSat != "Cancelado")
                 select new
                 {
-                    r.OrganizacionId, r.EmisorRfc, r.EmisorNombre, r.ReceptorRfc, r.Fecha, r.ClaveProdServ, r.ClaveUnidad, r.Unidad, r.Descripcion,
-                    r.Cantidad, r.Importe, r.Descuento, r.TipoDeCambio,
+                    r.OrganizacionId, r.EmisorRfc, r.EmisorNombre, r.ReceptorRfc, r.ReceptorNombre, r.Fecha, r.ClaveProdServ, r.ClaveUnidad, r.Unidad,
+                    r.Descripcion, r.Cantidad, r.Importe, r.Descuento, r.TipoDeCambio,
                 };
         var filas = await _ejecutor.ToListAsync(q.Take(100_000));
-        return filas.Select(f => new LineaConReceptor(new AnalisisDePrecios.Linea(f.OrganizacionId, f.EmisorRfc, f.EmisorNombre, f.Fecha, f.ClaveProdServ,
-            f.ClaveUnidad, f.Unidad, f.Descripcion, f.Cantidad, f.Cantidad == 0 ? 0 : (f.Importe - f.Descuento) / f.Cantidad * f.TipoDeCambio), f.ReceptorRfc)).ToList();
+        return filas.Select(f => new Fila(f.OrganizacionId, f.EmisorRfc, f.EmisorNombre, f.ReceptorRfc, f.ReceptorNombre, f.Fecha, f.ClaveProdServ,
+            f.ClaveUnidad, f.Unidad, f.Descripcion, f.Cantidad, f.Cantidad == 0 ? 0 : (f.Importe - f.Descuento) / f.Cantidad * f.TipoDeCambio)).ToList();
     }
 
     /// <summary>El RFC del perfil del cliente; si no lo tiene, el que más aparece en sus facturas (es él).</summary>

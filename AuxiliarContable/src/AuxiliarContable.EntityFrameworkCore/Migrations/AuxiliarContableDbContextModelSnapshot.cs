@@ -3019,6 +3019,11 @@ namespace AuxiliarContable.Migrations
                     b.Property<Guid>("OrganizacionId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ReceptorNombre")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
                     b.Property<string>("ReceptorRfc")
                         .IsRequired()
                         .HasMaxLength(13)

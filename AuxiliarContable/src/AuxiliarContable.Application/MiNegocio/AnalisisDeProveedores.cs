@@ -61,7 +61,9 @@ public static class AnalisisDeProveedores
     public static string? TipoDeCuenta(string cuenta)
     {
         var r = cuenta.Split('.')[0];
-        if (r.Length < 3 || r is "101" or "102" or "103" or "118" or "119" or "201" or "202" or "205" or "206" || r.StartsWith('2'))
+        // Dinero, cuentas por cobrar (clientes, deudores), impuestos a favor y pasivos no son «lo comprado»
+        if (r.Length < 3 || r.StartsWith('2') || (string.CompareOrdinal(r, "101") >= 0 && string.CompareOrdinal(r, "114") <= 0)
+            || r is "118" or "119")
         {
             return null;
         }
@@ -115,7 +117,9 @@ public static class AnalisisDeProveedores
             var salidaDeDinero = movs.Where(m => EsDinero(m.Cuenta)).Sum(m => m.Haber);
             c.Saldo += abonoAProveedores - cargoAProveedores;
 
-            var comprado = movs.Where(m => m.Debe > 0 && TipoDeCuenta(m.Cuenta) != null).ToList();
+            // Una venta (abona a ingresos) no es compra aunque cargue a otra cuenta
+            var esVenta = movs.Any(m => m.Haber > 0 && m.Cuenta.StartsWith('4'));
+            var comprado = esVenta ? [] : movs.Where(m => m.Debe > 0 && TipoDeCuenta(m.Cuenta) != null).ToList();
             if (comprado.Count > 0 && !p.Poliza.Concepto.StartsWith("Pago ·", StringComparison.Ordinal))
             {
                 var importe = comprado.Sum(m => m.Debe);
