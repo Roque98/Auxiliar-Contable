@@ -7,9 +7,9 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { BalanceGeneralDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
+import { BalanceGeneralDto, BancosDelNegocioDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
 
-type Pestana = 'balance' | 'proveedores' | 'clientes' | 'precios';
+type Pestana = 'balance' | 'bancos' | 'proveedores' | 'clientes' | 'precios';
 
 /** Un paso de la bajada: una cuenta, un proveedor o una factura. */
 type Nivel =
@@ -50,6 +50,9 @@ export class MiNegocioComponent implements OnInit {
   readonly proveedores = signal<ProveedoresDto | null>(null);
   readonly precios = signal<PreciosDto | null>(null);
   readonly clientesDelNegocio = signal<ClientesDto | null>(null);
+  readonly bancos = signal<BancosDelNegocioDto | null>(null);
+  /** Para las barras del flujo: el mes con más entradas o salidas es el 100 %. */
+  readonly maximoDelFlujo = computed(() => Math.max(1, ...(this.bancos()?.porMes ?? []).map(m => Math.max(m.entradas, m.salidas))));
   readonly lado = signal<'compras' | 'ventas'>('compras');
   readonly niveles = signal<Nivel[]>([]);
   readonly nivel = computed(() => this.niveles().at(-1) ?? null);
@@ -73,7 +76,7 @@ export class MiNegocioComponent implements OnInit {
       this.mes = mes;
     }
     const vista = q.get('vista');
-    if (vista === 'proveedores' || vista === 'precios' || vista === 'clientes') {
+    if (vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos') {
       this.pestana.set(vista);
     }
     this.perfiles.clientes().subscribe({
@@ -123,6 +126,8 @@ export class MiNegocioComponent implements OnInit {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
     } else if (this.pestana() === 'precios') {
       this.api.precios(id, this.anio, this.mes, null, this.lado()).subscribe({ next: p => { this.precios.set(p); listo(); }, error: fallo });
+    } else if (this.pestana() === 'bancos') {
+      this.api.bancos(id, this.anio, this.mes).subscribe({ next: x => { this.bancos.set(x); listo(); }, error: fallo });
     } else if (this.pestana() === 'clientes') {
       this.api.clientes(id, this.anio, this.mes).subscribe({ next: c => { this.clientesDelNegocio.set(c); listo(); }, error: fallo });
     } else {
@@ -224,6 +229,10 @@ export class MiNegocioComponent implements OnInit {
 
   nombreDelMes(m: number): string {
     return MESES[m - 1]?.toLowerCase() ?? '';
+  }
+
+  anchoDelFlujo(importe: number): number {
+    return Math.round((importe / this.maximoDelFlujo()) * 100);
   }
 
   /** Para la barra de un mes: % del mes con más movimiento. */

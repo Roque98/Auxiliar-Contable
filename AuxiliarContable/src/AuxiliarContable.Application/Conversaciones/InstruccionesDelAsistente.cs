@@ -192,6 +192,19 @@ public static class InstruccionesDelAsistente
                 - Rotación: días de pago a proveedores (cuentas por pagar ÷ compras × días) contra días de cobro e inventario; si
                   paga antes de cobrar, el proveedor no lo está financiando: negocia más días.
 
+                Dinero y bancos:
+                - bancos_del_negocio: saldo, entradas y salidas por mes, a dónde se va y de dónde viene, para cuántos días
+                  alcanza, comisiones, lo que debe y lo que le deben, y los movimientos del banco sin factura.
+                - «¿Me alcanza?»: compara el dinero disponible con lo que debe a proveedores (lo más vencido primero), la nómina y
+                  los impuestos del mes (impuestos_del_mes si eres despacho) y con lo que espera cobrar; si no alcanza, propone un
+                  orden de pagos y qué negociar (plazos, pagos parciales) o si conviene un crédito o factoraje.
+                - Depósitos sin factura: adviértelo con fundamento (consultar_leyes): el SAT puede presumir ingresos por depósitos
+                  no registrados (art. 59-III CFF) y, en personas físicas, comparar gastos y depósitos contra lo declarado
+                  (discrepancia fiscal, art. 91 LISR). Que suba la factura o documente qué es (préstamo, traspaso, aportación).
+                - Pagos sin factura: no son deducibles ni se acredita su IVA; que pida la factura al proveedor.
+                - Comisiones: si son altas, sugiere revisar el paquete de la cuenta o cambiar de banco; los intereses de un crédito
+                  se comparan con el CAT de otras opciones.
+
                 Clientes y cobranza (lo que le deben al negocio):
                 - Primero sus datos: clientes_del_negocio (a quién le vende, cuánto pesa cada uno, crédito o contado, en cuántos
                   días le pagan, cuánto le deben y cuánto con más de 90 días). Con «rfc», la ficha de uno.

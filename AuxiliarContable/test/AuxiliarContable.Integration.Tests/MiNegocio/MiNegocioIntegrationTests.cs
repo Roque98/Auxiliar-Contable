@@ -118,6 +118,13 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         (c.Rfc, c.Nombre, c.VentasDelAnio, c.Saldo, c.PorcentajeACredito, c.Concentracion).ShouldBe(("BBB010101BBB", "Cliente de prueba", 20000m, 0m, 0m, 100m));
         var fichaCliente = await ComoAsync(Usuario, () => _negocio.GetClienteAsync(_cliente, Dia.Year, Dia.Month, "BBB010101BBB"));
         fichaCliente.Operaciones.ShouldHaveSingleItem().Tipo.ShouldBe("venta");
+
+        var bancos = await ComoAsync(Usuario, () => _negocio.GetBancosAsync(_cliente, Dia.Year, Dia.Month));
+        (bancos.Saldo, bancos.SaldoBancos, bancos.PorPagar).ShouldBe((67400m, 67400m, 5800m));
+        bancos.Entradas.ShouldHaveSingleItem().Concepto.ShouldBe("Ventas de contado");
+        bancos.Salidas.ShouldHaveSingleItem().Importe.ShouldBe(5800m);
+        bancos.MesConciliado.ShouldBeNull();
+        bancos.Avisos.ShouldContain(a => a.Contains("estados de cuenta"));
     }
 
     private const string RfcCliente = "TMN010101AB1";

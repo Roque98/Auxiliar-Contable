@@ -151,6 +151,31 @@ export interface FichaDeClienteDto extends ClienteResumenDto {
   avisos: string[];
 }
 
+export interface BancosDelNegocioDto {
+  anio: number;
+  mes: number;
+  hayContabilidad: boolean;
+  saldo: number;
+  saldoCaja: number;
+  saldoBancos: number;
+  gastoDiario: number;
+  diasDeEfectivo?: number | null;
+  comisiones: number;
+  intereses: number;
+  porPagar: number;
+  porPagarVencido: number;
+  porCobrar: number;
+  porCobrarVencido: number;
+  porMes: { periodo: string; entradas: number; salidas: number; saldo: number }[];
+  salidas: { concepto: string; importe: number; porcentaje: number }[];
+  entradas: { concepto: string; importe: number; porcentaje: number }[];
+  mesConciliado?: string | null;
+  conciliadaUtc?: string | null;
+  cuentas: { banco: string; cuenta: string; tipo: string; periodo?: string | null; saldoFinal?: number | null; cuadra: boolean; movimientos: number; conciliados: number; sinFactura: number; importeSinFactura: number }[];
+  sinFactura: { fecha?: string | null; banco: string; concepto: string; contraparte: string; importe: number; entrada: boolean }[];
+  avisos: string[];
+}
+
 export interface PreciosDto {
   lado: 'compras' | 'ventas';
   anio: number;
@@ -179,6 +204,10 @@ export class MiNegocioService {
 
   proveedores(organizacionId: string, anio: number, mes: number): Observable<ProveedoresDto> {
     return this.rest.request<void, ProveedoresDto>({ method: 'GET', url: `${this.base}/proveedores/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  bancos(organizacionId: string, anio: number, mes: number): Observable<BancosDelNegocioDto> {
+    return this.rest.request<void, BancosDelNegocioDto>({ method: 'GET', url: `${this.base}/bancos/${organizacionId}`, params: { anio, mes } }, this.api);
   }
 
   clientes(organizacionId: string, anio: number, mes: number): Observable<ClientesDto> {
