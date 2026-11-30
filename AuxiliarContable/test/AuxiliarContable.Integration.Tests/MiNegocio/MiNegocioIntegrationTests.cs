@@ -173,6 +173,13 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         await ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(_cliente, new TextoDeNotaDto { Anio = Dia.Year, Clave = "actividad", Texto = "" }));
         (await ComoAsync(Usuario, () => _negocio.GetNotasAsync(_cliente, Dia.Year, Dia.Month))).Faltan.ShouldBe(n.Faltan - 1);
         await Should.ThrowAsync<Volo.Abp.UserFriendlyException>(() => ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(_cliente, new TextoDeNotaDto { Anio = Dia.Year, Clave = "no vale!", Texto = "x" })));
+
+        // El paquete para entregar, en PDF y en Word
+        var pdf = await ComoAsync(Usuario, () => _negocio.GetPaqueteAsync(_cliente, Dia.Year, Dia.Month, "pdf"));
+        (pdf.ContentType, pdf.FileName!.EndsWith(".pdf")).ShouldBe(("application/pdf", true));
+        pdf.ContentLength.ShouldNotBeNull().ShouldBeGreaterThan(1000);
+        (await ComoAsync(Usuario, () => _negocio.GetPaqueteAsync(_cliente, Dia.Year, Dia.Month, "word"))).FileName!.ShouldEndWith(".docx");
+        await Should.ThrowAsync<Volo.Abp.UserFriendlyException>(() => ComoAsync(Usuario, () => _negocio.GetPaqueteAsync(_cliente, Dia.Year, Dia.Month, "excel")));
     }
 
     [Fact]
@@ -283,6 +290,7 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetFlujosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetCapitalAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetNotasAsync(otro, Dia.Year, Dia.Month)));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetPaqueteAsync(otro, Dia.Year, Dia.Month, "pdf")));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(otro, new TextoDeNotaDto { Anio = Dia.Year, Clave = "actividad", Texto = "x" })));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetInventariosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(otro, Dia.Year, Dia.Month)));

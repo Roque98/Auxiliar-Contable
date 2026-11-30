@@ -287,6 +287,13 @@
       <p class="mn-nota">Notas a los estados financieros al cierre de {{ nombreDelMes(n.mes) }} {{ n.anio }}@if (n.anteriorDelBalance) {, con el comparativo contra {{ n.anteriorDelBalance }}}@if (n.anteriorDelPeriodo) { y {{ n.anteriorDelPeriodo }}}.
         Salen de tus cuatro estados. Lo marcado «Por completar» lo escribe el despacho, porque la contabilidad no lo sabe; queda guardado y lo que no cambia de un año a otro pasa al siguiente ejercicio.
         @if (n.faltan) { <strong>Faltan {{ n.faltan }} por completar.</strong> } @else { <strong>No falta nada por completar.</strong> }</p>
+      <div class="mn-barra">
+        <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" [disabled]="!!bajando()" (click)="descargarPaquete('pdf')">
+          <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> {{ bajando() === 'pdf' ? 'Armando…' : 'Descargar PDF' }}</button>
+        <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" [disabled]="!!bajando()" (click)="descargarPaquete('word')">
+          <i class="bi bi-file-earmark-word" aria-hidden="true"></i> {{ bajando() === 'word' ? 'Armando…' : 'Descargar Word' }}</button>
+      </div>
+      <p class="mn-nota">Los cuatro estados (cada uno en su hoja, con su comparativo) y estas notas, listos para entregar o para firmar. Lo que falte sale marcado «POR COMPLETAR»: complétalo antes de entregar.</p>
       @if (n.porRevisar.length) {
         <section class="ig-panel mn-seccion">
           <h3 class="mn-subtitulo">Antes de entregar, revisa</h3>

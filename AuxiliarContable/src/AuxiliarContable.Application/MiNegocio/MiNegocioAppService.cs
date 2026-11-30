@@ -33,13 +33,16 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private readonly IRepository<Contabilidad.ConciliacionBancaria, Guid> _conciliaciones;
     private readonly IRepository<DeclaracionDeRentas, Guid> _declaraciones;
     private readonly IRepository<TextoDeNota, Guid> _textos;
+    private readonly IRepository<Organizacion, Guid> _organizaciones;
 
     public const int MaxProductos = 200;
 
     public MiNegocioAppService(Autorizador autorizador, HojaContable hoja, ListaSat69B lista, IRepository<Documento, Guid> documentos,
         IAsyncQueryableExecuter ejecutor, IRepository<RenglonDeCfdi, Guid> renglones, LectorDeRenglones lector, IPerfilFiscalAppService perfiles,
-        IRepository<Contabilidad.ConciliacionBancaria, Guid> conciliaciones, IRepository<DeclaracionDeRentas, Guid> declaraciones, IRepository<TextoDeNota, Guid> textos)
+        IRepository<Contabilidad.ConciliacionBancaria, Guid> conciliaciones, IRepository<DeclaracionDeRentas, Guid> declaraciones, IRepository<TextoDeNota, Guid> textos,
+        IRepository<Organizacion, Guid> organizaciones)
     {
+        _organizaciones = organizaciones;
         _textos = textos;
         _declaraciones = declaraciones;
         _conciliaciones = conciliaciones;
@@ -629,14 +632,30 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
 
     // ------------------------------------------------------------------------------------------- notas
 
-    public async Task<NotasDto> GetNotasAsync(Guid organizacionId, int anio, int mes)
+    public async Task<NotasDto> GetNotasAsync(Guid organizacionId, int anio, int mes) => (await EstadosAsync(organizacionId, anio, mes)).Notas;
+
+    private async Task<(BalanceGeneralDto Balance, EstadoDeResultadosDto Resultados, FlujosDeEfectivoDto Flujos, CambiosEnElCapitalDto Capital, NotasDto Notas)>
+        EstadosAsync(Guid organizacionId, int anio, int mes)
     {
         var balance = await GetBalanceAsync(organizacionId, anio, mes);
         var resultados = await GetResultadosAsync(organizacionId, anio, mes);
         var flujos = await GetFlujosAsync(organizacionId, anio, mes);
         var capital = await GetCapitalAsync(organizacionId, anio, mes);
         var textos = await _textos.GetListAsync(t => t.OrganizacionId == organizacionId && t.Anio <= anio);
-        return NotasDeLosEstados.Armar(balance, resultados, flujos, capital, textos.Select(t => new NotasDeLosEstados.TextoGuardado(t.Clave, t.Anio, t.Texto)));
+        var notas = NotasDeLosEstados.Armar(balance, resultados, flujos, capital, textos.Select(t => new NotasDeLosEstados.TextoGuardado(t.Clave, t.Anio, t.Texto)));
+        return (balance, resultados, flujos, capital, notas);
+    }
+
+    public async Task<Volo.Abp.Content.IRemoteStreamContent> GetPaqueteAsync(Guid organizacionId, int anio, int mes, string formato)
+    {
+        var f = Exportaciones.ArchivoDesdeTexto.Formato(formato) is { } x && x is Exportaciones.FormatoDeArchivo.Pdf or Exportaciones.FormatoDeArchivo.Word
+            ? x
+            : throw new UserFriendlyException("Formato: pdf o word.");
+        var (b, e, fl, k, n) = await EstadosAsync(organizacionId, anio, mes);   // exige Ver: lo ajeno no existe
+        var negocio = (await _organizaciones.GetAsync(organizacionId)).Nombre;
+        var archivo = Exportaciones.ArchivoDesdeTexto.Generar(f, $"Estados financieros {negocio} {anio}-{mes:00}",
+            PaqueteDeEstados.Texto(negocio, b, e, fl, k, n), maxCaracteres: PaqueteDeEstados.MaxCaracteres);
+        return new Volo.Abp.Content.RemoteStreamContent(new System.IO.MemoryStream(archivo.Contenido), archivo.Nombre, archivo.TipoMime);
     }
 
     private static readonly System.Text.RegularExpressions.Regex FormatoDeClaveDeNota = new(@"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$");
