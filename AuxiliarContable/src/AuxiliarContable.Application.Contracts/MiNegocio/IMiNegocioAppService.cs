@@ -38,6 +38,91 @@ public interface IMiNegocioAppService : IApplicationService
     /// conciliación, cada cuenta bancaria con su saldo y los movimientos que no tienen factura.
     /// </summary>
     Task<BancosDelNegocioDto> GetBancosAsync(Guid organizacionId, int anio, int mes);
+
+    /// <summary>
+    /// El inventario: saldo de 115 por subcuenta (y la estimación de obsoletos 116), entradas, salidas y saldo por mes,
+    /// costo de ventas y margen, rotación y días de inventario, el ciclo del dinero (inventario + cobro − pago) y, de los
+    /// CFDI, los productos que compra y vende con su margen y los de lento movimiento.
+    /// </summary>
+    Task<InventariosDto> GetInventariosAsync(Guid organizacionId, int anio, int mes);
+}
+
+public class InventariosDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool HayContabilidad { get; set; }
+
+    /// <summary>Hay cuenta de inventarios (115) con saldo o movimientos.</summary>
+    public bool HayInventario { get; set; }
+
+    public decimal Saldo { get; set; }
+
+    /// <summary>Estimación de inventarios obsoletos y de lento movimiento (116), en positivo.</summary>
+    public decimal Estimacion { get; set; }
+
+    public decimal SaldoNeto { get; set; }
+    public List<SaldoDeCuentaDto> Cuentas { get; set; } = [];
+    public List<InventarioDelMesDto> PorMes { get; set; } = [];
+    public decimal CostoDeVentasDelAnio { get; set; }
+    public decimal VentasDelAnio { get; set; }
+
+    /// <summary>(Ventas − costo de ventas) / ventas del año, en %.</summary>
+    public decimal? MargenBruto { get; set; }
+
+    public decimal InventarioPromedio { get; set; }
+
+    /// <summary>Cuántas veces al año se vende el inventario promedio.</summary>
+    public decimal? Rotacion { get; set; }
+
+    public int? DiasDeInventario { get; set; }
+    public int? DiasDeCobro { get; set; }
+    public int? DiasDePago { get; set; }
+
+    /// <summary>Días de inventario + días de cobro − días de pago: cuánto tarda en regresar el dinero que se pone en mercancía.</summary>
+    public int? CicloDelDinero { get; set; }
+
+    /// <summary>Hay conceptos de CFDI (compras o ventas) en los doce meses.</summary>
+    public bool HayRenglones { get; set; }
+
+    public List<ProductoDeInventarioDto> Productos { get; set; } = [];
+    public bool ProductosRecortados { get; set; }
+    public int LentoMovimiento { get; set; }
+    public decimal ValorLentoMovimiento { get; set; }
+    public int DiasDeLentoMovimiento { get; set; }
+    public List<string> Avisos { get; set; } = [];
+}
+
+public class InventarioDelMesDto
+{
+    public string Periodo { get; set; } = "";
+    public decimal Entradas { get; set; }
+    public decimal Salidas { get; set; }
+    public decimal Saldo { get; set; }
+    public decimal CostoDeVentas { get; set; }
+    public decimal Ventas { get; set; }
+}
+
+public class ProductoDeInventarioDto
+{
+    public string Clave { get; set; } = "";
+    public string ClaveUnidad { get; set; } = "";
+    public string Unidad { get; set; } = "";
+    public string Descripcion { get; set; } = "";
+    public decimal Comprado { get; set; }
+    public decimal CostoPromedio { get; set; }
+    public decimal Vendido { get; set; }
+    public decimal PrecioPromedio { get; set; }
+    public decimal? Margen { get; set; }
+
+    /// <summary>Comprado − vendido en los doce meses (sin el inventario inicial): una estimación.</summary>
+    public decimal Existencia { get; set; }
+
+    public decimal ValorDeExistencia { get; set; }
+    public string UltimaCompra { get; set; } = "";
+    public string? UltimaVenta { get; set; }
+    public int DiasSinVender { get; set; }
+    public bool LentoMovimiento { get; set; }
 }
 
 public class BancosDelNegocioDto

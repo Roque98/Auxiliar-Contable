@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -451,6 +451,100 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         if (dto.DiasDeEfectivo is < 30 and >= 0 && dto.PorPagar > dto.Saldo)
         {
             dto.Avisos.Add($"El dinero alcanza para unos {dto.DiasDeEfectivo} días de salidas y se debe más a proveedores de lo que hay en caja y bancos: prioriza pagos y acelera la cobranza.");
+        }
+
+        return dto;
+    }
+
+    // ------------------------------------------------------------------------------------------- inventarios
+
+    public async Task<InventariosDto> GetInventariosAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
+        var polizas = libro.Movimientos.GroupBy(m => m.Poliza).Select(g => new AnalisisDeProveedores.PolizaDelLibro(g.First().Clave, g.Key)).ToList();
+        var apertura = libro.Apertura.GroupBy(a => a.Cuenta).ToDictionary(g => g.Key, g => g.Sum(a => a.Deudor - a.Acreedor), StringComparer.Ordinal);
+        int? primera = libro.ClaveApertura ?? (libro.Movimientos.Count > 0 ? libro.Movimientos.Min(m => m.Clave) : null);
+        var inv = AnalisisDeInventarios.Calcular(polizas, apertura, primera, anio, mes);
+
+        var dto = new InventariosDto
+        {
+            Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, HayInventario = inv.HayMovimientos || inv.Saldo != 0,
+            Saldo = inv.Saldo, Estimacion = inv.Estimacion, SaldoNeto = Math.Round(inv.Saldo - inv.Estimacion, 2),
+            Cuentas = inv.PorCuenta.Where(kv => kv.Value != 0).OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                .Select(kv => new SaldoDeCuentaDto { Clave = kv.Key, Nombre = HojaContable.DelCatalogo(kv.Key)?.Nombre ?? kv.Key, Saldo = kv.Value }).ToList(),
+            PorMes = inv.PorMes.Select(m => new InventarioDelMesDto
+            {
+                Periodo = $"{m.Clave / 100}-{m.Clave % 100:00}", Entradas = m.Entradas, Salidas = m.Salidas, Saldo = m.Saldo,
+                CostoDeVentas = m.CostoDeVentas, Ventas = m.Ventas,
+            }).ToList(),
+            CostoDeVentasDelAnio = inv.CostoDeVentasDelAnio, VentasDelAnio = inv.VentasDelAnio, MargenBruto = inv.MargenBruto,
+            InventarioPromedio = inv.InventarioPromedio, Rotacion = inv.Rotacion, DiasDeInventario = inv.DiasDeInventario,
+            DiasDeLentoMovimiento = AnalisisDeInventarios.DiasDeLentoMovimiento,
+        };
+
+        // El ciclo del dinero: días que la mercancía está en bodega + días que tardan en pagarte − días que tardas en pagar
+        var clientes = AnalisisDeClientes.Calcular(polizas, anio, mes, HojaContable.NombreDelTercero).Values;
+        var proveedores = AnalisisDeProveedores.Calcular(polizas, anio, mes, HojaContable.NombreDelTercero).Values;
+        dto.DiasDeCobro = AnalisisDeInventarios.Ponderado(clientes.SelectMany(c => c.Cobrados));
+        dto.DiasDePago = AnalisisDeInventarios.Ponderado(proveedores.SelectMany(p => p.Pagados));
+        if (dto.DiasDeInventario is { } di)
+        {
+            dto.CicloDelDinero = di + (dto.DiasDeCobro ?? 0) - (dto.DiasDePago ?? 0);
+        }
+
+        // Los productos, de los conceptos de los CFDI de los doce meses
+        await _lector.LeerPendientesAsync(organizacionId, 2000);
+        var hasta = new DateOnly(anio, mes, DateTime.DaysInMonth(anio, mes));
+        var rfcCliente = await RfcDelClienteAsync(organizacionId);
+        var filas = await FilasAsync(r => r.OrganizacionId == organizacionId, hasta.AddYears(-1).AddDays(1), hasta);
+        dto.HayRenglones = filas.Count > 0;
+        var compras = filas.Where(f => f.ReceptorRfc == rfcCliente).Select(f => ALinea(f, false)).ToList();
+        var ventas = filas.Where(f => f.EmisorRfc == rfcCliente).Select(f => ALinea(f, true)).ToList();
+        var productos = AnalisisDeInventarios.Productos(compras, ventas, hasta);
+        dto.LentoMovimiento = productos.Count(p => p.LentoMovimiento);
+        dto.ValorLentoMovimiento = Math.Round(productos.Where(p => p.LentoMovimiento).Sum(p => p.ValorDeExistencia), 2);
+        dto.ProductosRecortados = productos.Count > MaxProductos;
+        dto.Productos = productos.Take(MaxProductos).Select(p => new ProductoDeInventarioDto
+        {
+            Clave = p.Clave, ClaveUnidad = p.ClaveUnidad, Unidad = p.Unidad, Descripcion = p.Descripcion, Comprado = p.Comprado,
+            CostoPromedio = p.CostoPromedio, Vendido = p.Vendido, PrecioPromedio = p.PrecioPromedio, Margen = p.Margen, Existencia = p.Existencia,
+            ValorDeExistencia = p.ValorDeExistencia, UltimaCompra = p.UltimaCompra.ToString("yyyy-MM-dd"), UltimaVenta = p.UltimaVenta?.ToString("yyyy-MM-dd"),
+            DiasSinVender = p.DiasSinVender, LentoMovimiento = p.LentoMovimiento,
+        }).ToList();
+
+        dto.Avisos.AddRange(libro.Avisos);
+        if (dto.HayContabilidad && !dto.HayInventario)
+        {
+            dto.Avisos.Add(dto.CostoDeVentasDelAnio > 0
+                ? "No hay cuenta de inventarios (115): el costo de ventas se registra directo. Si compras mercancía para revenderla, conviene llevar el inventario para saber qué tienes y cuánto vale (NIF C-4)."
+                : "No hay inventarios en la contabilidad: si el negocio es de servicios es normal; si vendes mercancía, falta registrarla.");
+        }
+
+        if (inv.Saldo < 0)
+        {
+            dto.Avisos.Add("El inventario quedó negativo: se registró más salida que entrada (falta una compra o el costo de ventas se calculó de más).");
+        }
+
+        if (dto.HayInventario && dto.VentasDelAnio > 0 && dto.CostoDeVentasDelAnio == 0)
+        {
+            dto.Avisos.Add("Hay inventario y ventas, pero no costo de ventas en el año: falta registrar el costo de lo vendido.");
+        }
+
+        if (dto.DiasDeInventario is > 120)
+        {
+            dto.Avisos.Add($"La mercancía tarda unos {dto.DiasDeInventario} días en venderse: es dinero parado. Revisa qué no se mueve y compra en lotes más chicos.");
+        }
+
+        if (dto.LentoMovimiento > 0)
+        {
+            dto.Avisos.Add($"{dto.LentoMovimiento} producto(s) llevan más de {AnalisisDeInventarios.DiasDeLentoMovimiento} días sin venderse y les quedan existencias (unos ${dto.ValorLentoMovimiento:N0} a costo): considera promoción o devolución al proveedor. Si ya no sirven, destruirlos para deducirlos pide aviso al SAT 30 días antes (art. 27-XX LISR y 107 de su Reglamento); si son alimentos o medicinas, primero se ofrecen en donación (art. 32-F CFF).");
+        }
+
+        if (dto.HayInventario && mes == 12)
+        {
+            dto.Avisos.Add("Cierre del año: hay que levantar inventario físico de existencias (en personas morales, art. 76-IV LISR) y comparar contra este saldo; la diferencia se ajusta antes de la declaración anual.");
         }
 
         return dto;
