@@ -189,7 +189,9 @@ export const SECCIONES: Seccion[] = [
         pasos: [
           'Abre «Mi negocio» en el menú y elige el cliente y el mes.',
           '«Balance general» muestra la ecuación Activo = Pasivo + Capital al cierre del mes y si cuadra.',
-          'Toca un rubro (Bancos, Proveedores, Inventarios…) para ver sus cuentas; toca una cuenta para ver de quién es el saldo y sus pólizas; toca una póliza para ver la factura y su porqué.',
+          'El balance está ordenado por las Normas de Información Financiera: activo, pasivo y capital a corto y largo plazo (NIF B-6) y, dentro, cada NIF de la serie C con sus cuentas (por ejemplo C-1 Efectivo, C-4 Inventarios, C-19 Instrumentos financieros por pagar). Junto a cada una ves las de la serie D que también la afectan (ingresos, impuestos, arrendamientos…) y, si tu actividad lo pide, las de la serie E. «¿Qué dice la NIF?» abre un resumen con su párrafo.',
+          'Si subiste tu catálogo de cuentas, ves tus números y nombres de cuenta (con el código agrupador del SAT al lado); si no, el catálogo genérico del SAT.',
+          'Toca una NIF para ver sus rubros y cuentas; toca una cuenta para ver de quién es el saldo y sus pólizas; toca una póliza para ver la factura y su porqué.',
           'En Proveedores, toca uno para abrir su ficha: qué le compras (mercancía o materia prima, gasto, activo fijo), cuánto, qué parte es a crédito, en cuántos días le pagas, cuánto le debes por antigüedad (0-30, 31-60, 61-90 y más de 90 días), sus compras y pagos de los últimos 12 meses y si está en la lista 69-B del SAT.',
           'La pestaña «Proveedores» los ordena por compras del año y dice cuánto pesa cada uno en tus compras.',
           'La pestaña «Bancos» trae tu dinero en caja y bancos, para cuántos días te alcanza al ritmo en que sale, las entradas y salidas de cada mes, a dónde se va (proveedores, nómina, impuestos, gastos…) y de dónde viene, las comisiones bancarias, lo que debes y lo que te deben. Si ya se conciliaron tus estados de cuenta, ves cada cuenta con su saldo y los movimientos que no tienen factura.',

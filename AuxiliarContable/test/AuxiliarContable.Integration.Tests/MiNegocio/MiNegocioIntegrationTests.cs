@@ -101,6 +101,14 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         b.Diferencia.ShouldBe(0m);
         b.Secciones.Single(s => s.Clave == "capital").Rubros.ShouldContain(r => r.Clave == "resultado_del_ejercicio" && r.Saldo == 20000m);
 
+        // El árbol por NIF: activo a corto plazo (B-6) -> C-1 efectivo, C-3 cuentas por cobrar (IVA acreditable), C-4 inventarios
+        var corto = b.Secciones.Single(s => s.Clave == "activo").Grupos.ShouldHaveSingleItem();
+        corto.Nombre.ShouldBe("Activo a corto plazo");
+        corto.Normas.Select(n => (n.Clave, n.Saldo)).ShouldBe([("C-1", 67400m), ("C-3", 1600m), ("C-4", 10000m)]);
+        b.Secciones.Single(s => s.Clave == "pasivo").Grupos.Single().Normas.ShouldHaveSingleItem().Clave.ShouldBe("C-19");
+        b.Secciones.Single(s => s.Clave == "capital").Grupos.SelectMany(g => g.Normas).ShouldContain(n => n.Clave == "C-11");
+        b.Catalogo.ShouldBe("sat");                              // no subió catálogo propio
+
         var lista = await ComoAsync(Usuario, () => _negocio.GetProveedoresAsync(_cliente, Dia.Year, Dia.Month));
         var p = lista.Proveedores.First();
         (p.Rfc, p.Nombre, p.ComprasDelAnio, p.Saldo, p.Tipo, p.DiasPromedioDePago).ShouldBe((Proveedor, "Mayorista de prueba", 10000m, 5800m, "insumo", (int?)10));

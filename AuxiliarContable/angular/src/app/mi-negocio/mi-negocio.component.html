@@ -197,36 +197,73 @@
       @if (!b.hayContabilidad) {
         <p class="ig-vacio">Todavía no hay contabilidad de este cliente hasta {{ nombreDelMes(b.mes) }}: el despacho genera las pólizas en la mesa de trabajo.</p>
       }
+      <p class="mn-nota">Cuentas de {{ b.catalogo === 'propio' ? 'tu catálogo «' + b.catalogoArchivo + '»' : 'el catálogo genérico del SAT (código agrupador): si tienes catálogo propio, súbelo en Mi información' }}.
+        Ordenado por las NIF: el marco conceptual (serie A) aplica a todo, la NIF B-6 da la estructura y cada cuenta vive en su NIF de la serie C; las de la serie D que también la afectan van junto.</p>
+      <div class="mn-chips">
+        @if (b.fichas['A']; as f) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: f }"></ng-container> }
+        @if (b.fichas['B-6']; as f) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: f }"></ng-container> }
+      </div>
+      @if (b.porActividad.length) {
+        <section class="ig-panel mn-seccion">
+          <h3 class="mn-subtitulo">Por tu actividad también te aplican</h3>
+          @for (k of b.porActividad; track k) {
+            @if (b.fichas[k]; as f) { <ng-container *ngTemplateOutlet="fichaNif; context: { $implicit: f }"></ng-container> } @else { <p>NIF {{ k }}</p> }
+          }
+        </section>
+      }
       <div class="mn-secciones">
         @for (s of b.secciones; track s.clave) {
           <section class="ig-panel mn-seccion">
             <h2 class="mn-subtitulo">{{ s.nombre }} <span class="ig-cifra">{{ s.total | currency: 'MXN' : 'symbol-narrow' }}</span></h2>
             <p class="mn-nota">{{ s.explicacion }}</p>
-            <ul class="mn-lista">
-              @for (r of s.rubros; track r.clave) {
-                <li>
-                  @if (r.virtual) {
-                    <div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ r.nombre }}<small>NIF {{ r.nif }}</small></span>
-                      <span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></div>
-                  } @else {
-                    <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has(r.clave)" (click)="alternar(r.clave)">
-                      <span class="mn-quien"><i class="bi" [class.bi-chevron-down]="abiertos().has(r.clave)" [class.bi-chevron-right]="!abiertos().has(r.clave)" aria-hidden="true"></i>
-                        {{ r.nombre }}<small>{{ r.clave }}@if (r.nif) { · NIF {{ r.nif }} }</small></span>
-                      <span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+            @for (g of s.grupos; track g.nombre) {
+              <h3 class="mn-subtitulo-chico">{{ g.nombre }} <span class="ig-cifra">{{ g.total | currency: 'MXN' : 'symbol-narrow' }}</span></h3>
+              <ul class="mn-lista">
+                @for (n of g.normas; track n.clave) {
+                  <li>
+                    <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has(s.clave + g.nombre + n.clave)" (click)="alternar(s.clave + g.nombre + n.clave)">
+                      <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has(s.clave + g.nombre + n.clave)" [class.bi-chevron-right]="!abiertos().has(s.clave + g.nombre + n.clave)" aria-hidden="true"></i>
+                        {{ n.clave === 'otras' ? '' : 'NIF ' + n.clave + ' · ' }}{{ n.nombre }}</span>
+                        @if (n.tambienAplica.length) { <small>también: {{ n.tambienAplica.join(', ') }}</small> }</span>
+                      <span class="ig-cifra">{{ n.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
                     </button>
-                    @if (abiertos().has(r.clave)) {
-                      <ul class="mn-lista mn-sublista">
-                        @for (c of r.cuentas; track c.clave) {
-                          <li><button type="button" class="mn-fila" (click)="abrirCuenta(c.clave)">
-                            <span class="mn-quien">{{ c.nombre }}<small>{{ c.clave }}</small></span>
-                            <span class="ig-cifra">{{ c.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></button></li>
+                    @if (abiertos().has(s.clave + g.nombre + n.clave)) {
+                      <div class="mn-detalle">
+                        @if (b.fichas[n.clave]; as f) { <ng-container *ngTemplateOutlet="fichaNif; context: { $implicit: f }"></ng-container> }
+                        @for (t of n.tambienAplica; track t) {
+                          @if (b.fichas[t]; as f) { <ng-container *ngTemplateOutlet="fichaNif; context: { $implicit: f }"></ng-container> }
                         }
-                      </ul>
+                        <ul class="mn-lista">
+                          @for (r of n.rubros; track r.clave) {
+                            <li>
+                              @if (r.virtual) {
+                                <div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ r.nombre }}<small>NIF {{ r.nif }}</small></span>
+                                  <span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></div>
+                              } @else {
+                                <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has(r.clave)" (click)="alternar(r.clave)">
+                                  <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has(r.clave)" [class.bi-chevron-right]="!abiertos().has(r.clave)" aria-hidden="true"></i>
+                                    {{ r.nombre }}</span><small>{{ r.clave }}@if (r.nif) { · NIF {{ r.nif }} }</small></span>
+                                  <span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                                </button>
+                                @if (abiertos().has(r.clave)) {
+                                  <ul class="mn-lista mn-sublista">
+                                    @for (c of r.cuentas; track c.clave) {
+                                      <li><button type="button" class="mn-fila" (click)="abrirCuenta(c.clave)">
+                                        <span class="mn-quien">{{ c.nombrePropio || c.nombre }}<small>@if (c.cuentaPropia) { {{ c.cuentaPropia }} · agrupador {{ c.clave }} } @else { {{ c.clave }} }</small></span>
+                                        <span class="ig-cifra">{{ c.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></button></li>
+                                    }
+                                  </ul>
+                                }
+                              }
+                            </li>
+                          }
+                        </ul>
+                      </div>
                     }
-                  }
-                </li>
-              }
-            </ul>
+                  </li>
+                }
+              </ul>
+            }
           </section>
         }
       </div>
@@ -411,7 +448,10 @@
             <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
           }
           <div class="mn-indicadores">
-            <div><p class="mn-etiqueta">Renta del año</p><p class="ig-cifra mn-cifra">{{ x.rentaDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>IVA {{ x.ivaDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} · pagado {{ x.pagadoEnElAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
+            <div><p class="mn-etiqueta">Renta del año</p><p class="ig-cifra mn-cifra">{{ x.rentaDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>IVA {{ x.ivaDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} · pagado {{ x.pagadoEnElAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small>
+              @if (x.enCosto && x.enGasto) { <small>a costo {{ x.enCosto | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} · a gasto {{ x.enGasto | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }
+              @else if (x.enCosto) { <small>va a costo: el local se usa para producir o dar el servicio</small> }
+              @else if (x.enGasto) { <small>va a gasto (venta o administración)</small> }</div>
             @if (x.retencionIsrEsperada || x.retencionIsr) {
               <div><p class="mn-etiqueta">ISR retenido</p><p class="ig-cifra mn-cifra" [class.mn-alerta]="x.retencionIsr < x.retencionIsrEsperada - 1">{{ x.retencionIsr | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>tocaba {{ x.retencionIsrEsperada | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
               <div><p class="mn-etiqueta">IVA retenido</p><p class="ig-cifra mn-cifra" [class.mn-alerta]="x.retencionIva < x.retencionIvaEsperada - 1">{{ x.retencionIva | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>tocaba {{ x.retencionIvaEsperada | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
@@ -586,6 +626,29 @@
 } @else if (clientes()?.length) {
   <p class="ig-vacio">Elige un cliente para ver su negocio.</p>
 }
+
+<ng-template #chipNif let-f>
+  <details class="mn-ficha"><summary>NIF {{ f.clave === 'A' ? 'serie A' : f.clave }} · {{ f.nombre }}</summary>
+    <ng-container *ngTemplateOutlet="cuerpoNif; context: { $implicit: f }"></ng-container></details>
+</ng-template>
+
+<ng-template #fichaNif let-f>
+  <details class="mn-ficha"><summary>¿Qué dice la NIF {{ f.clave }}? · {{ f.nombre }}</summary>
+    <ng-container *ngTemplateOutlet="cuerpoNif; context: { $implicit: f }"></ng-container></details>
+</ng-template>
+
+<ng-template #cuerpoNif let-f>
+  <dl class="mn-ficha-cuerpo">
+    @if (f.que) { <dt>Qué es</dt><dd>{{ f.que }}</dd> }
+    @if (f.reconoce) { <dt>Cuándo se reconoce</dt><dd>{{ f.reconoce }}</dd> }
+    @if (f.valua) { <dt>Cómo se valúa</dt><dd>{{ f.valua }}</dd> }
+    @if (f.presenta) { <dt>Cómo se presenta</dt><dd>{{ f.presenta }}</dd> }
+    @if (f.revela) { <dt>Qué se revela</dt><dd>{{ f.revela }}</dd> }
+  </dl>
+  @if (f.citas.length) { <p class="mn-nota">Sustento: {{ f.citas.join('; ') }}@if (f.relacionadas.length) { · relacionadas: {{ f.relacionadas.join(', ') }} }.</p> }
+  @if (f.nota) { <p class="mn-nota">{{ f.nota }}</p> }
+  <p class="mn-nota">Resumen propio del compendio NIF 2026 (CINIF); para sustentar una decisión, consulta el párrafo en la norma.</p>
+</ng-template>
 
 <ng-template #productos let-pr>
   @for (a of pr.avisos; track a) {

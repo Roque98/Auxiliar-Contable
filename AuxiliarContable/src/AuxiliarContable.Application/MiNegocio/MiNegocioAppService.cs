@@ -142,7 +142,106 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             dto.Avisos.Add($"El balance no cuadra por {dto.Diferencia:N2}: falta capturar algo (saldos de apertura incompletos o un mes sin pólizas).");
         }
 
+        await EncuadrarEnNifAsync(organizacionId, dto);
         return dto;
+    }
+
+    /// <summary>
+    /// El árbol por NIF: cada sección por corto y largo plazo (B-6) y, dentro, por la norma de sus cuentas (serie C, con
+    /// las D que también aplican); las fichas de cada norma, la serie E por su actividad, y el número y nombre de cada
+    /// cuenta en su catálogo propio si lo subió (si no, el código agrupador del SAT).
+    /// </summary>
+    private async Task EncuadrarEnNifAsync(Guid organizacionId, BalanceGeneralDto dto)
+    {
+        var claves = new HashSet<string>(StringComparer.Ordinal) { "A", "B-6" };
+        foreach (var s in dto.Secciones)
+        {
+            foreach (var g in s.Rubros.GroupBy(r => r.Grupo.Length > 0 ? r.Grupo : s.Nombre))
+            {
+                var grupo = new GrupoDelBalanceDto { Nombre = g.Key, Total = Math.Round(g.Sum(r => r.Saldo), 2) };
+                var porNorma = new Dictionary<string, NormaDelBalanceDto>(StringComparer.Ordinal);
+                foreach (var r in g)
+                {
+                    var nombres = string.Join(' ', r.Cuentas.Select(c => c.Nombre).Prepend(r.Nombre));
+                    var (principal, tambien) = NormasDelBalance.Encuadrar(r.Virtual ? (r.Clave == "resultado_del_ejercicio" ? "C-11, B-3" : "C-11") : r.Nif, nombres);
+                    if (principal.Length == 0)
+                    {
+                        principal = "otras";
+                    }
+
+                    var n = porNorma.TryGetValue(principal, out var x) ? x : porNorma[principal] = new NormaDelBalanceDto
+                    {
+                        Clave = principal,
+                        Nombre = NormasDelBalance.Ficha(principal)?.Nombre is { Length: > 0 } nombre ? nombre
+                            : principal == "otras" ? "Sin norma en el código agrupador" : $"NIF {principal}",
+                    };
+                    n.Rubros.Add(r);
+                    n.Saldo = Math.Round(n.Saldo + r.Saldo, 2);
+                    foreach (var t in tambien.Where(t => !n.TambienAplica.Contains(t)))
+                    {
+                        n.TambienAplica.Add(t);
+                    }
+
+                    claves.Add(principal);
+                    claves.UnionWith(tambien);
+                }
+
+                grupo.Normas = porNorma.Values.OrderBy(n => NormasDelBalance.Orden(n.Clave)).ToList();
+                s.Grupos.Add(grupo);
+            }
+        }
+
+        // La serie E por su actividad o régimen (del perfil)
+        var perfil = await _perfiles.GetAsync(organizacionId);
+        string? Campo(string c) => perfil.Campos.FirstOrDefault(x => x.Clave == c)?.Valor;
+        dto.PorActividad = NormasDelBalance.PorActividad(Campo(CamposDelPerfil.Regimenes), Campo(CamposDelPerfil.ActividadesEconomicas), Campo(CamposDelPerfil.Giro));
+        claves.UnionWith(dto.PorActividad);
+        dto.Fichas = claves.Select(NormasDelBalance.Ficha).Where(f => f != null).ToDictionary(f => f!.Clave, f => f!, StringComparer.Ordinal);
+
+        // El catálogo propio: el último que subió; el motor da su cuenta para cada código agrupador
+        var catalogo = (await _documentos.GetListAsync(d => d.OrganizacionId == organizacionId && d.Tipo == TipoDeDocumento.CatalogoDeCuentas))
+            .OrderByDescending(d => d.CreationTime).FirstOrDefault();
+        if (catalogo is null)
+        {
+            return;
+        }
+
+        var cuentas = dto.Secciones.SelectMany(s => s.Rubros).SelectMany(r => r.Cuentas).ToList();
+        try
+        {
+            var almacen = LazyServiceProvider.LazyGetRequiredService<AlmacenDeDocumentos>();
+            var motor = LazyServiceProvider.LazyGetRequiredService<MotorFiscal.IMotorFiscal>();
+            var eq = await motor.EquivalenciasDelCatalogoAsync(new MotorFiscal.ArchivoParaElMotor(catalogo.NombreOriginal, await almacen.LeerAsync(catalogo)),
+                cuentas.Select(c => c.Clave).Distinct().ToList());
+            if (eq.Fuente is null)
+            {
+                dto.Avisos.Add(eq.Aviso ?? "No se pudo leer tu catálogo de cuentas: se usa el código agrupador del SAT.");
+                return;
+            }
+
+            var porAgrupador = eq.Equivalencias.Where(e => !e.Estado.StartsWith("NUEVA", StringComparison.Ordinal))
+                .GroupBy(e => e.Agrupador).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            foreach (var c in cuentas)
+            {
+                if (porAgrupador.TryGetValue(c.Clave, out var e))
+                {
+                    c.CuentaPropia = e.Cuenta;
+                    c.NombrePropio = e.Nombre;
+                }
+            }
+
+            dto.Catalogo = "propio";
+            dto.CatalogoArchivo = eq.Fuente;
+            var sinCuenta = cuentas.Count(c => c.CuentaPropia == null);
+            if (sinCuenta > 0)
+            {
+                dto.Avisos.Add($"{sinCuenta} cuenta(s) del balance no tienen equivalente en tu catálogo «{eq.Fuente}»: se muestran con el código agrupador del SAT.");
+            }
+        }
+        catch (MotorFiscal.MotorFiscalNoDisponibleException)
+        {
+            dto.Avisos.Add("No se pudo leer tu catálogo de cuentas ahora: se muestran los números del código agrupador del SAT.");
+        }
     }
 
     // ------------------------------------------------------------------------------------------- proveedores
@@ -588,6 +687,7 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             var a = new ArrendadorDto
             {
                 Rfc = c.Rfc, Nombre = c.Nombre.Length > 0 ? c.Nombre : c.Rfc, PersonaFisica = c.PersonaFisica, RentaDelAnio = c.RentaDelAnio,
+                EnCosto = c.EnCosto, EnGasto = c.EnGasto,
                 Declarado = dicho != null, Local = dicho?.Local, Relacion = dicho?.Relacion, ParteRelacionada = dicho?.Relacion is "socio" or "grupo",
                 RentaVigente = vigente?.Renta ?? 0, UltimoMes = vigente is { } v ? $"{v.Clave / 100}-{v.Clave % 100:00}" : "",
                 Aumento = AnalisisDeArrendamientos.Aumento(c, anio, mes), MesesSinRenta = AnalisisDeArrendamientos.MesesSinRenta(c, anio, mes),
@@ -674,6 +774,14 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         dto.RentaDelAnio = Math.Round(dto.Arrendadores.Sum(a => a.RentaDelAnio), 2);
         dto.RentaMensual = Math.Round(dto.Arrendadores.Where(a => string.CompareOrdinal(a.UltimoMes, $"{inicio:yyyy-MM}") >= 0).Sum(a => a.RentaVigente), 2);
         dto.Avisos.AddRange(libro.Avisos);
+        if (dto.Arrendadores.Any(a => a.RentaDelAnio > 0))
+        {
+            dto.Avisos.Add("En la contabilidad (NIF D-5), la renta va directo a resultados solo si el contrato es de corto plazo sin opción de compra "
+                           + "(la ONIF 6 lo ubica en 12 meses o menos) o el bien es de bajo valor (párrafos 20.3 y 20.4); si no, se reconoce un activo por derecho de uso "
+                           + "y un pasivo por arrendamiento (41.1). Si el local se usa para producir o dar el servicio, su costo va al costo de producción "
+                           + "(C-4, 44.3.3, y C-6, 46.2.1.7); el de oficinas y ventas, a gasto. Esto es contable: la deducción fiscal de la renta se revisa aparte.");
+        }
+
         var motivo = declaracion.SinRenta switch
         {
             "propio" => "el local es tuyo",

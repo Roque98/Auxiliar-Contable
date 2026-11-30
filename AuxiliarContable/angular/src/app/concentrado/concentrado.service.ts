@@ -174,6 +174,8 @@ export interface RegistrarPagoDto {
 export interface SaldoDeCuentaDto {
   clave: string;
   nombre: string;
+  cuentaPropia?: string | null;
+  nombrePropio?: string | null;
   saldo: number;
 }
 

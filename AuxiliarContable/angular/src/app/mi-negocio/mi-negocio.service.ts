@@ -9,6 +9,34 @@ export interface SeccionDelBalanceDto {
   explicacion: string;
   total: number;
   rubros: RubroContableDto[];
+  grupos: GrupoDelBalanceDto[];
+}
+
+export interface GrupoDelBalanceDto {
+  nombre: string;
+  total: number;
+  normas: NormaDelBalanceDto[];
+}
+
+export interface NormaDelBalanceDto {
+  clave: string;
+  nombre: string;
+  saldo: number;
+  tambienAplica: string[];
+  rubros: RubroContableDto[];
+}
+
+export interface FichaNifDto {
+  clave: string;
+  nombre: string;
+  que: string;
+  reconoce: string;
+  valua: string;
+  presenta: string;
+  revela: string;
+  citas: string[];
+  relacionadas: string[];
+  nota: string;
 }
 
 export interface BalanceGeneralDto {
@@ -23,6 +51,10 @@ export interface BalanceGeneralDto {
   capital: number;
   diferencia: number;
   secciones: SeccionDelBalanceDto[];
+  catalogo: 'propio' | 'sat';
+  catalogoArchivo?: string | null;
+  porActividad: string[];
+  fichas: Record<string, FichaNifDto>;
   avisos: string[];
 }
 
@@ -188,6 +220,8 @@ export interface ArrendadorDto {
   relacion?: string | null;
   parteRelacionada: boolean;
   rentaDelAnio: number;
+  enCosto: number;
+  enGasto: number;
   rentaVigente: number;
   ultimoMes: string;
   aumento?: number | null;

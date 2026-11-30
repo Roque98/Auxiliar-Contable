@@ -195,6 +195,17 @@ public class MotorFiscalHttp : IMotorFiscal, ITransientDependency
         return await EnviarAsync<ContabilidadElectronica>(peticion, tope.Token, cancellationToken);
     }
 
+    public async Task<EquivalenciasDelCatalogo> EquivalenciasDelCatalogoAsync(ArchivoParaElMotor catalogo, IReadOnlyCollection<string> codigos,
+        CancellationToken cancellationToken = default)
+    {
+        using var tope = CancelationConTope(_opciones.TimeoutSegundos, cancellationToken);
+        var peticion = new HttpRequestMessage(HttpMethod.Post, "contabilidad/catalogo")
+        {
+            Content = JsonContent.Create(new { catalogo = Base64(catalogo), codigos }, options: Json),
+        };
+        return await EnviarAsync<EquivalenciasDelCatalogo>(peticion, tope.Token, cancellationToken);
+    }
+
     public async Task<List<GastoDeClaude>> GastoDeClaudeAsync(DateTime desde, DateTime hasta, CancellationToken cancellationToken = default)
     {
         using var tope = CancelationConTope(_opciones.TimeoutSegundos, cancellationToken);
