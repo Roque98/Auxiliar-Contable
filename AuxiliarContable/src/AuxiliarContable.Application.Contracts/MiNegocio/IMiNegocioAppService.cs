@@ -115,6 +115,12 @@ public class CuentaBancariaDto
     public int Conciliados { get; set; }
     public int SinFactura { get; set; }
     public decimal ImporteSinFactura { get; set; }
+
+    // Cómo usa la cuenta (para comparar productos bancarios con sus números reales)
+    public decimal? SaldoPromedio { get; set; }
+    public int Depositos { get; set; }
+    public int Cargos { get; set; }
+    public int DepositosEnEfectivo { get; set; }
 }
 
 public class MovimientoSinFacturaDto
