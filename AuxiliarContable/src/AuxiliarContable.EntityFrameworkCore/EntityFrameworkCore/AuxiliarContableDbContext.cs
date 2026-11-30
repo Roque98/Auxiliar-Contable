@@ -68,6 +68,7 @@ public class AuxiliarContableDbContext :
 
     public DbSet<MiNegocio.DeclaracionDeRentas> DeclaracionesDeRentas { get; set; }
     public DbSet<MiNegocio.TextoDeNota> TextosDeNotas { get; set; }
+    public DbSet<MiNegocio.RestriccionesDelPatrimonio> RestriccionesDelPatrimonio { get; set; }
 
     public DbSet<Contabilidad.PartidaPendiente> PartidasPendientes { get; set; }
 
@@ -387,6 +388,15 @@ public class AuxiliarContableDbContext :
         builder.Entity<MiNegocio.DeclaracionDeRentas>(b =>
         {
             b.ToTable(AuxiliarContableConsts.DbTablePrefix + "DeclaracionesDeRentas", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Datos).IsRequired().HasColumnType("text");
+            b.HasIndex(x => x.OrganizacionId).IsUnique();
+        });
+
+        // AppRestriccionesDelPatrimonio: de una no lucrativa, qué cuentas son de patrimonio restringido y qué gastos son de programas (JSON).
+        builder.Entity<MiNegocio.RestriccionesDelPatrimonio>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "RestriccionesDelPatrimonio", AuxiliarContableConsts.DbSchema);
             b.ConfigureByConvention();
             b.Property(x => x.Datos).IsRequired().HasColumnType("text");
             b.HasIndex(x => x.OrganizacionId).IsUnique();

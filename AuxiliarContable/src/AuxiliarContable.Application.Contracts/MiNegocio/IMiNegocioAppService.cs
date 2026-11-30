@@ -25,6 +25,15 @@ public interface IMiNegocioAppService : IApplicationService
     /// <summary>El estado de cambios en el capital contable (NIF B-4), de enero (o de la apertura) al mes.</summary>
     Task<CambiosEnElCapitalDto> GetCapitalAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>
+    /// El estado de actividades de una entidad con propósitos no lucrativos (NIF B-16): ingresos, costos y gastos y el cambio
+    /// neto en cada tipo de patrimonio (no restringido, restringido temporal y permanentemente), con sus pólizas.
+    /// </summary>
+    Task<EstadoDeActividadesDto> GetActividadesAsync(Guid organizacionId, int anio, int mes);
+
+    /// <summary>Qué cuentas son de patrimonio restringido y qué gastos son de programas (lo dice el despacho). Reemplaza lo anterior.</summary>
+    Task<RestriccionesDelPatrimonioDto> GuardarRestriccionesAsync(Guid organizacionId, RestriccionesDelPatrimonioDto entrada);
+
     /// <summary>Las notas a los estados financieros, armadas con los cuatro estados y lo que falta completar.</summary>
     Task<NotasDto> GetNotasAsync(Guid organizacionId, int anio, int mes);
 
@@ -779,6 +788,76 @@ public class RenglonDeCapitalDto
     public List<PolizaDeFlujoDto> Polizas { get; set; } = [];
 
     public int TotalDePolizas { get; set; }
+}
+
+/// <summary>El estado de actividades (NIF B-16, párrafos 52.4 a 52.20).</summary>
+public class EstadoDeActividadesDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool HayContabilidad { get; set; }
+
+    /// <summary>De qué mes parte («2026-01», o el de la apertura si es de después).</summary>
+    public string Desde { get; set; } = "";
+
+    /// <summary>Si el perfil dice que es persona moral con fines no lucrativos (la B-16 le toca).</summary>
+    public bool EsNoLucrativa { get; set; }
+
+    /// <summary>Gastos por función (servicios por programa y apoyo, 52.17) o, si no se dijo cuáles son de programas, por naturaleza.</summary>
+    public bool PorFuncion { get; set; }
+
+    /// <summary>No restringido, restringido temporalmente y permanentemente, siempre los tres (52.5).</summary>
+    public List<SeccionDeActividadesDto> Secciones { get; set; } = [];
+
+    public decimal CambioNetoTotal { get; set; }
+    public decimal PatrimonioAlInicio { get; set; }
+    public decimal PatrimonioAlFinal { get; set; }
+
+    /// <summary>El patrimonio (capital contable) del estado de situación financiera: debe ser igual al final.</summary>
+    public decimal PatrimonioDelBalance { get; set; }
+
+    public RestriccionesDelPatrimonioDto Restricciones { get; set; } = new();
+    public Dictionary<string, FichaNifDto> Fichas { get; set; } = [];
+    public List<string> Avisos { get; set; } = [];
+}
+
+public class SeccionDeActividadesDto
+{
+    public string Clave { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public string Explicacion { get; set; } = "";
+    public List<RenglonDeActividadesDto> Renglones { get; set; } = [];
+    public decimal CambioNeto { get; set; }
+
+    /// <summary>«Incremento» o «Disminución» en el patrimonio contable … (52.6).</summary>
+    public string NombreDelCambio { get; set; } = "";
+    public decimal PatrimonioAlInicio { get; set; }
+    public decimal PatrimonioAlFinal { get; set; }
+}
+
+public class RenglonDeActividadesDto
+{
+    public string Clave { get; set; } = "";
+    public string Nombre { get; set; } = "";
+
+    /// <summary>ingreso, gasto, reclasificacion o patrimonio.</summary>
+    public string Clase { get; set; } = "";
+
+    /// <summary>Positivo aumenta el patrimonio; los costos y gastos van en negativo.</summary>
+    public decimal Importe { get; set; }
+
+    /// <summary>Las pólizas que lo forman, las más recientes primero (hasta 30).</summary>
+    public List<PolizaDeFlujoDto> Polizas { get; set; } = [];
+    public int TotalDePolizas { get; set; }
+}
+
+/// <summary>Lo que dice el despacho de una no lucrativa: cuentas (o prefijos, «302.04») de patrimonio restringido y de gastos de programas.</summary>
+public class RestriccionesDelPatrimonioDto
+{
+    public List<string> Temporales { get; set; } = [];
+    public List<string> Permanentes { get; set; } = [];
+    public List<string> DeProgramas { get; set; } = [];
+    public string? Nota { get; set; }
 }
 
 /// <summary>Las notas a los estados financieros: lo que se puede armar con la contabilidad y lo que falta que escriba el despacho.</summary>

@@ -34,14 +34,16 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private readonly IRepository<DeclaracionDeRentas, Guid> _declaraciones;
     private readonly IRepository<TextoDeNota, Guid> _textos;
     private readonly IRepository<Organizacion, Guid> _organizaciones;
+    private readonly IRepository<RestriccionesDelPatrimonio, Guid> _restricciones;
 
     public const int MaxProductos = 200;
 
     public MiNegocioAppService(Autorizador autorizador, HojaContable hoja, ListaSat69B lista, IRepository<Documento, Guid> documentos,
         IAsyncQueryableExecuter ejecutor, IRepository<RenglonDeCfdi, Guid> renglones, LectorDeRenglones lector, IPerfilFiscalAppService perfiles,
         IRepository<Contabilidad.ConciliacionBancaria, Guid> conciliaciones, IRepository<DeclaracionDeRentas, Guid> declaraciones, IRepository<TextoDeNota, Guid> textos,
-        IRepository<Organizacion, Guid> organizaciones)
+        IRepository<Organizacion, Guid> organizaciones, IRepository<RestriccionesDelPatrimonio, Guid> restricciones)
     {
+        _restricciones = restricciones;
         _organizaciones = organizaciones;
         _textos = textos;
         _declaraciones = declaraciones;
@@ -630,20 +632,195 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private static readonly string[] OrdenDelCapital =
         ["inicial", "ajustes", "inicial_ajustado", "aportaciones", "reembolsos", "dividendos", "capitalizaciones", "reservas", "traspasos", "utilidad", "ori", "resultado_integral", "final"];
 
+    // ------------------------------------------------------------------------------------------- actividades (B-16)
+
+    public async Task<EstadoDeActividadesDto> GetActividadesAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
+        var corte = anio * 100 + mes;
+        var desde = libro.ClaveApertura is { } ca && ca > anio * 100 + 1 ? ca : anio * 100 + 1;
+        var declaradas = await RestriccionesAsync(organizacionId);
+        var dto = new EstadoDeActividadesDto
+        {
+            Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, Desde = $"{desde / 100}-{desde % 100:00}", Restricciones = declaradas,
+            EsNoLucrativa = (await PorActividadAsync(organizacionId)).Contains("B-16"),
+        };
+        dto.Avisos.AddRange(libro.Avisos);
+
+        var aperturaDelEjercicio = AperturaDelEjercicio(libro, anio);
+        var iniciales = libro.Apertura.Where(a => aperturaDelEjercicio.Count == 0 || !EstadoDeResultados.EsDeResultados(a.Cuenta))
+            .Select(a => (a.Cuenta, a.Acreedor - a.Deudor))
+            .Concat(libro.Movimientos.Where(m => m.Clave < desde).Select(m => (m.M.Cuenta, m.M.Haber - m.M.Debe)));
+        var polizas = libro.Movimientos.GroupBy(m => m.Poliza).Select(g => new AnalisisDeProveedores.PolizaDelLibro(g.First().Clave, g.Key)).ToList();
+        static bool EsIngreso(string c) =>
+            HojaContable.DelCatalogo(HojaContable.Rubro(c))?.Naturaleza is { } n ? n == "A" : c[0] == '4';
+        var r = EstadoDeActividades.Calcular(iniciales, aperturaDelEjercicio.Select(a => (a.Cuenta, a.Acreedor - a.Deudor)), polizas, desde, corte,
+            new EstadoDeActividades.Restricciones(declaradas.Temporales, declaradas.Permanentes, declaradas.DeProgramas), NombreDeCuenta, EsIngreso);
+        dto.PorFuncion = r.PorFuncion;
+
+        // En cada sección: ingresos, aportaciones, reclasificaciones, costos y gastos y otras disminuciones (52.12 a 52.14)
+        static int Orden(EstadoDeActividades.Movimiento m) => m.Renglon switch
+        {
+            EstadoDeActividades.Donativos => 0,
+            _ when m.Clase == "ingreso" => 1,
+            EstadoDeActividades.Aportaciones => 2,
+            EstadoDeActividades.Reclasificaciones => 3,
+            EstadoDeActividades.Programas => 4,
+            EstadoDeActividades.Apoyo => 5,
+            _ when m.Clase == "gasto" => 6,
+            _ => 7,
+        };
+        foreach (var (clave, nombre, explicacion) in EstadoDeActividades.Tipos)
+        {
+            var cambio = r.CambioNeto(clave);
+            var seccion = new SeccionDeActividadesDto
+            {
+                Clave = clave, Nombre = nombre, Explicacion = explicacion, CambioNeto = cambio,
+                NombreDelCambio = $"{(cambio < 0 ? "Disminución" : "Incremento")} en el {nombre.ToLowerInvariant()}",
+                PatrimonioAlInicio = r.Inicial[clave], PatrimonioAlFinal = r.Final(clave),
+            };
+            foreach (var g in r.Movimientos.Where(m => m.Tipo == clave).GroupBy(m => m.Renglon).OrderBy(g => Orden(g.First())).ThenBy(g => g.Key))
+            {
+                var importe = Math.Round(g.Sum(m => m.Importe), 2);
+                if (importe == 0 && g.First().Clase != "reclasificacion")
+                {
+                    continue;
+                }
+
+                var deLaPoliza = g.Where(m => m.Poliza != null).GroupBy(m => m.Poliza!)
+                    .Select(x => (P: x.Key, Importe: Math.Round(x.Sum(m => m.Importe), 2))).OrderByDescending(x => AnalisisDeProveedores.FechaDe(x.P)).ToList();
+                seccion.Renglones.Add(new RenglonDeActividadesDto
+                {
+                    Clave = g.Key, Nombre = g.First().Nombre, Clase = g.First().Clase, Importe = importe, TotalDePolizas = deLaPoliza.Count,
+                    Polizas = deLaPoliza.Take(30).Select(x => new PolizaDeFlujoDto
+                    {
+                        Fecha = AnalisisDeProveedores.FechaDe(x.P).ToString("yyyy-MM-dd"), Poliza = $"{x.P.Poliza.Tipo} {x.P.Poliza.Numero}",
+                        Concepto = x.P.Poliza.Concepto, Importe = x.Importe,
+                    }).ToList(),
+                });
+            }
+
+            dto.Secciones.Add(seccion);
+        }
+
+        dto.CambioNetoTotal = r.CambioNetoTotal;
+        dto.PatrimonioAlInicio = r.AlInicio;
+        dto.PatrimonioAlFinal = r.AlFinal;
+        static bool DePatrimonio(string c) => c.Length > 0 && "34567".Contains(c[0]);
+        dto.PatrimonioDelBalance = Math.Round(libro.Apertura.Where(a => DePatrimonio(a.Cuenta)).Sum(a => a.Acreedor - a.Deudor)
+                                              + libro.Movimientos.Where(m => m.Clave <= corte && DePatrimonio(m.M.Cuenta)).Sum(m => m.M.Haber - m.M.Debe), 2);
+
+        if (!dto.EsNoLucrativa)
+        {
+            dto.Avisos.Add("El perfil no dice que sea persona moral con fines no lucrativos: este estado es de la NIF B-16; un negocio lucrativo presenta el estado de resultado integral y el de cambios en el capital.");
+        }
+
+        if (!dto.HayContabilidad)
+        {
+            dto.Avisos.Add("Todavía no hay pólizas: el estado solo trae los saldos de apertura.");
+        }
+
+        if (declaradas.Temporales.Count == 0 && declaradas.Permanentes.Count == 0)
+        {
+            dto.Avisos.Add("Todo va al patrimonio no restringido porque no se ha dicho qué cuentas tienen restricciones de los donantes. Si hay donativos con un plazo o un propósito fijado por el donante (temporal) o que no se pueden gastar nunca (permanente), indica sus cuentas (NIF B-16, párrafos 51.6 y 52.7).");
+        }
+
+        if (!r.PorFuncion)
+        {
+            dto.Avisos.Add("Los gastos van por naturaleza (su cuenta). La NIF B-16 recomienda presentarlos por función: servicios por programas y actividades de apoyo (párrafo 52.17); di qué cuentas son de programas.");
+        }
+
+        if (r.HuboCierre)
+        {
+            dto.Avisos.Add("Hay una póliza que traspasó ingresos y gastos al patrimonio (cierre): no cambia el patrimonio y no se cuenta aquí.");
+        }
+
+        if (Math.Abs(dto.PatrimonioAlFinal - dto.PatrimonioDelBalance) >= 0.01m)
+        {
+            dto.Avisos.Add($"El patrimonio al final no cuadra con el del estado de situación financiera por {dto.PatrimonioAlFinal - dto.PatrimonioDelBalance:N2}.");
+        }
+
+        if (dto.Secciones.Any(s => s.PatrimonioAlFinal < 0 && s.Clave != EstadoDeActividades.NoRestringido))
+        {
+            dto.Avisos.Add("Un patrimonio restringido quedó negativo: se gastó más de lo donado con esa restricción, o falta reclasificar lo liberado (52.9).");
+        }
+
+        dto.Fichas = Fichas(["A", "B-16", "E-2"]);
+        return dto;
+    }
+
+    public async Task<RestriccionesDelPatrimonioDto> GuardarRestriccionesAsync(Guid organizacionId, RestriccionesDelPatrimonioDto entrada)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Subir);
+        var limpia = LimpiarRestricciones(entrada);
+        var existente = await _restricciones.FirstOrDefaultAsync(d => d.OrganizacionId == organizacionId);
+        var json = System.Text.Json.JsonSerializer.Serialize(limpia);
+        if (existente is null)
+        {
+            var nueva = new RestriccionesDelPatrimonio(GuidGenerator.Create(), organizacionId);
+            nueva.Cambiar(json);
+            await _restricciones.InsertAsync(nueva, autoSave: true);
+        }
+        else
+        {
+            existente.Cambiar(json);
+            await _restricciones.UpdateAsync(existente, autoSave: true);
+        }
+
+        return limpia;
+    }
+
+    private async Task<RestriccionesDelPatrimonioDto> RestriccionesAsync(Guid organizacionId)
+    {
+        var d = await _restricciones.FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId);
+        return d is null ? new RestriccionesDelPatrimonioDto()
+            : System.Text.Json.JsonSerializer.Deserialize<RestriccionesDelPatrimonioDto>(d.Datos) ?? new RestriccionesDelPatrimonioDto();
+    }
+
+    /// <summary>Cuentas con formato (3 a 7 para restricciones; 5 a 7 para programas), sin repetir, y una cuenta no puede ser temporal y permanente.</summary>
+    public static RestriccionesDelPatrimonioDto LimpiarRestricciones(RestriccionesDelPatrimonioDto e)
+    {
+        List<string> Cuentas(IEnumerable<string>? lista, string primeros, string que)
+        {
+            var r = (lista ?? []).Select(c => (c ?? "").Trim()).Where(c => c.Length > 0).Distinct().ToList();
+            if (r.Count > 50)
+            {
+                throw new UserFriendlyException($"Son demasiadas cuentas {que}.");
+            }
+
+            var mala = r.FirstOrDefault(c => !FormatoDeCuenta.IsMatch(c) || !primeros.Contains(c[0]));
+            return mala is null ? r : throw new UserFriendlyException($"«{mala}» no es una cuenta válida {que}.");
+        }
+
+        var temporales = Cuentas(e.Temporales, "34567", "de patrimonio restringido temporalmente");
+        var permanentes = Cuentas(e.Permanentes, "34567", "de patrimonio restringido permanentemente");
+        if (temporales.Intersect(permanentes).FirstOrDefault() is { } doble)
+        {
+            throw new UserFriendlyException($"La cuenta {doble} no puede ser restringida temporal y permanentemente a la vez.");
+        }
+
+        var nota = string.IsNullOrWhiteSpace(e.Nota) ? null : e.Nota.Trim().Length > 500 ? e.Nota.Trim()[..500] : e.Nota.Trim();
+        return new RestriccionesDelPatrimonioDto { Temporales = temporales, Permanentes = permanentes, DeProgramas = Cuentas(e.DeProgramas, "567", "de gastos de programas"), Nota = nota };
+    }
+
     // ------------------------------------------------------------------------------------------- notas
 
     public async Task<NotasDto> GetNotasAsync(Guid organizacionId, int anio, int mes) => (await EstadosAsync(organizacionId, anio, mes)).Notas;
 
-    private async Task<(BalanceGeneralDto Balance, EstadoDeResultadosDto Resultados, FlujosDeEfectivoDto Flujos, CambiosEnElCapitalDto Capital, NotasDto Notas)>
-        EstadosAsync(Guid organizacionId, int anio, int mes)
+    private async Task<(BalanceGeneralDto Balance, EstadoDeResultadosDto Resultados, FlujosDeEfectivoDto Flujos, CambiosEnElCapitalDto Capital, NotasDto Notas,
+        EstadoDeActividadesDto? Actividades)> EstadosAsync(Guid organizacionId, int anio, int mes)
     {
         var balance = await GetBalanceAsync(organizacionId, anio, mes);
         var resultados = await GetResultadosAsync(organizacionId, anio, mes);
         var flujos = await GetFlujosAsync(organizacionId, anio, mes);
         var capital = await GetCapitalAsync(organizacionId, anio, mes);
         var textos = await _textos.GetListAsync(t => t.OrganizacionId == organizacionId && t.Anio <= anio);
-        var notas = NotasDeLosEstados.Armar(balance, resultados, flujos, capital, textos.Select(t => new NotasDeLosEstados.TextoGuardado(t.Clave, t.Anio, t.Texto)));
-        return (balance, resultados, flujos, capital, notas);
+        // Una no lucrativa presenta el estado de actividades en lugar del de resultados y del de cambios en el capital (NIF B-16, párrafo 32.1)
+        var actividades = balance.PorActividad.Contains("B-16") ? await GetActividadesAsync(organizacionId, anio, mes) : null;
+        var notas = NotasDeLosEstados.Armar(balance, resultados, flujos, capital, textos.Select(t => new NotasDeLosEstados.TextoGuardado(t.Clave, t.Anio, t.Texto)), actividades);
+        return (balance, resultados, flujos, capital, notas, actividades);
     }
 
     public async Task<Volo.Abp.Content.IRemoteStreamContent> GetPaqueteAsync(Guid organizacionId, int anio, int mes, string formato)
@@ -651,10 +828,10 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         var f = Exportaciones.ArchivoDesdeTexto.Formato(formato) is { } x && x is Exportaciones.FormatoDeArchivo.Pdf or Exportaciones.FormatoDeArchivo.Word
             ? x
             : throw new UserFriendlyException("Formato: pdf o word.");
-        var (b, e, fl, k, n) = await EstadosAsync(organizacionId, anio, mes);   // exige Ver: lo ajeno no existe
+        var (b, e, fl, k, n, a) = await EstadosAsync(organizacionId, anio, mes);   // exige Ver: lo ajeno no existe
         var negocio = (await _organizaciones.GetAsync(organizacionId)).Nombre;
         var archivo = Exportaciones.ArchivoDesdeTexto.Generar(f, $"Estados financieros {negocio} {anio}-{mes:00}",
-            PaqueteDeEstados.Texto(negocio, b, e, fl, k, n), maxCaracteres: PaqueteDeEstados.MaxCaracteres);
+            PaqueteDeEstados.Texto(negocio, b, e, fl, k, n, a), maxCaracteres: PaqueteDeEstados.MaxCaracteres);
         return new Volo.Abp.Content.RemoteStreamContent(new System.IO.MemoryStream(archivo.Contenido), archivo.Nombre, archivo.TipoMime);
     }
 

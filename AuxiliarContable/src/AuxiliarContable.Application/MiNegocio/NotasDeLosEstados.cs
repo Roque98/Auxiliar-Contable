@@ -28,8 +28,10 @@ public static class NotasDeLosEstados
     private sealed record Falta(string Clave, string Pregunta, bool PorEjercicio = false);
 
     public static NotasDto Armar(BalanceGeneralDto b, EstadoDeResultadosDto e, FlujosDeEfectivoDto f, CambiosEnElCapitalDto k,
-        IEnumerable<TextoGuardado>? textos = null)
+        IEnumerable<TextoGuardado>? textos = null, EstadoDeActividadesDto? actividades = null)
     {
+        // Una no lucrativa (NIF B-16) presenta el estado de actividades en lugar del de resultado integral y del de cambios en el capital
+        var noLucrativa = actividades is not null;
         var (anio, mes) = (b.Anio, b.Mes);
         var dto = new NotasDto
         {
@@ -66,7 +68,7 @@ public static class NotasDeLosEstados
         var bases = new List<string>
         {
             $"Los estados financieros se prepararon conforme a las Normas de Información Financiera (NIF) mexicanas emitidas por el CINIF y vigentes en {anio}.",
-            $"Comprenden el estado de situación financiera al {corte}, y el estado de resultado integral, el de cambios en el capital contable y el de flujos de efectivo por {periodo}"
+            $"Comprenden el estado de situación financiera al {corte}, y {(noLucrativa ? "el estado de actividades" : "el estado de resultado integral, el de cambios en el capital contable")} y el de flujos de efectivo por {periodo}"
             + (b.HayAnterior || e.HayAnterior ? $"; se comparan con {(b.HayAnterior ? b.Anterior : "")}{(b.HayAnterior && e.HayAnterior ? " y con " : "")}{(e.HayAnterior ? e.Anterior : "")}." : "."),
         };
         if (mes != 12)
@@ -80,7 +82,12 @@ public static class NotasDeLosEstados
             bases.Add("No se presentan cifras comparativas porque no hay contabilidad del periodo anterior en la plataforma; la NIF pide comparar por lo menos con el periodo anterior (NIF B-4, párrafo 53.2).");
         }
 
-        Nota("Actividad de la entidad y bases de preparación", "A-1, B-9, B-10, B-13", bases, porCompletar:
+        if (noLucrativa)
+        {
+            bases.Add("Es una entidad con propósitos no lucrativos: presenta sus estados conforme a la NIF B-16 y reconoce los donativos conforme a la NIF E-2.");
+        }
+
+        Nota("Actividad de la entidad y bases de preparación", noLucrativa ? "A-1, B-9, B-10, B-13, B-16" : "A-1, B-9, B-10, B-13", bases, porCompletar:
         [
             new("actividad", "La actividad principal de la entidad, su forma jurídica y desde cuándo opera."),
             new("autorizacion", "La fecha en que se autorizó la emisión de los estados financieros y el nombre de quien o del órgano que la autorizó (NIF B-13, párrafo 64.1).", PorEjercicio: true),
@@ -140,36 +147,71 @@ public static class NotasDeLosEstados
             }
         }
 
-        // 4. Capital contable
+        // 4. Capital contable (o patrimonio, en una no lucrativa)
         var capital = b.Secciones.FirstOrDefault(s => s.Clave == "capital");
-        var filasDeCapital = (capital?.Rubros ?? []).Where(r => r.Saldo != 0 || (r.SaldoAnterior ?? 0) != 0)
-            .Select(r => new RenglonDeNotaDto { Concepto = r.Nombre, Actual = r.Saldo, Anterior = Ant(b.HayAnterior, r.SaldoAnterior) }).ToList();
-        filasDeCapital.Add(new RenglonDeNotaDto { Concepto = "Total del capital contable", Total = true, Actual = b.Capital, Anterior = b.HayAnterior ? b.CapitalAnterior ?? 0 : null });
-        var deLosDuenos = k.Renglones.Where(r => r.Seccion == "propietarios" && r.Total != 0 || r.Clave == "reservas" && r.Total != 0)
-            .Select(r => $"{r.Nombre}: {Pesos(r.Total)}.").ToList();
-        var parrafosDeCapital = new List<string>
+        if (actividades is not null)
         {
-            deLosDuenos.Count == 0
-                ? $"En {periodo} no hubo aportaciones, reembolsos, dividendos ni movimientos de reservas."
-                : $"Movimientos de {periodo} (el detalle está en el estado de cambios en el capital contable):",
-        };
-        parrafosDeCapital.AddRange(deLosDuenos);
-        var faltaDeCapital = new List<Falta> { new("acciones", "El número, la clase y el valor de las acciones o partes sociales, y cuánto es capital fijo y cuánto variable.") };
-        if (k.Renglones.Any(r => r.Clave == "dividendos" && r.Total != 0))
+            var filasDePatrimonio = actividades.Secciones.Select(x => new RenglonDeNotaDto { Concepto = x.Nombre, Actual = x.PatrimonioAlFinal, Anterior = x.PatrimonioAlInicio }).ToList();
+            filasDePatrimonio.Add(new RenglonDeNotaDto { Concepto = "Total del patrimonio contable", Total = true, Actual = actividades.PatrimonioAlFinal, Anterior = actividades.PatrimonioAlInicio });
+            var faltaDePatrimonio = new List<Falta>
+            {
+                new("restricciones", "La naturaleza y el monto de las restricciones temporales y permanentes de los donantes, su plazo, y las asignaciones que se haya impuesto la administración (NIF B-16)."),
+                new("politica-donativos", "Si los donativos cuya restricción se cumple en el mismo periodo se presentan directo en el patrimonio no restringido, y que esa política se sigue siempre (NIF B-16, párrafo 52.10)."),
+            };
+            faltaDePatrimonio.AddRange(Revela("B-16"));
+            faltaDePatrimonio.AddRange(Revela("E-2"));
+            Nota("Patrimonio contable", "B-16, E-2",
+            [
+                $"El patrimonio se clasifica según las restricciones de los donantes (NIF B-16, párrafo 51.6). La tabla compara el saldo al {corte} con el del inicio del periodo.",
+                $"En {periodo} el patrimonio tuvo {(actividades.CambioNetoTotal < 0 ? "una disminución neta" : "un incremento neto")} de {Pesos(Math.Abs(actividades.CambioNetoTotal))} (el detalle está en el estado de actividades).",
+            ], filasDePatrimonio, faltaDePatrimonio);
+        }
+        else
         {
-            faltaDeCapital.Add(new("dividendos-por-clase", "El importe de los dividendos distribuidos por cada clase de acciones (NIF B-4, párrafo 61.1).", PorEjercicio: true));
+            var filasDeCapital = (capital?.Rubros ?? []).Where(r => r.Saldo != 0 || (r.SaldoAnterior ?? 0) != 0)
+                .Select(r => new RenglonDeNotaDto { Concepto = r.Nombre, Actual = r.Saldo, Anterior = Ant(b.HayAnterior, r.SaldoAnterior) }).ToList();
+            filasDeCapital.Add(new RenglonDeNotaDto { Concepto = "Total del capital contable", Total = true, Actual = b.Capital, Anterior = b.HayAnterior ? b.CapitalAnterior ?? 0 : null });
+            var deLosDuenos = k.Renglones.Where(r => r.Seccion == "propietarios" && r.Total != 0 || r.Clave == "reservas" && r.Total != 0)
+                .Select(r => $"{r.Nombre}: {Pesos(r.Total)}.").ToList();
+            var parrafosDeCapital = new List<string>
+            {
+                deLosDuenos.Count == 0
+                    ? $"En {periodo} no hubo aportaciones, reembolsos, dividendos ni movimientos de reservas."
+                    : $"Movimientos de {periodo} (el detalle está en el estado de cambios en el capital contable):",
+            };
+            parrafosDeCapital.AddRange(deLosDuenos);
+            var faltaDeCapital = new List<Falta> { new("acciones", "El número, la clase y el valor de las acciones o partes sociales, y cuánto es capital fijo y cuánto variable.") };
+            if (k.Renglones.Any(r => r.Clave == "dividendos" && r.Total != 0))
+            {
+                faltaDeCapital.Add(new("dividendos-por-clase", "El importe de los dividendos distribuidos por cada clase de acciones (NIF B-4, párrafo 61.1).", PorEjercicio: true));
+            }
+
+            faltaDeCapital.AddRange(Revela("C-11"));
+            Nota("Capital contable", "C-11, B-4", parrafosDeCapital, filasDeCapital, faltaDeCapital);
         }
 
-        faltaDeCapital.AddRange(Revela("C-11"));
-        Nota("Capital contable", "C-11, B-4", parrafosDeCapital, filasDeCapital, faltaDeCapital);
-
         // 5. El resultado del periodo
-        Nota("Ingresos, costos y gastos", "B-3, D-1",
-            [$"Por {periodo}, con los costos y gastos clasificados por función (NIF B-3){(e.HayAnterior ? $"; se comparan con {e.Anterior}" : "")}."],
-            e.Renglones.Select(r => new RenglonDeNotaDto
-            {
-                Concepto = (r.Resta ? "Menos: " : "") + r.Nombre, Actual = r.Acumulado, Anterior = Ant(e.HayAnterior, r.AcumuladoAnterior), Total = r.Nivel,
-            }), Revela("B-3"));
+        if (actividades is not null)
+        {
+            Nota("Ingresos, costos y gastos", "B-16, E-2, D-1",
+                [$"Por {periodo}, por tipo de patrimonio; los costos y gastos {(actividades.PorFuncion ? "por función: servicios por programas y actividades de apoyo (NIF B-16, párrafo 52.17)" : "por naturaleza (NIF B-16, párrafo 52.16)")}."],
+                actividades.Secciones.SelectMany(x => x.Renglones.Select(rr => new RenglonDeNotaDto
+                {
+                    Concepto = rr.Nombre + (x.Clave == EstadoDeActividades.NoRestringido ? "" : $" ({x.Nombre.ToLowerInvariant()})"), Actual = rr.Importe,
+                })).Append(new RenglonDeNotaDto { Concepto = "Cambio neto en el patrimonio contable", Actual = actividades.CambioNetoTotal, Total = true }),
+                actividades.PorFuncion
+                    ? [new Falta("naturaleza-gastos", "Como los gastos van por función, desglosa en esta nota su naturaleza: sueldos, renta, depreciación, etc. (NIF B-16).")]
+                    : null);
+        }
+        else
+        {
+            Nota("Ingresos, costos y gastos", "B-3, D-1",
+                [$"Por {periodo}, con los costos y gastos clasificados por función (NIF B-3){(e.HayAnterior ? $"; se comparan con {e.Anterior}" : "")}."],
+                e.Renglones.Select(r => new RenglonDeNotaDto
+                {
+                    Concepto = (r.Resta ? "Menos: " : "") + r.Nombre, Actual = r.Acumulado, Anterior = Ant(e.HayAnterior, r.AcumuladoAnterior), Total = r.Nivel,
+                }), Revela("B-3"));
+        }
 
         // 6. Impuestos a la utilidad
         var isr = e.Renglones.FirstOrDefault(r => r.Clave == "impuestos");

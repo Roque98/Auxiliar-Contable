@@ -188,6 +188,41 @@ export interface RenglonDeCapitalDto {
   totalDePolizas: number;
 }
 
+/** El estado de actividades de una no lucrativa (NIF B-16): ingresos, gastos y cambio neto por tipo de patrimonio. */
+export interface EstadoDeActividadesDto {
+  anio: number;
+  mes: number;
+  hayContabilidad: boolean;
+  desde: string;
+  esNoLucrativa: boolean;
+  porFuncion: boolean;
+  secciones: {
+    clave: string;
+    nombre: string;
+    explicacion: string;
+    renglones: { clave: string; nombre: string; clase: string; importe: number; polizas: { fecha: string; poliza: string; concepto: string; importe: number }[]; totalDePolizas: number }[];
+    cambioNeto: number;
+    nombreDelCambio: string;
+    patrimonioAlInicio: number;
+    patrimonioAlFinal: number;
+  }[];
+  cambioNetoTotal: number;
+  patrimonioAlInicio: number;
+  patrimonioAlFinal: number;
+  patrimonioDelBalance: number;
+  restricciones: RestriccionesDelPatrimonioDto;
+  fichas: Record<string, FichaNifDto>;
+  avisos: string[];
+}
+
+/** Cuentas (o prefijos) de patrimonio restringido y de gastos de programas, como las dice el despacho. */
+export interface RestriccionesDelPatrimonioDto {
+  temporales: string[];
+  permanentes: string[];
+  deProgramas: string[];
+  nota?: string | null;
+}
+
 /** Las notas a los estados financieros: lo que sale de la contabilidad y lo que falta que escriba el despacho. */
 export interface NotasDto {
   anio: number;
@@ -498,6 +533,15 @@ export class MiNegocioService {
 
   notas(organizacionId: string, anio: number, mes: number): Observable<NotasDto> {
     return this.rest.request<void, NotasDto>({ method: 'GET', url: `${this.base}/notas/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  actividades(organizacionId: string, anio: number, mes: number): Observable<EstadoDeActividadesDto> {
+    return this.rest.request<void, EstadoDeActividadesDto>({ method: 'GET', url: `${this.base}/actividades/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  guardarRestricciones(organizacionId: string, r: RestriccionesDelPatrimonioDto): Observable<RestriccionesDelPatrimonioDto> {
+    return this.rest.request<RestriccionesDelPatrimonioDto, RestriccionesDelPatrimonioDto>(
+      { method: 'POST', url: `${this.base}/guardar-restricciones/${organizacionId}`, body: r }, this.api);
   }
 
   capital(organizacionId: string, anio: number, mes: number): Observable<CambiosEnElCapitalDto> {
