@@ -10,7 +10,9 @@ namespace AuxiliarContable.MiNegocio;
 /// contables (el resumen propio de cómo valúa cada NIF que aparece), la integración de cada rubro del balance con su
 /// comparativo, el capital, el resultado, los impuestos a la utilidad, el flujo y los hechos posteriores. Lo que la
 /// contabilidad no sabe (la actividad, quién autorizó la emisión, la fórmula de costo de inventarios…) queda «por
-/// completar», con la norma que lo pide; las revelaciones de cada NIF salen de su ficha.
+/// completar», con la norma que lo pide, y con su clave estable para guardar lo que escriba el despacho; las revelaciones
+/// de cada NIF salen de su ficha. Lo escrito en un ejercicio se arrastra a los siguientes, salvo lo que es de cada ejercicio
+/// (la fecha de autorización, los dividendos por clase, la tasa efectiva, los hechos posteriores).
 /// </summary>
 public static class NotasDeLosEstados
 {
@@ -19,7 +21,14 @@ public static class NotasDeLosEstados
 
     public static string Pesos(decimal x) => (x < 0 ? "-$" : "$") + Math.Abs(x).ToString("#,##0.00", CultureInfo.InvariantCulture);
 
-    public static NotasDto Armar(BalanceGeneralDto b, EstadoDeResultadosDto e, FlujosDeEfectivoDto f, CambiosEnElCapitalDto k)
+    /// <summary>Lo que el despacho escribió en un punto «por completar», del ejercicio en que lo escribió.</summary>
+    public sealed record TextoGuardado(string Clave, int Anio, string Texto);
+
+    /// <summary>Un punto por completar: su clave estable, la pregunta y si es de cada ejercicio (no se arrastra).</summary>
+    private sealed record Falta(string Clave, string Pregunta, bool PorEjercicio = false);
+
+    public static NotasDto Armar(BalanceGeneralDto b, EstadoDeResultadosDto e, FlujosDeEfectivoDto f, CambiosEnElCapitalDto k,
+        IEnumerable<TextoGuardado>? textos = null)
     {
         var (anio, mes) = (b.Anio, b.Mes);
         var dto = new NotasDto
@@ -31,14 +40,26 @@ public static class NotasDeLosEstados
         var periodo = mes == 12 ? $"el ejercicio {anio}" : $"el periodo de enero a {Meses[mes - 1]} de {anio}";
         decimal? Ant(bool hay, decimal? x) => hay ? x ?? 0 : null;
         FichaNifDto? Ficha(string clave) => NormasDelBalance.Ficha(clave);
-        IEnumerable<string> Revela(string clave) =>
-            Ficha(clave) is { Revela.Length: > 0 } fi ? [$"Lo que pide revelar la NIF {clave}: {fi.Revela}"] : [];
+        IEnumerable<Falta> Revela(string clave) =>
+            Ficha(clave) is { Revela.Length: > 0 } fi ? [new Falta($"revela-{clave}", $"Lo que pide revelar la NIF {clave}: {fi.Revela}")] : [];
 
-        void Nota(string titulo, string normas, IEnumerable<string> parrafos, IEnumerable<RenglonDeNotaDto>? tabla = null, IEnumerable<string>? porCompletar = null) =>
+        // De cada clave, lo del ejercicio o, si se arrastra, lo del ejercicio anterior más reciente
+        var guardados = (textos ?? []).Where(t => t.Anio <= anio && !string.IsNullOrWhiteSpace(t.Texto)).GroupBy(t => t.Clave)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.Anio).ToList());
+        PendienteDeNotaDto Pendiente(Falta x)
+        {
+            var t = guardados.TryGetValue(x.Clave, out var l) ? l.FirstOrDefault(t => !x.PorEjercicio || t.Anio == anio) : null;
+            return new PendienteDeNotaDto
+            {
+                Clave = x.Clave, Pregunta = x.Pregunta, PorEjercicio = x.PorEjercicio, Texto = t?.Texto, DeAnio = t is { } y && y.Anio != anio ? y.Anio : null,
+            };
+        }
+
+        void Nota(string titulo, string normas, IEnumerable<string> parrafos, IEnumerable<RenglonDeNotaDto>? tabla = null, IEnumerable<Falta>? porCompletar = null) =>
             dto.Notas.Add(new NotaDto
             {
                 Numero = dto.Notas.Count + 1, Titulo = titulo, Normas = normas, Parrafos = parrafos.ToList(),
-                Tabla = (tabla ?? []).ToList(), PorCompletar = (porCompletar ?? []).ToList(),
+                Tabla = (tabla ?? []).ToList(), PorCompletar = (porCompletar ?? []).Select(Pendiente).ToList(),
             });
 
         // 1. Bases de preparación
@@ -61,9 +82,9 @@ public static class NotasDeLosEstados
 
         Nota("Actividad de la entidad y bases de preparación", "A-1, B-9, B-10, B-13", bases, porCompletar:
         [
-            "La actividad principal de la entidad, su forma jurídica y desde cuándo opera.",
-            "La fecha en que se autorizó la emisión de los estados financieros y el nombre de quien o del órgano que la autorizó (NIF B-13, párrafo 64.1).",
-            "Confirma que la moneda funcional es el peso mexicano.",
+            new("actividad", "La actividad principal de la entidad, su forma jurídica y desde cuándo opera."),
+            new("autorizacion", "La fecha en que se autorizó la emisión de los estados financieros y el nombre de quien o del órgano que la autorizó (NIF B-13, párrafo 64.1).", PorEjercicio: true),
+            new("moneda", "Confirma que la moneda funcional es el peso mexicano."),
         ]);
 
         // 2. Políticas contables: cómo valúa cada NIF que aparece en los estados
@@ -73,20 +94,20 @@ public static class NotasDeLosEstados
         var usadas = normasDelBalance.Concat(normasDelResultado).SelectMany(c => c.Split(',', StringSplitOptions.TrimEntries)).Distinct().ToList();
         var politicas = usadas.Select(Ficha).Where(fi => fi is { Valua.Length: > 0 })
             .Select(fi => $"{fi!.Nombre} (NIF {fi.Clave}): {fi.Valua}").ToList();
-        var faltan = new List<string>();
+        var faltan = new List<Falta>();
         if (usadas.Contains("C-4"))
         {
-            faltan.Add("La fórmula con que se asigna el costo de los inventarios: costos identificados, costos promedios o PEPS (NIF C-4, párrafo 46.1.1.1).");
+            faltan.Add(new("politica-C-4", "La fórmula con que se asigna el costo de los inventarios: costos identificados, costos promedios o PEPS (NIF C-4, párrafo 46.1.1.1)."));
         }
 
         if (usadas.Contains("C-6"))
         {
-            faltan.Add("El método y las tasas de depreciación de cada clase de propiedades, planta y equipo (NIF C-6).");
+            faltan.Add(new("politica-C-6", "El método y las tasas de depreciación de cada clase de propiedades, planta y equipo (NIF C-6)."));
         }
 
         if (usadas.Contains("D-1"))
         {
-            faltan.Add("Cuándo se reconocen los ingresos: al transferir el control del bien o al prestar el servicio (NIF D-1).");
+            faltan.Add(new("politica-D-1", "Cuándo se reconocen los ingresos: al transferir el control del bien o al prestar el servicio (NIF D-1)."));
         }
 
         Nota("Principales políticas contables", string.Join(", ", usadas),
@@ -115,7 +136,7 @@ public static class NotasDeLosEstados
                 var primera = g.First().Norma;
                 Nota(primera.Nombre, g.Key == "otras" ? "" : string.Join(", ", primera.TambienAplica.Prepend(g.Key)),
                     [$"Integración al {corte}{(b.HayAnterior ? $", comparada con {b.Anterior}" : "")}."], filas,
-                    g.Key == "otras" ? ["Estas cuentas no tienen NIF en el código agrupador: explica qué son."] : Revela(g.Key));
+                    g.Key == "otras" ? [new Falta("otras-cuentas", "Estas cuentas no tienen NIF en el código agrupador: explica qué son.")] : Revela(g.Key));
             }
         }
 
@@ -133,10 +154,10 @@ public static class NotasDeLosEstados
                 : $"Movimientos de {periodo} (el detalle está en el estado de cambios en el capital contable):",
         };
         parrafosDeCapital.AddRange(deLosDuenos);
-        var faltaDeCapital = new List<string> { "El número, la clase y el valor de las acciones o partes sociales, y cuánto es capital fijo y cuánto variable." };
+        var faltaDeCapital = new List<Falta> { new("acciones", "El número, la clase y el valor de las acciones o partes sociales, y cuánto es capital fijo y cuánto variable.") };
         if (k.Renglones.Any(r => r.Clave == "dividendos" && r.Total != 0))
         {
-            faltaDeCapital.Add("El importe de los dividendos distribuidos por cada clase de acciones (NIF B-4, párrafo 61.1).");
+            faltaDeCapital.Add(new("dividendos-por-clase", "El importe de los dividendos distribuidos por cada clase de acciones (NIF B-4, párrafo 61.1).", PorEjercicio: true));
         }
 
         faltaDeCapital.AddRange(Revela("C-11"));
@@ -155,7 +176,7 @@ public static class NotasDeLosEstados
         Nota("Impuestos a la utilidad", "D-4",
             [isr is { Acumulado: not 0m } ? $"En {periodo} se registraron impuestos a la utilidad por {Pesos(isr.Acumulado)}." : $"En {periodo} no hay impuestos a la utilidad registrados."],
             isr == null ? null : [new RenglonDeNotaDto { Concepto = isr.Nombre, Actual = isr.Acumulado, Anterior = Ant(e.HayAnterior, isr.AcumuladoAnterior) }],
-            Revela("D-4").Prepend("La conciliación entre la tasa legal del ISR y la tasa efectiva, y los impuestos diferidos, si los hay (NIF D-4)."));
+            Revela("D-4").Prepend(new Falta("tasa-efectiva", "La conciliación entre la tasa legal del ISR y la tasa efectiva, y los impuestos diferidos, si los hay (NIF D-4).", PorEjercicio: true)));
 
         // 7. Flujo de efectivo
         var sinEfectivo = f.Indirecto.FirstOrDefault(r => r.Nombre.StartsWith("Operaciones sin efectivo", StringComparison.Ordinal))?.Importe ?? 0;
@@ -173,9 +194,10 @@ public static class NotasDeLosEstados
         // 8. Hechos posteriores
         Nota("Hechos posteriores", "B-13", [$"Lo ocurrido después del {corte} y antes de emitir los estados."], porCompletar:
         [
-            "Si hubo hechos que dan evidencia de condiciones que ya existían al cierre, se ajustan los estados; si no, no se reconocen (NIF B-13, párrafo 32.2). Describe los importantes o escribe que no hubo.",
+            new("hechos-posteriores", "Si hubo hechos que dan evidencia de condiciones que ya existían al cierre, se ajustan los estados; si no, no se reconocen (NIF B-13, párrafo 32.2). Describe los importantes o escribe que no hubo.", PorEjercicio: true),
         ]);
 
+        dto.Faltan = dto.Notas.Sum(x => x.PorCompletar.Count(p => p.Texto is null));
         dto.PorRevisar = b.Avisos.Concat(e.Avisos).Concat(f.Avisos).Concat(k.Avisos).Distinct().ToList();
         return dto;
     }

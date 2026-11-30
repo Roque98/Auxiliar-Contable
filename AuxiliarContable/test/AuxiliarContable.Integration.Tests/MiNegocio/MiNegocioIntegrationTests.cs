@@ -158,8 +158,21 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         var efectivo = n.Notas.Single(x => x.Tabla.Count > 0 && x.Normas.Split(", ")[0] == "C-1");
         efectivo.Tabla.Last().ShouldSatisfyAllConditions(t => t.Total.ShouldBeTrue(), t => t.Actual.ShouldBe(67400m), t => t.Anterior.ShouldBe(50000m));
         n.Notas.Single(x => x.Titulo == "Capital contable").Tabla.Last().Actual.ShouldBe(70000m);
-        n.Notas.Single(x => x.Titulo == "Principales políticas contables").PorCompletar.ShouldContain(p => p.Contains("C-4"));
+        n.Notas.Single(x => x.Titulo == "Principales políticas contables").PorCompletar.ShouldContain(p => p.Pregunta.Contains("C-4"));
         n.PorRevisar.ShouldNotBeEmpty();
+
+        // Lo que escribe el despacho se guarda por ejercicio y se arrastra al siguiente
+        await ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(_cliente, new TextoDeNotaDto { Anio = Dia.Year, Clave = "actividad", Texto = "  Comercio de abarrotes. " }));
+        await ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(_cliente, new TextoDeNotaDto { Anio = Dia.Year, Clave = "autorizacion", Texto = "Por el administrador." }));
+        var conTexto = await ComoAsync(Usuario, () => _negocio.GetNotasAsync(_cliente, Dia.Year, Dia.Month));
+        conTexto.Notas[0].PorCompletar.Single(p => p.Clave == "actividad").Texto.ShouldBe("Comercio de abarrotes.");
+        conTexto.Faltan.ShouldBe(n.Faltan - 2);
+        var siguiente = await ComoAsync(Usuario, () => _negocio.GetNotasAsync(_cliente, Dia.Year + 1, 1));
+        siguiente.Notas[0].PorCompletar.Single(p => p.Clave == "actividad").DeAnio.ShouldBe(Dia.Year);
+        siguiente.Notas[0].PorCompletar.Single(p => p.Clave == "autorizacion").Texto.ShouldBeNull();
+        await ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(_cliente, new TextoDeNotaDto { Anio = Dia.Year, Clave = "actividad", Texto = "" }));
+        (await ComoAsync(Usuario, () => _negocio.GetNotasAsync(_cliente, Dia.Year, Dia.Month))).Faltan.ShouldBe(n.Faltan - 1);
+        await Should.ThrowAsync<Volo.Abp.UserFriendlyException>(() => ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(_cliente, new TextoDeNotaDto { Anio = Dia.Year, Clave = "no vale!", Texto = "x" })));
     }
 
     [Fact]
@@ -270,6 +283,7 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetFlujosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetCapitalAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetNotasAsync(otro, Dia.Year, Dia.Month)));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GuardarTextoDeNotaAsync(otro, new TextoDeNotaDto { Anio = Dia.Year, Clave = "actividad", Texto = "x" })));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetInventariosAsync(otro, Dia.Year, Dia.Month)));
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _negocio.GetArrendamientosAsync(otro, Dia.Year, Dia.Month)));
         // Sin rentas registradas, la lista viene vacía y lo explica

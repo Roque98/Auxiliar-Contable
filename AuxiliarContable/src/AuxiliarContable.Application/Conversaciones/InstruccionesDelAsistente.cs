@@ -216,7 +216,8 @@ public static class InstruccionesDelAsistente
                   y el resultado integral (utilidad neta y ORI). Los saldos finales son el capital del balance. La reserva legal
                   (LGSM art. 20) y la disolución por pérdidas (art. 229) son mercantiles: dilo como recordatorio, no como dictamen.
                 - notas_a_los_estados: las notas armadas con los cuatro estados; lo «por completar» lo escribe el despacho (no lo
-                  inventes: pregúntalo). Los cuatro estados traen comparativo: el balance contra el cierre del año anterior (o la
+                  inventes: pregúntalo). Lo ya escrito viene en el texto del punto; si trae deAnio, es de un ejercicio anterior:
+                  pide confirmar que siga vigente. Cuando te digan la respuesta, guárdala con completar_nota. Los cuatro estados traen comparativo: el balance contra el cierre del año anterior (o la
                   apertura de enero) y los del periodo contra los mismos meses del año anterior.
 
                 Inventarios:

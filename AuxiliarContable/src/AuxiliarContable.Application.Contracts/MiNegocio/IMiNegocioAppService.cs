@@ -28,6 +28,12 @@ public interface IMiNegocioAppService : IApplicationService
     /// <summary>Las notas a los estados financieros, armadas con los cuatro estados y lo que falta completar.</summary>
     Task<NotasDto> GetNotasAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>
+    /// Guarda lo que el despacho escribe en un punto «por completar» de las notas, para ese ejercicio (los que no cambian
+    /// de un año a otro se arrastran a los siguientes). Texto vacío lo borra de ese ejercicio.
+    /// </summary>
+    Task<PendienteDeNotaDto> GuardarTextoDeNotaAsync(Guid organizacionId, TextoDeNotaDto entrada);
+
     Task<ProveedoresDto> GetProveedoresAsync(Guid organizacionId, int anio, int mes);
 
     Task<FichaDeProveedorDto> GetProveedorAsync(Guid organizacionId, int anio, int mes, string rfc);
@@ -782,6 +788,9 @@ public class NotasDto
 
     public List<NotaDto> Notas { get; set; } = [];
 
+    /// <summary>Cuántos puntos «por completar» siguen sin texto.</summary>
+    public int Faltan { get; set; }
+
     /// <summary>Los avisos de los cuatro estados: conviene resolverlos antes de entregar.</summary>
     public List<string> PorRevisar { get; set; } = [];
 }
@@ -799,8 +808,31 @@ public class NotaDto
     /// <summary>La integración: actual y, si hay, anterior.</summary>
     public List<RenglonDeNotaDto> Tabla { get; set; } = [];
 
-    /// <summary>Lo que la contabilidad no sabe y debe escribir el despacho (con la norma que lo pide).</summary>
-    public List<string> PorCompletar { get; set; } = [];
+    /// <summary>Lo que la contabilidad no sabe y debe escribir el despacho (con la norma que lo pide), y lo que ya escribió.</summary>
+    public List<PendienteDeNotaDto> PorCompletar { get; set; } = [];
+}
+
+/// <summary>Un punto «por completar» de una nota: la pregunta y, si ya se escribió, la respuesta del despacho.</summary>
+public class PendienteDeNotaDto
+{
+    /// <summary>Estable entre periodos («actividad», «autorizacion», «revela-C-4»): con ella se guarda el texto.</summary>
+    public string Clave { get; set; } = "";
+    public string Pregunta { get; set; } = "";
+    public string? Texto { get; set; }
+
+    /// <summary>Si el texto viene de un ejercicio anterior (se arrastra): de cuál. Conviene revisar que siga vigente.</summary>
+    public int? DeAnio { get; set; }
+
+    /// <summary>Si es de cada ejercicio (la fecha de autorización, los hechos posteriores): no se arrastra.</summary>
+    public bool PorEjercicio { get; set; }
+}
+
+/// <summary>Lo que se guarda en un punto «por completar» (ver <see cref="IMiNegocioAppService.GuardarTextoDeNotaAsync"/>).</summary>
+public class TextoDeNotaDto
+{
+    public int Anio { get; set; }
+    public string Clave { get; set; } = "";
+    public string? Texto { get; set; }
 }
 
 public class RenglonDeNotaDto

@@ -68,6 +68,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string CapitalDelNegocio = "cambios_en_el_capital";
     public const string NotasDelNegocio = "notas_a_los_estados";
     public const string DeclararRentas = "declarar_rentas";
+    public const string CompletarNota = "completar_nota";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
     public const string BuscarClaveSat = "buscar_clave_sat";
@@ -567,6 +568,12 @@ public class HerramientasDelAsistente : ITransientDependency
                 "completar y los avisos por revisar antes de entregar. Úsala para «¿qué le falta a mis estados financieros?», " +
                 "«arma las notas», «¿qué tengo que revelar?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(CompletarNota,
+                "GUARDA en las notas a los estados financieros lo que el usuario te DICE para un punto «por completar», solo cuando " +
+                "lo dice expresamente en el chat (la actividad, quién autorizó la emisión y cuándo, la fórmula de costo de los " +
+                "inventarios…). clave: la del punto, tal como la trae notas_a_los_estados en porCompletar. texto: redáctalo como " +
+                "nota formal con lo que dijo, sin agregar datos; vacío lo borra. Lo que no es de cada ejercicio se arrastra a los siguientes.",
+                """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"clave":{"type":"string","maxLength":60},"texto":{"type":"string","maxLength":4000}},"required":["clave","texto"]}"""),
             new(RentasDelNegocio,
                 "Las RENTAS que paga el negocio del cliente activo, de su contabilidad: cada arrendador con su renta vigente, cuánto " +
                 "subió en doce meses, los meses sin renta registrada, el IVA, las retenciones de ISR e IVA hechas contra las que tocan " +
@@ -677,6 +684,7 @@ public class HerramientasDelAsistente : ITransientDependency
             CapitalDelNegocio => "Revisó los cambios en el capital",
             NotasDelNegocio => "Revisó las notas a los estados financieros",
             DeclararRentas => "Guardó lo que dijiste de tus rentas",
+            CompletarNota => "Completó un punto de las notas",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
             PasarAMisLeyes => "Pasó la ley a «Mis leyes»",
@@ -1029,6 +1037,18 @@ public class HerramientasDelAsistente : ITransientDependency
         return JsonSerializer.Serialize(await _negocio.GetNotasAsync(organizacionId, anio, mes), Json);
     }
 
+    private async Task<string> CompletarNotaAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var anio = Entero(entrada, "anio") ?? DateTime.Today.Year;
+        var guardado = await _negocio.GuardarTextoDeNotaAsync(organizacionId,
+            new MiNegocio.TextoDeNotaDto { Anio = anio, Clave = Opcional(entrada, "clave") ?? "", Texto = Opcional(entrada, "texto") });
+        return JsonSerializer.Serialize(new
+        {
+            guardado = guardado.Texto is not null, borrado = guardado.Texto is null, anio, punto = guardado,
+            nota = "Dile en una frase qué quedó en la nota y que lo puede revisar en Mi negocio › Notas.",
+        }, Json);
+    }
+
     private async Task<string> RentasDelNegocioAsync(Guid organizacionId, JsonElement entrada)
     {
         var hoy = DateTime.Today;
@@ -1210,6 +1230,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 CapitalDelNegocio => await CapitalDelNegocioAsync(organizacionId, uso.Entrada),
                 NotasDelNegocio => await NotasDelNegocioAsync(organizacionId, uso.Entrada),
                 DeclararRentas => await DeclararRentasAsync(organizacionId, uso.Entrada),
+                CompletarNota => await CompletarNotaAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),
