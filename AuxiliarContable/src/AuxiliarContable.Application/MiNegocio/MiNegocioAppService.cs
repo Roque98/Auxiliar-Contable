@@ -417,6 +417,12 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
                     SaldoFinal = c.Movimientos.LastOrDefault(m => m.Saldo != null)?.Saldo, Cuadra = c.Cuadra,
                     Movimientos = deLaCuenta.Count, Conciliados = deLaCuenta.Count(m => m.Conciliacion?.Estado is "conciliado" or "combinacion" or "traspaso"),
                     SinFactura = sinFactura.Count, ImporteSinFactura = Math.Round(sinFactura.Sum(m => m.Importe), 2),
+                    SaldoPromedio = c.Movimientos.Where(m => m.Saldo != null).Select(m => m.Saldo!.Value).DefaultIfEmpty().Average() is var prom
+                                    && c.Movimientos.Any(m => m.Saldo != null) ? Math.Round(prom, 2) : null,
+                    Depositos = deLaCuenta.Count(m => m.Naturaleza.Trim().Equals("abono", StringComparison.OrdinalIgnoreCase)),
+                    Cargos = deLaCuenta.Count(m => m.Naturaleza.Trim().Equals("cargo", StringComparison.OrdinalIgnoreCase)),
+                    DepositosEnEfectivo = deLaCuenta.Count(m => m.Naturaleza.Trim().Equals("abono", StringComparison.OrdinalIgnoreCase)
+                                                                && m.Concepto.Contains("EFECTIVO", StringComparison.OrdinalIgnoreCase)),
                 });
             }
 
