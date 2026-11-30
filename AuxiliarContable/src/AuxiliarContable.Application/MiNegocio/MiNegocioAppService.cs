@@ -639,17 +639,6 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
                 a.Avisos.Add("Dijiste que es tu arrendador, pero no hay pólizas con su RFC en el año: registra la renta con su factura (o dime en qué cuenta la registras).");
             }
 
-            if (a.ParteRelacionada)
-            {
-                a.Avisos.Add("Es parte relacionada (participa en la administración, el control o el capital de tu negocio, o es del mismo grupo; art. 179 LISR): "
-                             + "la renta debe ser la que pactarían partes independientes (valor de mercado) y hay que conservar la documentación que lo demuestre (art. 76-IX LISR)"
-                             + (dto.EsPersonaMoral ? "; como persona moral, también la información de operaciones con partes relacionadas (art. 76-X y XII)." : "."));
-            }
-            else if (a.Relacion == "familiar")
-            {
-                a.Avisos.Add("Es familiar: si además participa en la administración, el control o el capital de tu negocio, es parte relacionada (art. 179 LISR) y la renta debe ser a valor de mercado. Aunque no lo sea, ten contrato por escrito, factura de cada mes y pagos por transferencia: una renta entre familia sin soporte es de lo primero que el SAT cuestiona.");
-            }
-
             dto.Arrendadores.Add(a);
         }
 
@@ -662,6 +651,21 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
                 ParteRelacionada = d.Relacion is "socio" or "grupo",
                 Avisos = ["Dijiste que es tu arrendador, pero no hay pólizas con su RFC: registra la renta con su factura (o dime en qué cuenta la registras)."],
             });
+        }
+
+        // Partes relacionadas y familia: para todos, tengan o no pólizas
+        foreach (var a in dto.Arrendadores)
+        {
+            if (a.ParteRelacionada)
+            {
+                a.Avisos.Add("Es parte relacionada (participa en la administración, el control o el capital de tu negocio, o es del mismo grupo; art. 179 LISR): "
+                             + "la renta debe ser la que pactarían partes independientes (valor de mercado) y hay que conservar la documentación que lo demuestre (art. 76-IX LISR)"
+                             + (dto.EsPersonaMoral ? "; como persona moral, también la información de operaciones con partes relacionadas (art. 76-X y XII)." : "."));
+            }
+            else if (a.Relacion == "familiar")
+            {
+                a.Avisos.Add("Es familiar: si además participa en la administración, el control o el capital de tu negocio, es parte relacionada (art. 179 LISR) y la renta debe ser a valor de mercado. Aunque no lo sea, ten contrato por escrito, factura de cada mes y pagos por transferencia: una renta entre familia sin soporte es de lo primero que el SAT cuestiona.");
+            }
         }
 
         dto.Locales = dto.Arrendadores.Where(a => !string.IsNullOrWhiteSpace(a.Local)).GroupBy(a => a.Local!.Trim(), StringComparer.OrdinalIgnoreCase)
