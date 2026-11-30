@@ -7,7 +7,7 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
 
 type Pestana = 'balance' | 'resultados' | 'flujos' | 'capital' | 'notas' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
 
@@ -63,6 +63,9 @@ export class MiNegocioComponent implements OnInit {
   decl: DeclaracionDeRentasDto = { arrendadores: [], cuentas: [] };
   nuevo: ArrendadorDeclaradoDto = { rfc: '' };
   cuentasTexto = '';
+  /** El punto «por completar» de las notas que se está escribiendo (su clave) y su borrador. */
+  readonly editandoNota = signal<string | null>(null);
+  borradorNota = '';
   /** Para las barras del inventario: el mes con más entradas o salidas es el 100 %. */
   readonly maximoDelInventario = computed(() => Math.max(1, ...(this.inventarios()?.porMes ?? []).map(m => Math.max(m.entradas, m.salidas))));
   /** Para las barras del flujo: el mes con más entradas o salidas es el 100 %. */
@@ -202,6 +205,39 @@ export class MiNegocioComponent implements OnInit {
       next: () => {
         this.guardando.set(false);
         this.declarando.set(false);
+        this.cargar();
+      },
+      error: e => {
+        this.guardando.set(false);
+        this.error.set(mensajeDeError(e, 'No se pudo guardar.'));
+      },
+    });
+  }
+
+  escritos(x: NotaDto): PendienteDeNotaDto[] {
+    return x.porCompletar.filter(p => !!p.texto);
+  }
+
+  faltantes(x: NotaDto): PendienteDeNotaDto[] {
+    return x.porCompletar.filter(p => !p.texto);
+  }
+
+  escribirNota(p: PendienteDeNotaDto): void {
+    this.borradorNota = p.texto ?? '';
+    this.editandoNota.set(p.clave);
+  }
+
+  guardarNota(clave: string): void {
+    const id = this.clienteId();
+    const n = this.notas();
+    if (!id || !n) {
+      return;
+    }
+    this.guardando.set(true);
+    this.api.guardarTextoDeNota(id, { anio: n.anio, clave, texto: this.borradorNota }).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.editandoNota.set(null);
         this.cargar();
       },
       error: e => {

@@ -285,7 +285,8 @@
   } @else if (pestana() === 'notas') {
     @if (notas(); as n) {
       <p class="mn-nota">Notas a los estados financieros al cierre de {{ nombreDelMes(n.mes) }} {{ n.anio }}@if (n.anteriorDelBalance) {, con el comparativo contra {{ n.anteriorDelBalance }}}@if (n.anteriorDelPeriodo) { y {{ n.anteriorDelPeriodo }}}.
-        Salen de tus cuatro estados. Lo marcado «Por completar» lo escribe el despacho, porque la contabilidad no lo sabe.</p>
+        Salen de tus cuatro estados. Lo marcado «Por completar» lo escribe el despacho, porque la contabilidad no lo sabe; queda guardado y lo que no cambia de un año a otro pasa al siguiente ejercicio.
+        @if (n.faltan) { <strong>Faltan {{ n.faltan }} por completar.</strong> } @else { <strong>No falta nada por completar.</strong> }</p>
       @if (n.porRevisar.length) {
         <section class="ig-panel mn-seccion">
           <h3 class="mn-subtitulo">Antes de entregar, revisa</h3>
@@ -311,15 +312,47 @@
               </table>
             </div>
           }
-          @if (x.porCompletar.length) {
+          @for (p of escritos(x); track p.clave) {
+            <div class="mn-escrito">
+              @if (editandoNota() === p.clave) {
+                <ng-container *ngTemplateOutlet="editorDeNota; context: { $implicit: p }"></ng-container>
+              } @else {
+                <p class="mn-parrafo">{{ p.texto }}</p>
+                <p class="mn-nota">@if (p.deAnio) { <span class="mn-alerta">Escrito para {{ p.deAnio }}: revisa que siga vigente.</span> }
+                  <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" [attr.aria-label]="'Editar: ' + p.pregunta" (click)="escribirNota(p)"><i class="bi bi-pencil" aria-hidden="true"></i> Editar</button></p>
+              }
+            </div>
+          }
+          @if (faltantes(x).length) {
             <div class="mn-por-completar">
               <p class="mn-etiqueta">Por completar</p>
-              <ul class="mn-puntos">@for (p of x.porCompletar; track $index) { <li>{{ p }}</li> }</ul>
+              <ul class="mn-puntos">
+                @for (p of faltantes(x); track p.clave) {
+                  <li>{{ p.pregunta }}
+                    @if (editandoNota() === p.clave) {
+                      <ng-container *ngTemplateOutlet="editorDeNota; context: { $implicit: p }"></ng-container>
+                    } @else {
+                      <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" [attr.aria-label]="'Escribir: ' + p.pregunta" (click)="escribirNota(p)"><i class="bi bi-pencil" aria-hidden="true"></i> Escribir</button>
+                    }
+                  </li>
+                }
+              </ul>
             </div>
           }
         </section>
       }
     }
+    <ng-template #editorDeNota let-p>
+      <div class="mn-editor-nota">
+        <label class="mn-campo">{{ p.texto ? p.pregunta : 'Tu respuesta, como irá en la nota' }}
+          <textarea class="ig-control" rows="3" maxlength="4000" [(ngModel)]="borradorNota"></textarea></label>
+        @if (!p.porEjercicio) { <p class="mn-nota">Pasa a los ejercicios siguientes hasta que lo cambies.</p> }
+        <div class="mn-barra">
+          <button type="button" class="ig-btn ig-btn-principal ig-btn-chico" [disabled]="guardando()" (click)="guardarNota(p.clave)">Guardar</button>
+          <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="editandoNota.set(null)">Cancelar</button>
+        </div>
+      </div>
+    </ng-template>
   } @else if (pestana() === 'capital') {
     @if (capital(); as k) {
       <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen de los cambios en el capital">

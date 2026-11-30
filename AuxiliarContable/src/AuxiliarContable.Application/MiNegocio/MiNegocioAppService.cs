@@ -32,13 +32,15 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private readonly IPerfilFiscalAppService _perfiles;
     private readonly IRepository<Contabilidad.ConciliacionBancaria, Guid> _conciliaciones;
     private readonly IRepository<DeclaracionDeRentas, Guid> _declaraciones;
+    private readonly IRepository<TextoDeNota, Guid> _textos;
 
     public const int MaxProductos = 200;
 
     public MiNegocioAppService(Autorizador autorizador, HojaContable hoja, ListaSat69B lista, IRepository<Documento, Guid> documentos,
         IAsyncQueryableExecuter ejecutor, IRepository<RenglonDeCfdi, Guid> renglones, LectorDeRenglones lector, IPerfilFiscalAppService perfiles,
-        IRepository<Contabilidad.ConciliacionBancaria, Guid> conciliaciones, IRepository<DeclaracionDeRentas, Guid> declaraciones)
+        IRepository<Contabilidad.ConciliacionBancaria, Guid> conciliaciones, IRepository<DeclaracionDeRentas, Guid> declaraciones, IRepository<TextoDeNota, Guid> textos)
     {
+        _textos = textos;
         _declaraciones = declaraciones;
         _conciliaciones = conciliaciones;
         _renglones = renglones;
@@ -633,7 +635,49 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         var resultados = await GetResultadosAsync(organizacionId, anio, mes);
         var flujos = await GetFlujosAsync(organizacionId, anio, mes);
         var capital = await GetCapitalAsync(organizacionId, anio, mes);
-        return NotasDeLosEstados.Armar(balance, resultados, flujos, capital);
+        var textos = await _textos.GetListAsync(t => t.OrganizacionId == organizacionId && t.Anio <= anio);
+        return NotasDeLosEstados.Armar(balance, resultados, flujos, capital, textos.Select(t => new NotasDeLosEstados.TextoGuardado(t.Clave, t.Anio, t.Texto)));
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex FormatoDeClaveDeNota = new(@"^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$");
+
+    public async Task<PendienteDeNotaDto> GuardarTextoDeNotaAsync(Guid organizacionId, TextoDeNotaDto entrada)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Subir);
+        Validar(entrada.Anio, 1);
+        var clave = (entrada.Clave ?? "").Trim();
+        if (clave.Length > TextoDeNota.MaxClaveLength || !FormatoDeClaveDeNota.IsMatch(clave))
+        {
+            throw new UserFriendlyException("No reconozco ese punto de las notas.");
+        }
+
+        var texto = (entrada.Texto ?? "").Trim();
+        if (texto.Length > TextoDeNota.MaxTextoLength)
+        {
+            throw new UserFriendlyException($"El texto es muy largo: máximo {TextoDeNota.MaxTextoLength} caracteres.");
+        }
+
+        var existente = await _textos.FirstOrDefaultAsync(t => t.OrganizacionId == organizacionId && t.Anio == entrada.Anio && t.Clave == clave);
+        if (texto.Length == 0)
+        {
+            if (existente is not null)
+            {
+                await _textos.DeleteAsync(existente, autoSave: true);
+            }
+        }
+        else if (existente is null)
+        {
+            var nuevo = new TextoDeNota(GuidGenerator.Create(), organizacionId, entrada.Anio, clave);
+            nuevo.Cambiar(texto);
+            await _textos.InsertAsync(nuevo, autoSave: true);
+        }
+        else
+        {
+            existente.Cambiar(texto);
+            await _textos.UpdateAsync(existente, autoSave: true);
+        }
+
+        return new PendienteDeNotaDto { Clave = clave, Texto = texto.Length == 0 ? null : texto };
     }
 
     private async Task<CambiosEnElCapitalDto> CapitalAsync(Guid organizacionId, int anio, int mes, bool comparar)

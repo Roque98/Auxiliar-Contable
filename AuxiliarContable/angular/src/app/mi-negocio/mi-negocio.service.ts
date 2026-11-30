@@ -196,7 +196,18 @@ export interface NotasDto {
   anteriorDelBalance: string;
   anteriorDelPeriodo: string;
   notas: NotaDto[];
+  /** Cuántos puntos «por completar» siguen sin texto. */
+  faltan: number;
   porRevisar: string[];
+}
+
+/** Un punto «por completar»: la pregunta y lo que ya escribió el despacho (si viene de otro ejercicio, de cuál). */
+export interface PendienteDeNotaDto {
+  clave: string;
+  pregunta: string;
+  texto?: string | null;
+  deAnio?: number | null;
+  porEjercicio: boolean;
 }
 
 export interface NotaDto {
@@ -205,7 +216,7 @@ export interface NotaDto {
   normas: string;
   parrafos: string[];
   tabla: { concepto: string; actual: number; anterior?: number | null; total: boolean }[];
-  porCompletar: string[];
+  porCompletar: PendienteDeNotaDto[];
 }
 
 export interface ListaSatDto {
@@ -515,6 +526,12 @@ export class MiNegocioService {
 
   arrendamientos(organizacionId: string, anio: number, mes: number): Observable<ArrendamientosDto> {
     return this.rest.request<void, ArrendamientosDto>({ method: 'GET', url: `${this.base}/arrendamientos/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  /** Guarda lo que escribe el despacho en un punto «por completar» de las notas; vacío lo borra de ese ejercicio. */
+  guardarTextoDeNota(organizacionId: string, entrada: { anio: number; clave: string; texto: string }): Observable<PendienteDeNotaDto> {
+    return this.rest.request<typeof entrada, PendienteDeNotaDto>(
+      { method: 'POST', url: `${this.base}/guardar-texto-de-nota/${organizacionId}`, body: entrada }, this.api);
   }
 
   guardarRentas(organizacionId: string, declaracion: DeclaracionDeRentasDto): Observable<DeclaracionDeRentasDto> {

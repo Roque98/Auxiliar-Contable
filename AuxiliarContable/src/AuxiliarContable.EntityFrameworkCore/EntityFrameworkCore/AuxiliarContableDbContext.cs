@@ -67,6 +67,7 @@ public class AuxiliarContableDbContext :
     public DbSet<Contabilidad.ConciliacionBancaria> ConciliacionesBancarias { get; set; }
 
     public DbSet<MiNegocio.DeclaracionDeRentas> DeclaracionesDeRentas { get; set; }
+    public DbSet<MiNegocio.TextoDeNota> TextosDeNotas { get; set; }
 
     public DbSet<Contabilidad.PartidaPendiente> PartidasPendientes { get; set; }
 
@@ -389,6 +390,16 @@ public class AuxiliarContableDbContext :
             b.ConfigureByConvention();
             b.Property(x => x.Datos).IsRequired().HasColumnType("text");
             b.HasIndex(x => x.OrganizacionId).IsUnique();
+        });
+
+        // AppTextosDeNotas: lo que el despacho escribe en los puntos «por completar» de las notas, por ejercicio.
+        builder.Entity<MiNegocio.TextoDeNota>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "TextosDeNotas", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Clave).IsRequired().HasMaxLength(MiNegocio.TextoDeNota.MaxClaveLength);
+            b.Property(x => x.Texto).IsRequired().HasMaxLength(MiNegocio.TextoDeNota.MaxTextoLength);
+            b.HasIndex(x => new { x.OrganizacionId, x.Anio, x.Clave }).IsUnique();
         });
 
         // AppConciliacionesBancarias: la ultima de cada mes, con el resultado del motor tal cual.
