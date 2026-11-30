@@ -58,6 +58,41 @@ export interface BalanceGeneralDto {
   avisos: string[];
 }
 
+/** El estado de resultado integral con la estructura de la NIF B-3 (por función), del mes y acumulado del año. */
+export interface EstadoDeResultadosDto {
+  anio: number;
+  mes: number;
+  hayContabilidad: boolean;
+  mesesConPolizas: number;
+  renglones: RenglonDeResultadosDto[];
+  ventasNetas: number;
+  utilidadBruta: number;
+  utilidadDeOperacion: number;
+  utilidadAntesDeImpuestos: number;
+  utilidadNeta: number;
+  utilidadNetaDelMes: number;
+  margenNeto?: number | null;
+  catalogo: 'propio' | 'sat';
+  catalogoArchivo?: string | null;
+  porActividad: string[];
+  fichas: Record<string, FichaNifDto>;
+  avisos: string[];
+}
+
+export interface RenglonDeResultadosDto {
+  clave: string;
+  nombre: string;
+  explicacion: string;
+  /** Nivel de utilidad (subtotal), sin cuentas. */
+  nivel: boolean;
+  /** Costo o gasto que se resta. */
+  resta: boolean;
+  delMes: number;
+  acumulado: number;
+  porcentajeDeVentas?: number | null;
+  normas: NormaDelBalanceDto[];
+}
+
 export interface ListaSatDto {
   disponible: boolean;
   corte?: string | null;
@@ -334,6 +369,10 @@ export class MiNegocioService {
   private readonly rest = inject(RestService);
   private readonly base = '/api/app/mi-negocio';
   private readonly api = { apiName: 'Default' };
+
+  resultados(organizacionId: string, anio: number, mes: number): Observable<EstadoDeResultadosDto> {
+    return this.rest.request<void, EstadoDeResultadosDto>({ method: 'GET', url: `${this.base}/resultados/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
 
   balance(organizacionId: string, anio: number, mes: number): Observable<BalanceGeneralDto> {
     return this.rest.request<void, BalanceGeneralDto>({ method: 'GET', url: `${this.base}/balance/${organizacionId}`, params: { anio, mes } }, this.api);

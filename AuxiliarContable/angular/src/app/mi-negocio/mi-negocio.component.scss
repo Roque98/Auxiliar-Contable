@@ -47,6 +47,9 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 .mn-fila:focus-visible { outline: none; box-shadow: var(--ig-anillo-foco); }
 .mn-fila:disabled { cursor: default; }
 .mn-fila-fija { cursor: default; }
+/* Estado de resultados: los niveles de utilidad resaltan entre los renglones */
+.mn-nivel { font-weight: var(--ig-peso-semi); border-style: dashed; }
+.mn-resumen-er { margin-top: var(--ig-esp-3); }
 .mn-quien { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .mn-quien small, .mn-cifras small { color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); }
 .mn-cifras { display: flex; flex-direction: column; align-items: flex-end; text-align: right; flex-shrink: 0; }

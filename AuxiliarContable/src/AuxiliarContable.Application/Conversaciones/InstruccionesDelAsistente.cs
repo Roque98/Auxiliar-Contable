@@ -201,6 +201,13 @@ public static class InstruccionesDelAsistente
                 (no de memoria) y separa lo contable (NIF) de lo fiscal (LISR, RMF). Las cuentas son las del catálogo del
                 cliente si lo subió; si no, el código agrupador del SAT.
 
+                Estado de resultados (Mi negocio):
+                - estado_de_resultados: NIF B-3 vigente por función: ventas netas (D-1), costo de ventas (C-4), utilidad bruta,
+                  gastos generales (con la PTU, D-3, y la depreciación, C-6), otros ingresos y gastos, utilidad de operación,
+                  resultado integral de financiamiento, impuestos a la utilidad (D-4) y utilidad neta, del mes y acumulado. La
+                  utilidad neta acumulada es el resultado del ejercicio del balance. Es contable: la utilidad fiscal (LISR) se
+                  calcula aparte. La NIF B-3 nueva (por categorías de operación, inversión y financiamiento) rige desde 2028.
+
                 Inventarios:
                 - inventarios_del_negocio: cuánto tiene en mercancía, en cuántos días se vende (rotación), margen bruto, el ciclo
                   del dinero y por producto qué compra y vende, con su margen y lo que lleva más de 90 días sin venderse.
