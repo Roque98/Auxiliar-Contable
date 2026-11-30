@@ -31,6 +31,102 @@ public interface IMiNegocioAppService : IApplicationService
     Task<ClientesDto> GetClientesAsync(Guid organizacionId, int anio, int mes);
 
     Task<FichaDeClienteDto> GetClienteAsync(Guid organizacionId, int anio, int mes, string rfc);
+
+    /// <summary>
+    /// El dinero del negocio: saldo de caja y bancos, entradas y salidas por mes, a dónde se va y de dónde viene, cuántos
+    /// días alcanza, comisiones e intereses, lo que se debe a proveedores y lo que deben los clientes; y de la última
+    /// conciliación, cada cuenta bancaria con su saldo y los movimientos que no tienen factura.
+    /// </summary>
+    Task<BancosDelNegocioDto> GetBancosAsync(Guid organizacionId, int anio, int mes);
+}
+
+public class BancosDelNegocioDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool HayContabilidad { get; set; }
+
+    /// <summary>Caja (101) más bancos (102) al cierre del mes, de la contabilidad.</summary>
+    public decimal Saldo { get; set; }
+
+    public decimal SaldoCaja { get; set; }
+    public decimal SaldoBancos { get; set; }
+
+    /// <summary>Salida promedio por día de los últimos tres meses.</summary>
+    public decimal GastoDiario { get; set; }
+
+    /// <summary>Cuántos días de salidas cubre el saldo; null si no hay salidas.</summary>
+    public int? DiasDeEfectivo { get; set; }
+
+    public decimal Comisiones { get; set; }
+    public decimal Intereses { get; set; }
+
+    /// <summary>Lo que se debe a proveedores y cuánto de eso tiene más de 60 días.</summary>
+    public decimal PorPagar { get; set; }
+    public decimal PorPagarVencido { get; set; }
+
+    /// <summary>Lo que deben los clientes y cuánto de eso tiene más de 60 días.</summary>
+    public decimal PorCobrar { get; set; }
+    public decimal PorCobrarVencido { get; set; }
+
+    public List<FlujoDelMesDto> PorMes { get; set; } = [];
+    public List<ConceptoDeFlujoDto> Salidas { get; set; } = [];
+    public List<ConceptoDeFlujoDto> Entradas { get; set; } = [];
+
+    /// <summary>El mes de la última conciliación con estados de cuenta (AAAA-MM), hasta el mes pedido.</summary>
+    public string? MesConciliado { get; set; }
+
+    public DateTime? ConciliadaUtc { get; set; }
+    public List<CuentaBancariaDto> Cuentas { get; set; } = [];
+    public List<MovimientoSinFacturaDto> SinFactura { get; set; } = [];
+    public List<string> Avisos { get; set; } = [];
+}
+
+public class FlujoDelMesDto
+{
+    public string Periodo { get; set; } = "";
+    public decimal Entradas { get; set; }
+    public decimal Salidas { get; set; }
+    public decimal Saldo { get; set; }
+}
+
+public class ConceptoDeFlujoDto
+{
+    public string Concepto { get; set; } = "";
+    public decimal Importe { get; set; }
+    public decimal Porcentaje { get; set; }
+}
+
+public class CuentaBancariaDto
+{
+    public string Banco { get; set; } = "";
+
+    /// <summary>Solo los últimos cuatro dígitos («••1234»).</summary>
+    public string Cuenta { get; set; } = "";
+
+    public string Tipo { get; set; } = "";
+    public string? Periodo { get; set; }
+    public decimal? SaldoFinal { get; set; }
+
+    /// <summary>Si lo leído cuadra con los totales que imprime el banco.</summary>
+    public bool Cuadra { get; set; }
+
+    public int Movimientos { get; set; }
+    public int Conciliados { get; set; }
+    public int SinFactura { get; set; }
+    public decimal ImporteSinFactura { get; set; }
+}
+
+public class MovimientoSinFacturaDto
+{
+    public string? Fecha { get; set; }
+    public string Banco { get; set; } = "";
+    public string Concepto { get; set; } = "";
+    public string Contraparte { get; set; } = "";
+    public decimal Importe { get; set; }
+
+    /// <summary>true: entró dinero (depósito); false: salió (pago, retiro).</summary>
+    public bool Entrada { get; set; }
 }
 
 public class ClientesDto

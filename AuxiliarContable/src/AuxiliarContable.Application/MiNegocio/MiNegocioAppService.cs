@@ -30,12 +30,15 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private readonly IRepository<RenglonDeCfdi, Guid> _renglones;
     private readonly LectorDeRenglones _lector;
     private readonly IPerfilFiscalAppService _perfiles;
+    private readonly IRepository<Contabilidad.ConciliacionBancaria, Guid> _conciliaciones;
 
     public const int MaxProductos = 200;
 
     public MiNegocioAppService(Autorizador autorizador, HojaContable hoja, ListaSat69B lista, IRepository<Documento, Guid> documentos,
-        IAsyncQueryableExecuter ejecutor, IRepository<RenglonDeCfdi, Guid> renglones, LectorDeRenglones lector, IPerfilFiscalAppService perfiles)
+        IAsyncQueryableExecuter ejecutor, IRepository<RenglonDeCfdi, Guid> renglones, LectorDeRenglones lector, IPerfilFiscalAppService perfiles,
+        IRepository<Contabilidad.ConciliacionBancaria, Guid> conciliaciones)
     {
+        _conciliaciones = conciliaciones;
         _renglones = renglones;
         _lector = lector;
         _perfiles = perfiles;
@@ -350,6 +353,101 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             Tipo = o.Tipo, Forma = o.Forma, Importe = Math.Round(o.Importe, 2), Total = o.P.Poliza.Total, Uuid = o.P.Poliza.Uuid,
             Archivo = o.P.Poliza.Uuid is { } u && porUuid.TryGetValue(u.ToUpperInvariant(), out var a) ? a : null,
         }).ToList();
+    }
+
+    // ------------------------------------------------------------------------------------------- bancos
+
+    public async Task<BancosDelNegocioDto> GetBancosAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
+        var polizas = libro.Movimientos.GroupBy(m => m.Poliza).Select(g => new AnalisisDeProveedores.PolizaDelLibro(g.First().Clave, g.Key)).ToList();
+        var inicial = libro.Apertura.Where(a => AnalisisDeBancos.EsDinero(a.Cuenta)).Sum(a => a.Deudor - a.Acreedor);
+        var b = AnalisisDeBancos.Calcular(polizas, inicial, anio, mes,
+            c => HojaContable.DelCatalogo(c)?.Nombre ?? HojaContable.DelCatalogo(HojaContable.Rubro(c))?.Nombre ?? "");
+        var saldos = HojaContable.Saldos(libro, null, conApertura: true);
+        decimal Saldo(string prefijo) => Math.Round(saldos.Where(s => s.Key.StartsWith(prefijo, StringComparison.Ordinal)).Sum(s => s.Value.Debe - s.Value.Haber), 2);
+
+        var dto = new BancosDelNegocioDto
+        {
+            Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, Saldo = b.Saldo, SaldoCaja = Saldo("101"), SaldoBancos = Saldo("102"),
+            GastoDiario = b.GastoDiario, DiasDeEfectivo = b.GastoDiario > 0 ? (int)Math.Floor(b.Saldo / b.GastoDiario) : null,
+            Comisiones = b.Comisiones, Intereses = b.Intereses,
+            PorMes = b.PorMes.Select(f => new FlujoDelMesDto { Periodo = $"{f.Clave / 100}-{f.Clave % 100:00}", Entradas = f.Entradas, Salidas = f.Salidas, Saldo = f.Saldo }).ToList(),
+        };
+        List<ConceptoDeFlujoDto> Conceptos(Dictionary<string, decimal> d)
+        {
+            var total = d.Values.Sum();
+            return d.OrderByDescending(kv => kv.Value).Select(kv => new ConceptoDeFlujoDto
+            {
+                Concepto = kv.Key, Importe = Math.Round(kv.Value, 2), Porcentaje = total == 0 ? 0 : Math.Round(kv.Value / total * 100, 1),
+            }).ToList();
+        }
+
+        dto.Salidas = Conceptos(b.Salidas);
+        dto.Entradas = Conceptos(b.Entradas);
+
+        // Lo que viene: lo que se debe a proveedores y lo que deben los clientes (con su antigüedad)
+        var proveedores = AnalisisDeProveedores.Calcular(polizas, anio, mes, HojaContable.NombreDelTercero).Values.ToList();
+        var clientes = AnalisisDeClientes.Calcular(polizas, anio, mes, HojaContable.NombreDelTercero).Values.ToList();
+        dto.PorPagar = Math.Round(proveedores.Where(p => p.Saldo > 0).Sum(p => p.Saldo), 2);
+        dto.PorPagarVencido = Math.Round(proveedores.Sum(p => AnalisisDeProveedores.Antiguedad(p, anio, mes).Skip(2).Sum(t => t.Importe)), 2);
+        dto.PorCobrar = Math.Round(clientes.Where(c => c.Saldo > 0).Sum(c => c.Saldo), 2);
+        dto.PorCobrarVencido = Math.Round(clientes.Sum(c => AnalisisDeClientes.Antiguedad(c, anio, mes).Skip(2).Sum(t => t.Importe)), 2);
+
+        // Los estados de cuenta: la última conciliación hasta el mes
+        var clave = anio * 100 + mes;
+        var conciliacion = (await _conciliaciones.GetListAsync(x => x.OrganizacionId == organizacionId && x.Anio * 100 + x.Mes <= clave))
+            .OrderByDescending(x => x.Anio * 100 + x.Mes).FirstOrDefault();
+        if (conciliacion is not null && System.Text.Json.JsonSerializer.Deserialize<MotorFiscal.ResultadoDeConciliacion>(conciliacion.Resultado) is { } r)
+        {
+            dto.MesConciliado = $"{conciliacion.Anio}-{conciliacion.Mes:00}";
+            dto.ConciliadaUtc = conciliacion.ConciliadaUtc;
+            static string Ultimos(string cuenta) => cuenta.Length <= 4 ? cuenta : "••" + cuenta[^4..];
+            var movimientos = r.Movimientos.Count > 0 ? r.Movimientos : r.Cuentas.SelectMany(c => c.Movimientos).ToList();
+            foreach (var c in r.Cuentas)
+            {
+                var deLaCuenta = movimientos.Where(m => (m.Cuenta ?? c.Cuenta) == c.Cuenta).ToList();
+                var sinFactura = deLaCuenta.Where(m => m.Conciliacion?.Estado == "sin_factura").ToList();
+                dto.Cuentas.Add(new CuentaBancariaDto
+                {
+                    Banco = c.Banco, Cuenta = Ultimos(c.Cuenta), Tipo = c.Tipo,
+                    Periodo = c.PeriodoInicial is null ? c.PeriodoFinal : $"{c.PeriodoInicial} al {c.PeriodoFinal}",
+                    SaldoFinal = c.Movimientos.LastOrDefault(m => m.Saldo != null)?.Saldo, Cuadra = c.Cuadra,
+                    Movimientos = deLaCuenta.Count, Conciliados = deLaCuenta.Count(m => m.Conciliacion?.Estado is "conciliado" or "combinacion" or "traspaso"),
+                    SinFactura = sinFactura.Count, ImporteSinFactura = Math.Round(sinFactura.Sum(m => m.Importe), 2),
+                });
+            }
+
+            dto.SinFactura = movimientos.Where(m => m.Conciliacion?.Estado == "sin_factura").OrderByDescending(m => m.Importe).Take(50)
+                .Select(m => new MovimientoSinFacturaDto
+                {
+                    Fecha = m.Fecha, Banco = m.Banco ?? "", Concepto = m.Concepto, Contraparte = m.Contraparte, Importe = m.Importe,
+                    Entrada = m.Naturaleza.Trim().Equals("abono", StringComparison.OrdinalIgnoreCase),
+                }).ToList();
+            if (dto.MesConciliado != $"{anio}-{mes:00}")
+            {
+                dto.Avisos.Add($"La última conciliación con estados de cuenta es de {dto.MesConciliado}: concilia {mes:00}/{anio} para ver los saldos del banco de este mes.");
+            }
+            else if (dto.Cuentas.Count > 0 && dto.Cuentas.All(c => c.SaldoFinal != null)
+                     && Math.Abs(dto.Cuentas.Sum(c => c.SaldoFinal!.Value) - dto.SaldoBancos) >= 1)
+            {
+                dto.Avisos.Add($"El saldo de los estados de cuenta ({dto.Cuentas.Sum(c => c.SaldoFinal!.Value):N2}) no coincide con el de la contabilidad ({dto.SaldoBancos:N2}): hay partidas en tránsito o algo sin registrar.");
+            }
+        }
+        else
+        {
+            dto.Avisos.Add("Todavía no hay estados de cuenta conciliados: sube los estados de cuenta del banco para ver el saldo de cada cuenta y lo que no tiene factura.");
+        }
+
+        dto.Avisos.AddRange(libro.Avisos);
+        if (dto.DiasDeEfectivo is < 30 and >= 0 && dto.PorPagar > dto.Saldo)
+        {
+            dto.Avisos.Add($"El dinero alcanza para unos {dto.DiasDeEfectivo} días de salidas y se debe más a proveedores de lo que hay en caja y bancos: prioriza pagos y acelera la cobranza.");
+        }
+
+        return dto;
     }
 
     // ------------------------------------------------------------------------------------------- precios

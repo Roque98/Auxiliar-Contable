@@ -60,6 +60,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string ImpuestosDelMes = "impuestos_del_mes";
     public const string ProveedoresDelCliente = "proveedores_del_cliente";
     public const string ClientesDelNegocio = "clientes_del_negocio";
+    public const string BancosDelNegocio = "bancos_del_negocio";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
     public const string BuscarClaveSat = "buscar_clave_sat";
@@ -515,6 +516,13 @@ public class HerramientasDelAsistente : ITransientDependency
                 "precio a cada cliente. Úsala para «¿quién me debe?», «¿quién me paga tarde?», «¿de quién dependo?», «¿a quién le " +
                 "vendo más barato?».",
                 """{"type":"object","properties":{"rfc":{"type":"string","maxLength":13},"productos":{"type":"boolean"},"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(BancosDelNegocio,
+                "El DINERO del negocio del cliente activo, de su contabilidad: saldo de caja y bancos, entradas y salidas de cada " +
+                "mes, a dónde se va (proveedores, nómina, impuestos, gastos, créditos…) y de dónde viene, para cuántos días alcanza, " +
+                "comisiones e intereses bancarios, cuánto debe a proveedores y cuánto le deben sus clientes (y lo vencido); y de la " +
+                "última conciliación, cada cuenta bancaria con su saldo y los movimientos que no tienen factura. Úsala para «¿me " +
+                "alcanza para pagar?», «¿a dónde se va mi dinero?», «¿cuánto pago de comisiones?», «¿qué depósitos no tienen factura?».",
+                """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             DeLeyes,
             DeSentencias,
         };
@@ -605,6 +613,7 @@ public class HerramientasDelAsistente : ITransientDependency
             ImpuestosDelMes => "Consultó los impuestos",
             ProveedoresDelCliente => "Revisó a los proveedores",
             ClientesDelNegocio => "Revisó a los clientes y la cobranza",
+            BancosDelNegocio => "Revisó el dinero en bancos",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
             PasarAMisLeyes => "Pasó la ley a «Mis leyes»",
@@ -889,6 +898,16 @@ public class HerramientasDelAsistente : ITransientDependency
         }, Json);
     }
 
+    private async Task<string> BancosDelNegocioAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var hoy = DateTime.Today;
+        var anio = Entero(entrada, "anio") ?? hoy.Year;
+        var mes = Entero(entrada, "mes") ?? (anio == hoy.Year ? hoy.Month : 12);
+        var b = await _negocio.GetBancosAsync(organizacionId, anio, mes);
+        b.SinFactura = b.SinFactura.Take(20).ToList();
+        return JsonSerializer.Serialize(b, Json);
+    }
+
     private async Task<string> ArmarArchivoAsync(JsonElement entrada)
     {
         var archivo = await GenerarArchivoAsync(entrada);
@@ -1002,6 +1021,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 GenerarArchivo => await ArmarArchivoAsync(uso.Entrada),
                 ProveedoresDelCliente => await ProveedoresAsync(organizacionId, uso.Entrada),
                 ClientesDelNegocio => await ClientesDelNegocioAsync(organizacionId, uso.Entrada),
+                BancosDelNegocio => await BancosDelNegocioAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),
