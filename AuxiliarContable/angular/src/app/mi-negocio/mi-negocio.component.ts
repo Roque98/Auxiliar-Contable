@@ -7,9 +7,9 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
 
-type Pestana = 'balance' | 'resultados' | 'flujos' | 'capital' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
+type Pestana = 'balance' | 'resultados' | 'flujos' | 'capital' | 'notas' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
 
 /** Un paso de la bajada: una cuenta, un proveedor o una factura. */
 type Nivel =
@@ -50,6 +50,7 @@ export class MiNegocioComponent implements OnInit {
   readonly resultados = signal<EstadoDeResultadosDto | null>(null);
   readonly flujos = signal<FlujosDeEfectivoDto | null>(null);
   readonly capital = signal<CambiosEnElCapitalDto | null>(null);
+  readonly notas = signal<NotasDto | null>(null);
   readonly proveedores = signal<ProveedoresDto | null>(null);
   readonly precios = signal<PreciosDto | null>(null);
   readonly clientesDelNegocio = signal<ClientesDto | null>(null);
@@ -89,7 +90,7 @@ export class MiNegocioComponent implements OnInit {
       this.mes = mes;
     }
     const vista = q.get('vista');
-    if (vista === 'resultados' || vista === 'flujos' || vista === 'capital' || vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos' || vista === 'inventarios' || vista === 'rentas') {
+    if (vista === 'resultados' || vista === 'flujos' || vista === 'capital' || vista === 'notas' || vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos' || vista === 'inventarios' || vista === 'rentas') {
       this.pestana.set(vista);
     }
     this.perfiles.clientes().subscribe({
@@ -137,6 +138,8 @@ export class MiNegocioComponent implements OnInit {
     };
     if (this.pestana() === 'balance') {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
+    } else if (this.pestana() === 'notas') {
+      this.api.notas(id, this.anio, this.mes).subscribe({ next: n => { this.notas.set(n); listo(); }, error: fallo });
     } else if (this.pestana() === 'capital') {
       this.api.capital(id, this.anio, this.mes).subscribe({ next: k => { this.capital.set(k); listo(); }, error: fallo });
     } else if (this.pestana() === 'flujos') {
@@ -298,6 +301,11 @@ export class MiNegocioComponent implements OnInit {
       next: f => this.empujar({ tipo: 'factura', nombre: 'Factura', factura: f }),
       error: e => this.fallo(e, 'Esa factura no está en el cálculo del mes; búscala en Mi información por su UUID.'),
     });
+  }
+
+  /** Si la nota trae columna del periodo anterior. */
+  conAnterior(n: NotaDto): boolean {
+    return n.tabla.some(t => t.anterior !== null && t.anterior !== undefined);
   }
 
   volverA(i: number): void {

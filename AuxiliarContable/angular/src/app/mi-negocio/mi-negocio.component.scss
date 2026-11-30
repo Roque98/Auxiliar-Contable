@@ -100,3 +100,7 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 .mn-ficha-cuerpo { margin: var(--ig-esp-2) 0; display: grid; gap: var(--ig-esp-1); }
 .mn-ficha-cuerpo dt { font-weight: var(--ig-peso-semi); }
 .mn-ficha-cuerpo dd { margin: 0 0 var(--ig-esp-1); }
+.mn-antes { margin-left: 8px; font-weight: normal; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); }
+.mn-parrafo { margin: 0 0 8px; max-width: 70ch; }
+.mn-puntos { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.mn-por-completar { margin-top: 12px; padding: 12px 16px; border-left: 3px solid var(--ig-acento); background: var(--ig-acento-suave); border-radius: var(--ig-radio-md); }

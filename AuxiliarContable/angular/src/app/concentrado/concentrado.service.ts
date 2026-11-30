@@ -185,6 +185,8 @@ export interface RubroContableDto {
   grupo: string;
   nif: string;
   saldo: number;
+  /** En el balance comparativo: el saldo del cierre anterior. */
+  saldoAnterior?: number | null;
   virtual: boolean;
   cuentas: SaldoDeCuentaDto[];
 }

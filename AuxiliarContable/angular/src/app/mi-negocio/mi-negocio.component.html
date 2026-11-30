@@ -51,6 +51,8 @@
       (click)="cambiarPestana('flujos')"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Flujo de efectivo</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'capital'" [attr.aria-selected]="pestana() === 'capital'"
       (click)="cambiarPestana('capital')"><i class="bi bi-pie-chart" aria-hidden="true"></i> Cambios en el capital</button>
+    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'notas'" [attr.aria-selected]="pestana() === 'notas'"
+      (click)="cambiarPestana('notas')"><i class="bi bi-journal-text" aria-hidden="true"></i> Notas</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'bancos'" [attr.aria-selected]="pestana() === 'bancos'"
       (click)="cambiarPestana('bancos')"><i class="bi bi-bank" aria-hidden="true"></i> Bancos</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'inventarios'" [attr.aria-selected]="pestana() === 'inventarios'"
@@ -67,7 +69,7 @@
 
   @if (niveles().length) {
     <nav class="mn-migas" aria-label="Dónde estás">
-      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'resultados' ? 'Estado de resultados' : pestana() === 'flujos' ? 'Flujo de efectivo' : pestana() === 'capital' ? 'Cambios en el capital' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
+      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'resultados' ? 'Estado de resultados' : pestana() === 'flujos' ? 'Flujo de efectivo' : pestana() === 'capital' ? 'Cambios en el capital' : pestana() === 'notas' ? 'Notas' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
       @for (x of niveles(); track $index; let i = $index, last = $last) {
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         @if (last) {
@@ -195,6 +197,7 @@
         <p class="mn-nota mn-ecuacion-pie">
           Al cierre de {{ nombreDelMes(b.mes) }} {{ b.anio }}@if (b.hayContabilidad) {; sale de {{ b.desde }} y {{ b.mesesConPolizas }} mes(es) con pólizas}.
           @if (b.diferencia === 0 && b.hayContabilidad) { <span class="mn-exito"><i class="bi bi-check-circle" aria-hidden="true"></i> Cuadra.</span> }
+          @if (b.hayAnterior) { Comparado con {{ b.anterior }}: activo {{ b.activoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}, pasivo {{ b.pasivoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}, capital {{ b.capitalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}. }
         </p>
       </section>
       @for (a of b.avisos; track a) {
@@ -220,10 +223,12 @@
       <div class="mn-secciones">
         @for (s of b.secciones; track s.clave) {
           <section class="ig-panel mn-seccion">
-            <h2 class="mn-subtitulo">{{ s.nombre }} <span class="ig-cifra">{{ s.total | currency: 'MXN' : 'symbol-narrow' }}</span></h2>
+            <h2 class="mn-subtitulo">{{ s.nombre }} <span class="ig-cifra">{{ s.total | currency: 'MXN' : 'symbol-narrow' }}</span>
+              @if (b.hayAnterior) { <small class="mn-antes">antes {{ s.totalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</h2>
             <p class="mn-nota">{{ s.explicacion }}</p>
             @for (g of s.grupos; track g.nombre) {
-              <h3 class="mn-subtitulo-chico">{{ g.nombre }} <span class="ig-cifra">{{ g.total | currency: 'MXN' : 'symbol-narrow' }}</span></h3>
+              <h3 class="mn-subtitulo-chico">{{ g.nombre }} <span class="ig-cifra">{{ g.total | currency: 'MXN' : 'symbol-narrow' }}</span>
+                @if (b.hayAnterior) { <small class="mn-antes">antes {{ g.totalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</h3>
               <ul class="mn-lista">
                 @for (n of g.normas; track n.clave) {
                   <li>
@@ -231,7 +236,8 @@
                       <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has(s.clave + g.nombre + n.clave)" [class.bi-chevron-right]="!abiertos().has(s.clave + g.nombre + n.clave)" aria-hidden="true"></i>
                         {{ n.clave === 'otras' ? '' : 'NIF ' + n.clave + ' · ' }}{{ n.nombre }}</span>
                         @if (n.tambienAplica.length) { <small>también: {{ n.tambienAplica.join(', ') }}</small> }</span>
-                      <span class="ig-cifra">{{ n.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                      <span class="mn-cifras"><span class="ig-cifra">{{ n.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                        @if (b.hayAnterior) { <small>antes {{ n.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
                     </button>
                     @if (abiertos().has(s.clave + g.nombre + n.clave)) {
                       <div class="mn-detalle">
@@ -244,12 +250,14 @@
                             <li>
                               @if (r.virtual) {
                                 <div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ r.nombre }}<small>NIF {{ r.nif }}</small></span>
-                                  <span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></div>
+                                  <span class="mn-cifras"><span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                                    @if (b.hayAnterior) { <small>antes {{ r.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span></div>
                               } @else {
                                 <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has(r.clave)" (click)="alternar(r.clave)">
                                   <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has(r.clave)" [class.bi-chevron-right]="!abiertos().has(r.clave)" aria-hidden="true"></i>
                                     {{ r.nombre }}</span><small>{{ r.clave }}@if (r.nif) { · NIF {{ r.nif }} }</small></span>
-                                  <span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                                  <span class="mn-cifras"><span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                                    @if (b.hayAnterior) { <small>antes {{ r.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
                                 </button>
                                 @if (abiertos().has(r.clave)) {
                                   <ul class="mn-lista mn-sublista">
@@ -273,6 +281,44 @@
           </section>
         }
       </div>
+    }
+  } @else if (pestana() === 'notas') {
+    @if (notas(); as n) {
+      <p class="mn-nota">Notas a los estados financieros al cierre de {{ nombreDelMes(n.mes) }} {{ n.anio }}@if (n.anteriorDelBalance) {, con el comparativo contra {{ n.anteriorDelBalance }}}@if (n.anteriorDelPeriodo) { y {{ n.anteriorDelPeriodo }}}.
+        Salen de tus cuatro estados. Lo marcado «Por completar» lo escribe el despacho, porque la contabilidad no lo sabe.</p>
+      @if (n.porRevisar.length) {
+        <section class="ig-panel mn-seccion">
+          <h3 class="mn-subtitulo">Antes de entregar, revisa</h3>
+          <ul class="mn-puntos">@for (a of n.porRevisar; track a) { <li>{{ a }}</li> }</ul>
+        </section>
+      }
+      @for (x of n.notas; track x.numero) {
+        <section class="ig-panel mn-seccion" [attr.aria-label]="'Nota ' + x.numero">
+          <h3 class="mn-subtitulo">{{ x.numero }}. {{ x.titulo }}</h3>
+          @if (x.normas) { <p class="mn-nota">NIF {{ x.normas }}</p> }
+          @for (p of x.parrafos; track $index) { <p class="mn-parrafo">{{ p }}</p> }
+          @if (x.tabla.length) {
+            <div class="ig-tabla-caja">
+              <table class="ig-tabla">
+                <thead><tr><th scope="col">Concepto</th><th scope="col" class="ig-num">Actual</th>@if (conAnterior(x)) { <th scope="col" class="ig-num">Anterior</th> }</tr></thead>
+                <tbody>
+                  @for (t of x.tabla; track $index) {
+                    <tr [class.mn-nivel]="t.total"><th scope="row">{{ t.concepto }}</th>
+                      <td class="ig-num ig-cifra" [class.mn-alerta]="t.actual < 0">{{ t.actual | currency: 'MXN' : 'symbol-narrow' }}</td>
+                      @if (conAnterior(x)) { <td class="ig-num ig-cifra">{{ t.anterior | currency: 'MXN' : 'symbol-narrow' }}</td> }</tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          @if (x.porCompletar.length) {
+            <div class="mn-por-completar">
+              <p class="mn-etiqueta">Por completar</p>
+              <ul class="mn-puntos">@for (p of x.porCompletar; track $index) { <li>{{ p }}</li> }</ul>
+            </div>
+          }
+        </section>
+      }
     }
   } @else if (pestana() === 'capital') {
     @if (capital(); as k) {
@@ -303,7 +349,8 @@
               <button type="button" class="mn-fila" [class.mn-nivel]="r.nivel" [attr.aria-expanded]="abiertos().has('ca-' + r.clave)" (click)="alternar('ca-' + r.clave)">
                 <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has('ca-' + r.clave)" [class.bi-chevron-right]="!abiertos().has('ca-' + r.clave)" aria-hidden="true"></i>
                   {{ r.nombre }}</span><small>{{ r.explicacion }}</small></span>
-                <span class="ig-cifra" [class.mn-alerta]="r.total < 0">{{ r.total | currency: 'MXN' : 'symbol-narrow' }}</span>
+                <span class="mn-cifras"><span class="ig-cifra" [class.mn-alerta]="r.total < 0">{{ r.total | currency: 'MXN' : 'symbol-narrow' }}</span>
+                  @if (k.hayAnterior) { <small>antes {{ r.totalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
               </button>
               @if (abiertos().has('ca-' + r.clave)) {
                 <ul class="mn-lista mn-sublista">
@@ -332,13 +379,15 @@
             <thead>
               <tr><th scope="col">Concepto</th>
                 @for (c of k.columnas; track c.clave) { <th scope="col" class="ig-num" [title]="c.explicacion">{{ c.nombre }}</th> }
-                <th scope="col" class="ig-num">Total</th></tr>
+                <th scope="col" class="ig-num">Total</th>
+                @if (k.hayAnterior) { <th scope="col" class="ig-num">Total de {{ k.anterior }}</th> }</tr>
             </thead>
             <tbody>
               @for (r of k.renglones; track r.clave) {
                 <tr [class.mn-nivel]="r.nivel"><th scope="row">{{ r.nombre }}</th>
                   @for (v of r.importes; track $index) { <td class="ig-num ig-cifra" [class.mn-alerta]="v < 0">{{ v | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</td> }
-                  <td class="ig-num ig-cifra" [class.mn-alerta]="r.total < 0">{{ r.total | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</td></tr>
+                  <td class="ig-num ig-cifra" [class.mn-alerta]="r.total < 0">{{ r.total | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</td>
+                  @if (k.hayAnterior) { <td class="ig-num ig-cifra">{{ r.totalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</td> }</tr>
               }
             </tbody>
           </table>
@@ -354,7 +403,8 @@
           <small>en {{ nombreDelMes(f.mes) }}: {{ f.incrementoDelMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
         <div><p class="mn-etiqueta">Efectivo al final</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="f.efectivoAlFinal < 0">{{ f.efectivoAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
       </section>
-      <p class="mn-nota">De {{ nombreDelMes(+f.desde.slice(5)) }} a {{ nombreDelMes(f.mes) }} {{ f.anio }}. Efectivo: caja y bancos (NIF C-1). Sale de tus pólizas por el método directo (NIF B-2): lo que entró y salió, por actividad; abajo, la conciliación del método indirecto desde la utilidad.</p>
+      <p class="mn-nota">De {{ nombreDelMes(+f.desde.slice(5)) }} a {{ nombreDelMes(f.mes) }} {{ f.anio }}. Efectivo: caja y bancos (NIF C-1). Sale de tus pólizas por el método directo (NIF B-2): lo que entró y salió, por actividad; abajo, la conciliación del método indirecto desde la utilidad.
+        @if (f.hayAnterior) { En {{ f.anterior }} («antes»): incremento neto {{ f.incrementoNetoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} y efectivo al final {{ f.efectivoAlFinalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}. }</p>
       @for (a of f.avisos; track a) {
         <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
       }
@@ -373,7 +423,7 @@
                 <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has('fl-' + a.clave)" [class.bi-chevron-right]="!abiertos().has('fl-' + a.clave)" aria-hidden="true"></i>
                   {{ a.nombre }}</span><small>{{ a.explicacion }}</small></span>
                 <span class="mn-cifras"><span class="ig-cifra" [class.mn-alerta]="a.total < 0">{{ a.total | currency: 'MXN' : 'symbol-narrow' }}</span>
-                  <small>mes {{ a.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></span>
+                  <small>mes {{ a.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}@if (f.hayAnterior) { · antes {{ a.totalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} }</small></span>
               </button>
               @if (abiertos().has('fl-' + a.clave)) {
                 <ul class="mn-lista mn-sublista">
@@ -381,7 +431,7 @@
                   @for (c of a.conceptos; track c.nombre) {
                     <li>
                       <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has('fl-' + a.clave + c.nombre)" (click)="alternar('fl-' + a.clave + c.nombre)">
-                        <span class="mn-quien">{{ c.nombre }}<small>{{ c.totalDePolizas }} póliza(s) · mes {{ c.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></span>
+                        <span class="mn-quien">{{ c.nombre }}<small>{{ c.totalDePolizas }} póliza(s) · mes {{ c.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}@if (f.hayAnterior) { · antes {{ c.importeAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} }</small></span>
                         <span class="ig-cifra" [class.mn-alerta]="c.importe < 0">{{ c.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
                       </button>
                       @if (abiertos().has('fl-' + a.clave + c.nombre)) {
@@ -432,7 +482,7 @@
           @if (e.margenNeto !== null && e.margenNeto !== undefined) { <small>{{ e.margenNeto | number: '1.1-1' }} % de tus ventas</small> }</div>
         <div><p class="mn-etiqueta">Utilidad neta de {{ nombreDelMes(e.mes) }}</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="e.utilidadNetaDelMes < 0">{{ e.utilidadNetaDelMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
       </section>
-      <p class="mn-nota">De enero a {{ nombreDelMes(e.mes) }} {{ e.anio }} (acumulado) y solo {{ nombreDelMes(e.mes) }}. La utilidad neta acumulada es el «resultado del ejercicio» del capital en el balance.</p>
+      <p class="mn-nota">De enero a {{ nombreDelMes(e.mes) }} {{ e.anio }} (acumulado) y solo {{ nombreDelMes(e.mes) }}. La utilidad neta acumulada es el «resultado del ejercicio» del capital en el balance.@if (e.hayAnterior) { «Antes» es {{ e.anterior }}. }</p>
       @for (a of e.avisos; track a) {
         <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
       }
@@ -454,7 +504,7 @@
                 <div class="mn-fila mn-fila-fija mn-nivel">
                   <span class="mn-quien">{{ r.nombre }}@if (r.explicacion) { <small>{{ r.explicacion }}</small> }</span>
                   <span class="mn-cifras"><span class="ig-cifra" [class.mn-alerta]="r.acumulado < 0">{{ r.acumulado | currency: 'MXN' : 'symbol-narrow' }}</span>
-                    <small>mes {{ r.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}@if (r.porcentajeDeVentas !== null && r.porcentajeDeVentas !== undefined) { · {{ r.porcentajeDeVentas | number: '1.1-1' }} % }</small></span>
+                    <small>mes {{ r.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}@if (r.porcentajeDeVentas !== null && r.porcentajeDeVentas !== undefined) { · {{ r.porcentajeDeVentas | number: '1.1-1' }} % }@if (e.hayAnterior) { · antes {{ r.acumuladoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} }</small></span>
                 </div>
               } @else {
                 <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has('er-' + r.clave)" (click)="alternar('er-' + r.clave)">
@@ -462,7 +512,7 @@
                     {{ r.resta ? 'menos ' : '' }}{{ r.nombre }}</span>
                     @if (r.normas.length) { <small>NIF {{ normasDe(r) }}</small> }</span>
                   <span class="mn-cifras"><span class="ig-cifra">{{ r.acumulado | currency: 'MXN' : 'symbol-narrow' }}</span>
-                    <small>mes {{ r.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}@if (r.porcentajeDeVentas !== null && r.porcentajeDeVentas !== undefined) { · {{ r.porcentajeDeVentas | number: '1.1-1' }} % }</small></span>
+                    <small>mes {{ r.delMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}@if (r.porcentajeDeVentas !== null && r.porcentajeDeVentas !== undefined) { · {{ r.porcentajeDeVentas | number: '1.1-1' }} % }@if (e.hayAnterior) { · antes {{ r.acumuladoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} }</small></span>
                 </button>
                 @if (abiertos().has('er-' + r.clave)) {
                   <div class="mn-detalle">

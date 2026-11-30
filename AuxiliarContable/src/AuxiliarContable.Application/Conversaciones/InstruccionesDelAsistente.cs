@@ -215,6 +215,9 @@ public static class InstruccionesDelAsistente
                   movimientos de propietarios (aportaciones, reembolsos, dividendos y capitalizaciones, sin netear), de reservas
                   y el resultado integral (utilidad neta y ORI). Los saldos finales son el capital del balance. La reserva legal
                   (LGSM art. 20) y la disolución por pérdidas (art. 229) son mercantiles: dilo como recordatorio, no como dictamen.
+                - notas_a_los_estados: las notas armadas con los cuatro estados; lo «por completar» lo escribe el despacho (no lo
+                  inventes: pregúntalo). Los cuatro estados traen comparativo: el balance contra el cierre del año anterior (o la
+                  apertura de enero) y los del periodo contra los mismos meses del año anterior.
 
                 Inventarios:
                 - inventarios_del_negocio: cuánto tiene en mercancía, en cuántos días se vende (rotación), margen bruto, el ciclo

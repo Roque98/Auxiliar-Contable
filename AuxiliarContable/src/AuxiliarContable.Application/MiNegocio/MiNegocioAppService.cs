@@ -53,11 +53,27 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
 
     // ------------------------------------------------------------------------------------------- balance
 
-    public async Task<BalanceGeneralDto> GetBalanceAsync(Guid organizacionId, int anio, int mes)
+    public Task<BalanceGeneralDto> GetBalanceAsync(Guid organizacionId, int anio, int mes) => BalanceAsync(organizacionId, anio, mes, comparar: true);
+
+    private static readonly string[] NombresDeMes =
+        ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+    /// <summary>El periodo acumulado con que se compara el año anterior: «el ejercicio 2025» o «enero a junio de 2025».</summary>
+    private static string Periodo(int anio, int mes) => mes == 12 ? $"el ejercicio {anio}" : $"enero a {NombresDeMes[mes - 1]} de {anio}";
+
+    /// <summary>
+    /// El balance; con <paramref name="comparar"/>, junto al del cierre del año anterior (o, si los saldos de apertura son de
+    /// enero, junto a ellos) y encuadrado en las NIF. <paramref name="soloApertura"/>: solo los saldos de apertura.
+    /// </summary>
+    private async Task<BalanceGeneralDto> BalanceAsync(Guid organizacionId, int anio, int mes, bool comparar, bool soloApertura = false)
     {
         await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         Validar(anio, mes);
         var libro = await _hoja.LibroAsync(organizacionId, anio, mes);
+        if (soloApertura)
+        {
+            libro = libro with { Movimientos = [], Meses = 0, Avisos = [] };
+        }
         var dto = new BalanceGeneralDto
         {
             Anio = anio, Mes = mes, HayContabilidad = libro.Meses > 0, MesesConPolizas = libro.Meses, UltimaContabilizacionUtc = libro.Ultima,
@@ -145,7 +161,60 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             dto.Avisos.Add($"El balance no cuadra por {dto.Diferencia:N2}: falta capturar algo (saldos de apertura incompletos o un mes sin pólizas).");
         }
 
+        if (!comparar)
+        {
+            return dto;
+        }
+
+        // Comparativo: el cierre del año anterior; si no hay contabilidad de ese año pero la apertura es de enero, ella
+        BalanceGeneralDto? previo = null;
+        var cierre = await BalanceAsync(organizacionId, anio - 1, 12, comparar: false);
+        if (cierre.HayContabilidad || cierre.Activo != 0 || cierre.Pasivo != 0 || cierre.Capital != 0)
+        {
+            (previo, dto.Anterior) = (cierre, $"31/12/{anio - 1}");
+        }
+        else if (libro.ClaveApertura == anio * 100 + 1)
+        {
+            (previo, dto.Anterior) = (await BalanceAsync(organizacionId, anio, 1, comparar: false, soloApertura: true), $"los saldos de apertura (31/12/{anio - 1})");
+        }
+
+        if (previo != null)
+        {
+            dto.HayAnterior = true;
+            (dto.ActivoAnterior, dto.PasivoAnterior, dto.CapitalAnterior) = (previo.Activo, previo.Pasivo, previo.Capital);
+            foreach (var s in dto.Secciones)
+            {
+                var ps = previo.Secciones.FirstOrDefault(x => x.Clave == s.Clave);
+                s.TotalAnterior = ps?.Total ?? 0;
+                foreach (var r in s.Rubros)
+                {
+                    r.SaldoAnterior = ps?.Rubros.FirstOrDefault(x => x.Clave == r.Clave)?.Saldo ?? 0;
+                }
+
+                // Lo que tenía saldo el año pasado y hoy no, también va (en cero)
+                foreach (var pr in ps?.Rubros.Where(x => s.Rubros.All(r => r.Clave != x.Clave)) ?? [])
+                {
+                    s.Rubros.Add(new RubroContableDto { Clave = pr.Clave, Nombre = pr.Nombre, Grupo = pr.Grupo, Nif = pr.Nif, Virtual = pr.Virtual, SaldoAnterior = pr.Saldo });
+                }
+
+                s.Rubros = s.Rubros.OrderBy(r => r.Virtual).ThenBy(r => r.Virtual ? "" : r.Clave, StringComparer.Ordinal).ToList();
+            }
+        }
+
         await EncuadrarEnNifAsync(organizacionId, dto);
+        if (dto.HayAnterior)
+        {
+            foreach (var g in dto.Secciones.SelectMany(s => s.Grupos))
+            {
+                foreach (var n in g.Normas)
+                {
+                    n.SaldoAnterior = Math.Round(n.Rubros.Sum(r => r.SaldoAnterior ?? 0), 2);
+                }
+
+                g.TotalAnterior = Math.Round(g.Normas.Sum(n => n.SaldoAnterior ?? 0), 2);
+            }
+        }
+
         return dto;
     }
 
@@ -273,7 +342,9 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
 
     // ------------------------------------------------------------------------------------------- estado de resultados
 
-    public async Task<EstadoDeResultadosDto> GetResultadosAsync(Guid organizacionId, int anio, int mes)
+    public Task<EstadoDeResultadosDto> GetResultadosAsync(Guid organizacionId, int anio, int mes) => ResultadosAsync(organizacionId, anio, mes, comparar: true);
+
+    private async Task<EstadoDeResultadosDto> ResultadosAsync(Guid organizacionId, int anio, int mes, bool comparar)
     {
         await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         Validar(anio, mes);
@@ -402,12 +473,28 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         dto.Fichas = Fichas(claves);
         (dto.Catalogo, dto.CatalogoArchivo) = await CatalogoPropioAsync(organizacionId,
             lista.SelectMany(r => r.Normas).SelectMany(n => n.Rubros).SelectMany(r => r.Cuentas).ToList(), dto.Avisos, "del estado de resultados");
+
+        // Comparativo: el mismo periodo del año anterior (NIF B-9 a fechas intermedias)
+        if (comparar)
+        {
+            var p = await ResultadosAsync(organizacionId, anio - 1, mes, comparar: false);
+            if (p.HayContabilidad || p.Renglones.Any(x => x.Acumulado != 0))
+            {
+                (dto.HayAnterior, dto.Anterior, dto.VentasNetasAnterior, dto.UtilidadNetaAnterior) = (true, Periodo(anio - 1, mes), p.VentasNetas, p.UtilidadNeta);
+                foreach (var x in dto.Renglones)
+                {
+                    x.AcumuladoAnterior = p.Renglones.FirstOrDefault(y => y.Clave == x.Clave)?.Acumulado ?? 0;
+                }
+            }
+        }
         return dto;
     }
 
     // ------------------------------------------------------------------------------------------- flujos de efectivo
 
-    public async Task<FlujosDeEfectivoDto> GetFlujosAsync(Guid organizacionId, int anio, int mes)
+    public Task<FlujosDeEfectivoDto> GetFlujosAsync(Guid organizacionId, int anio, int mes) => FlujosAsync(organizacionId, anio, mes, comparar: true);
+
+    private async Task<FlujosDeEfectivoDto> FlujosAsync(Guid organizacionId, int anio, int mes, bool comparar)
     {
         await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         Validar(anio, mes);
@@ -502,12 +589,54 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         }
 
         dto.Fichas = Fichas(["A", "B-2", "C-1"]);
+        if (comparar)
+        {
+            var p = await FlujosAsync(organizacionId, anio - 1, mes, comparar: false);
+            if (p.HayContabilidad || p.EfectivoAlFinal != 0)
+            {
+                dto.HayAnterior = true;
+                dto.Anterior = Periodo(anio - 1, mes);
+                (dto.EfectivoAlInicioAnterior, dto.ExcedenteAnterior, dto.IncrementoNetoAnterior, dto.EfectivoAlFinalAnterior) =
+                    (p.EfectivoAlInicio, p.Excedente, p.IncrementoNeto, p.EfectivoAlFinal);
+                foreach (var a in dto.Actividades)
+                {
+                    var pa = p.Actividades.FirstOrDefault(x => x.Clave == a.Clave);
+                    a.TotalAnterior = pa?.Total ?? 0;
+                    foreach (var c in a.Conceptos)
+                    {
+                        c.ImporteAnterior = pa?.Conceptos.FirstOrDefault(x => x.Nombre == c.Nombre)?.Importe ?? 0;
+                    }
+
+                    foreach (var pc in pa?.Conceptos.Where(x => a.Conceptos.All(c => c.Nombre != x.Nombre)) ?? [])
+                    {
+                        a.Conceptos.Add(new ConceptoDelEstadoDeFlujosDto { Nombre = pc.Nombre, ImporteAnterior = pc.Importe });
+                    }
+                }
+            }
+        }
+
         return dto;
     }
 
     // ------------------------------------------------------------------------------------------- cambios en el capital
 
-    public async Task<CambiosEnElCapitalDto> GetCapitalAsync(Guid organizacionId, int anio, int mes)
+    public Task<CambiosEnElCapitalDto> GetCapitalAsync(Guid organizacionId, int anio, int mes) => CapitalAsync(organizacionId, anio, mes, comparar: true);
+
+    private static readonly string[] OrdenDelCapital =
+        ["inicial", "ajustes", "inicial_ajustado", "aportaciones", "reembolsos", "dividendos", "capitalizaciones", "reservas", "traspasos", "utilidad", "ori", "resultado_integral", "final"];
+
+    // ------------------------------------------------------------------------------------------- notas
+
+    public async Task<NotasDto> GetNotasAsync(Guid organizacionId, int anio, int mes)
+    {
+        var balance = await GetBalanceAsync(organizacionId, anio, mes);
+        var resultados = await GetResultadosAsync(organizacionId, anio, mes);
+        var flujos = await GetFlujosAsync(organizacionId, anio, mes);
+        var capital = await GetCapitalAsync(organizacionId, anio, mes);
+        return NotasDeLosEstados.Armar(balance, resultados, flujos, capital);
+    }
+
+    private async Task<CambiosEnElCapitalDto> CapitalAsync(Guid organizacionId, int anio, int mes, bool comparar)
     {
         await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         Validar(anio, mes);
@@ -658,6 +787,31 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         }
 
         dto.Fichas = Fichas(["A", "B-4", "C-11"]);
+        // Comparativo: el mismo periodo del año anterior (NIF B-4, párrafo 53.2)
+        if (comparar)
+        {
+            var p = await CapitalAsync(organizacionId, anio - 1, mes, comparar: false);
+            if (p.HayContabilidad || p.CapitalAlFinal != 0)
+            {
+                (dto.HayAnterior, dto.Anterior) = (true, Periodo(anio - 1, mes));
+                foreach (var x in dto.Renglones)
+                {
+                    x.TotalAnterior = p.Renglones.FirstOrDefault(y => y.Clave == x.Clave)?.Total ?? 0;
+                }
+
+                foreach (var pr in p.Renglones.Where(y => dto.Renglones.All(x => x.Clave != y.Clave)))
+                {
+                    dto.Renglones.Add(new RenglonDeCapitalDto
+                    {
+                        Clave = pr.Clave, Nombre = pr.Nombre, Seccion = pr.Seccion, Explicacion = pr.Explicacion, Nivel = pr.Nivel,
+                        Importes = dto.Columnas.Select(_ => 0m).ToList(), TotalAnterior = pr.Total,
+                    });
+                }
+
+                dto.Renglones = dto.Renglones.OrderBy(x => Array.IndexOf(OrdenDelCapital, x.Clave)).ToList();
+            }
+        }
+
         return dto;
     }
 

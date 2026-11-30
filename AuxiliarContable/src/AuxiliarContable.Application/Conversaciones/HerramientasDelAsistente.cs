@@ -66,6 +66,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string ResultadosDelNegocio = "estado_de_resultados";
     public const string FlujosDelNegocio = "flujos_de_efectivo";
     public const string CapitalDelNegocio = "cambios_en_el_capital";
+    public const string NotasDelNegocio = "notas_a_los_estados";
     public const string DeclararRentas = "declarar_rentas";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
     public const string EncuadrarPregunta = "encuadrar_pregunta";
@@ -559,6 +560,13 @@ public class HerramientasDelAsistente : ITransientDependency
                 "balance; cada renglón con sus pólizas. Úsala para «¿cuánto han aportado los socios?», «¿cuánto se ha repartido?», " +
                 "«¿por qué cambió mi capital?», «¿tengo la reserva legal?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(NotasDelNegocio,
+                "Las NOTAS A LOS ESTADOS FINANCIEROS del cliente activo, armadas con sus cuatro estados: bases de preparación, " +
+                "políticas contables por NIF, la integración de cada rubro del balance con su comparativo del año anterior, el " +
+                "capital, el resultado, los impuestos a la utilidad, el flujo y los hechos posteriores; cada nota con lo que falta " +
+                "completar y los avisos por revisar antes de entregar. Úsala para «¿qué le falta a mis estados financieros?», " +
+                "«arma las notas», «¿qué tengo que revelar?».",
+                """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             new(RentasDelNegocio,
                 "Las RENTAS que paga el negocio del cliente activo, de su contabilidad: cada arrendador con su renta vigente, cuánto " +
                 "subió en doce meses, los meses sin renta registrada, el IVA, las retenciones de ISR e IVA hechas contra las que tocan " +
@@ -667,6 +675,7 @@ public class HerramientasDelAsistente : ITransientDependency
             ResultadosDelNegocio => "Revisó el estado de resultados",
             FlujosDelNegocio => "Revisó el flujo de efectivo",
             CapitalDelNegocio => "Revisó los cambios en el capital",
+            NotasDelNegocio => "Revisó las notas a los estados financieros",
             DeclararRentas => "Guardó lo que dijiste de tus rentas",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
             BuscarEnMisLeyes => "Revisó las leyes que subiste",
@@ -1012,6 +1021,14 @@ public class HerramientasDelAsistente : ITransientDependency
         return JsonSerializer.Serialize(c, Json);
     }
 
+    private async Task<string> NotasDelNegocioAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var hoy = DateTime.Today;
+        var anio = Entero(entrada, "anio") ?? hoy.Year;
+        var mes = Entero(entrada, "mes") ?? (anio == hoy.Year ? hoy.Month : 12);
+        return JsonSerializer.Serialize(await _negocio.GetNotasAsync(organizacionId, anio, mes), Json);
+    }
+
     private async Task<string> RentasDelNegocioAsync(Guid organizacionId, JsonElement entrada)
     {
         var hoy = DateTime.Today;
@@ -1191,6 +1208,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 ResultadosDelNegocio => await ResultadosDelNegocioAsync(organizacionId, uso.Entrada),
                 FlujosDelNegocio => await FlujosDelNegocioAsync(organizacionId, uso.Entrada),
                 CapitalDelNegocio => await CapitalDelNegocioAsync(organizacionId, uso.Entrada),
+                NotasDelNegocio => await NotasDelNegocioAsync(organizacionId, uso.Entrada),
                 DeclararRentas => await DeclararRentasAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
