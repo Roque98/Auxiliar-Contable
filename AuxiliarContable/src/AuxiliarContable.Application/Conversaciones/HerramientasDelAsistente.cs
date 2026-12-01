@@ -78,6 +78,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string AnalizarOperacion = "analizar_operacion";
     public const string Solicitar = "solicitar";
     public const string TarifaIsr = "tarifa_isr";
+    public const string ActividadEnElSat = "actividad_en_el_sat";
     public const string LeerLey = "leer_ley";
     public const string VerSolicitudes = "ver_solicitudes";
     public const string ResolverSolicitud = "resolver_solicitud";
@@ -309,6 +310,17 @@ public class HerramientasDelAsistente : ITransientDependency
             "tarifas o retenciones de sueldos: no las calcules de memoria. «mes» (1-12) cambia el subsidio de enero.",
             """{"type":"object","properties":{"periodo":{"type":"string","enum":["diario","semanal","decenal","catorcenal","quincenal","mensual"]},"base":{"type":"number","minimum":0},"mes":{"type":"integer","minimum":1,"maximum":12}},"required":["periodo"]}""");
 
+    /// <summary>El catálogo del SAT tampoco es de nadie: vale en el chat de un cliente y en el de la cartera.</summary>
+    private static readonly HerramientaDelModelo DeSimulador = new(ActividadEnElSat,
+        "En qué TIPO DE INGRESO pone el SAT una actividad de persona física según su simulador del cuestionario de actividades " +
+        "económicas (el de la inscripción al RFC): actividad empresarial (y su subgrupo), servicios profesionales, " +
+        "arrendamiento, plataformas, otros ingresos, RESICO agro; con el número y la descripción oficial del Anexo 6 de la RMF. " +
+        "Úsala cuando pregunten si una actividad es servicio profesional, actividad empresarial o arrendamiento, en qué " +
+        "régimen o con qué actividad se inscribe, o si lo que hace cabe en lo que tiene registrado. «actividad» como la diga " +
+        "la persona («estacionamiento», «renta de local») o el número del Anexo 6. Es clasificación ADMINISTRATIVA: cítala " +
+        "junto con la ley (consultar_leyes), que es la que manda.",
+        """{"type":"object","properties":{"actividad":{"type":"string","minLength":1,"maxLength":200}},"required":["actividad"]}""");
+
     /// <summary>Las sentencias tampoco son de nadie: valen en las dos clases de conversación, como las leyes.</summary>
     private static readonly HerramientaDelModelo DeSentencias = new(ConsultarSentencias,
         "Busca en la librería de sentencias del despacho: tesis, precedentes y jurisprudencias fiscales del TFJA y de la SCJN. " +
@@ -492,6 +504,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 "persona no mencionó. Si el caso no es su perfil (o no hay cliente), pásalo en «supuesto».",
                 EsquemaDeAnalizarOperacion),
             DeTarifa,
+            DeSimulador,
             DeLeerLey,
             new(Solicitar,
                 "Deja una SOLICITUD registrada. Si escribe el cliente, va al despacho: un cambio o corrección que él no puede " +
@@ -727,6 +740,7 @@ public class HerramientasDelAsistente : ITransientDependency
             RevisarClaves => "Revisó las claves de la factura",
             AnalizarOperacion => "Analizó la operación con la ley",
             TarifaIsr => "Consultó la tarifa de ISR",
+            ActividadEnElSat => "Revisó cómo clasifica el SAT la actividad",
             LeerLey => "Leyó la ley",
             Solicitar => "Dejó una solicitud",
             VerSolicitudes or SolicitudesPendientes => "Revisó las solicitudes",
@@ -804,7 +818,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public static bool EnAmbas(string nombre) => nombre is BuscarClaveSat or RevisarClaves or LeyesQueLeAplican or AnalizarOperacion;
 
     /// <remarks>Armar un archivo tampoco toca la base ni a un cliente: va con ellas.</remarks>
-    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or LeerLey or GenerarArchivo or ImpuestosEstatales or ProyectarNomina or CalcularRecargos;
+    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or ActividadEnElSat or LeerLey or GenerarArchivo or ImpuestosEstatales or ProyectarNomina or CalcularRecargos;
 
     /// <summary>Formato, nombre y contenido de un archivo que pidió armar el asistente, con su cálculo y su documento formal.</summary>
     public static ArchivoPedidoAlAsistente ArchivoPedido(JsonElement entrada)
@@ -1319,6 +1333,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 AmarrarOperaciones => await AmarrarAsync(organizacionId, uso.Entrada),
                 LeerLey => await _motor.LeerLeyAsync(Texto(uso.Entrada, "clave"), Entero(uso.Entrada, "desde") ?? 0, 3,
                     Opcional(uso.Entrada, "articulo")),
+                ActividadEnElSat => await _motor.ActividadEnElSimuladorAsync(Texto(uso.Entrada, "actividad")),
                 TarifaIsr => await _motor.TarifaIsrAsync(
                     Texto(uso.Entrada, "periodo") switch
                     {
@@ -1370,6 +1385,7 @@ public class HerramientasDelAsistente : ITransientDependency
                     ConsultarSentencias => "La librería de sentencias no está disponible en este momento. Dilo así y no cites tesis de memoria.",
                     ConciliarMes => "El motor fiscal no responde en este momento: no se pudo conciliar. Dilo así.",
                     TarifaIsr => "La tarifa de ISR no está disponible en este momento. Dilo así y no la escribas de memoria.",
+                    ActividadEnElSat => "La clasificación del SAT no está disponible en este momento. Dilo así y apóyate solo en la ley.",
                     ProyectarNomina => "La calculadora de nómina no responde en este momento. Dilo así y no calcules las cuotas a mano.",
                     // El encuadre es una ayuda: sin él se sigue con las demás herramientas (decía «la consulta de leyes no
                     // está disponible» y el modelo dejaba de buscar).

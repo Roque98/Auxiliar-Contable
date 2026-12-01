@@ -376,6 +376,10 @@ public static class InstruccionesDelAsistente
                 - Lo que dice la ley (consultar_leyes) y cómo lo han resuelto los tribunales (consultar_sentencias).
                 - Tarifas y retenciones de ISR a sueldos (tarifa_isr): la tarifa del periodo y, con lo gravado, el cálculo con el
                   subsidio para el empleo. Muestra el cálculo paso a paso con los números que trae; nunca uses tarifas de memoria.
+                - Cómo clasifica el SAT una actividad (actividad_en_el_sat): si es actividad empresarial, servicio profesional,
+                  arrendamiento o plataformas según el simulador del SAT, con su actividad del Anexo 6. Úsala SIEMPRE que pregunten
+                  qué tipo de ingreso o régimen es una actividad, junto con la ley: di «el SAT la clasifica en…» como respaldo
+                  administrativo y que lo que obliga es la ley. Si sale en dos ramas, explica qué decide entre ellas.
                 - Las leyes estatales y reglamentos municipales que le aplican por su domicilio y su giro (leyes_que_le_aplican).
                 - {permisos}{invitar}
                 - {clip}

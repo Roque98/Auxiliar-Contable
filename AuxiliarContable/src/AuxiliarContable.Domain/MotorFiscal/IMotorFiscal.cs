@@ -187,6 +187,13 @@ public interface IMotorFiscal
     Task<string> TarifaIsrAsync(int dias, decimal? baseGravable, int? mes, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// En qué tipo de ingreso pone el SAT una actividad de persona física (actividad empresarial, servicios profesionales,
+    /// arrendamiento, plataformas…) según su simulador del cuestionario de actividades económicas, con la actividad del
+    /// Anexo 6 que le corresponde (motor: <c>/actividades/simulador</c>, sin IA). El JSON del motor.
+    /// </summary>
+    Task<string> ActividadEnElSimuladorAsync(string actividad, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Leer un ordenamiento seguido (motor: <c>/rag/documento</c>): <paramref name="n"/> fragmentos desde
     /// <paramref name="desde"/> del documento vigente con esas siglas (LISR, RMF, RMF-A8…). Para tablas de anexos o
     /// capítulos completos. El JSON del motor (con «total» y «siguiente»).
@@ -493,6 +500,9 @@ public class MotorFiscalSinConfigurar : IMotorFiscal, ISingletonDependency
         throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
 
     public Task<string> TarifaIsrAsync(int dias, decimal? baseGravable, int? mes, CancellationToken cancellationToken = default) =>
+        throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
+
+    public Task<string> ActividadEnElSimuladorAsync(string actividad, CancellationToken cancellationToken = default) =>
         throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
 
     public Task<string> EncuadrarPreguntaAsync(PerfilParaEncuadre perfil, string pregunta, CancellationToken cancellationToken = default) =>
