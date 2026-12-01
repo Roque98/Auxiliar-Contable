@@ -288,7 +288,8 @@ public class BovedaIntegrationTests : ConJerarquiaTestBase
         r.Otros.ShouldBe(1);
         (await ComoAsync(Usuario, () => _boveda.SubirZipAsync(_cliente, Archivo(m.ToArray(), "noviembre.zip")))).Repetidas.ShouldBe(2);
         await Should.ThrowAsync<UserFriendlyException>(() => ComoAsync(Usuario, () => _boveda.SubirZipAsync(_cliente, Archivo("hola", "x.zip"))));
-        await Should.ThrowAsync<Volo.Abp.Authorization.AbpAuthorizationException>(() =>
+        // Quien solo lee no sube: para él no existe (lo ajeno responde 404).
+        await Should.ThrowAsync<EntityNotFoundException>(() =>
             ComoAsync(_lector, () => _boveda.SubirZipAsync(_cliente, Archivo(m.ToArray(), "noviembre.zip"))));
     }
 
