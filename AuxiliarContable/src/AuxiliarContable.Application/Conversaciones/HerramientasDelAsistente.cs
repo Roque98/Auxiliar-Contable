@@ -285,7 +285,7 @@ public class HerramientasDelAsistente : ITransientDependency
         "palabras de la ley o la cita («artículo 27 LISR»). «ley» acota a unas siglas. Dónde está cada cosa: RMF (reglas); " +
         "RMF-A8 tarifas de ISR (retenciones a salarios «calculada en días» —la semanal es la diaria por 7—, mensual, anual, " +
         "RESICO); RMF-A2 fichas de trámite; RMF-A3 y RMF-A7 criterios; RMF-A24 contabilidad electrónica; RMF-A29 CFDI; " +
-        "RMF-A5 cantidades actualizadas; Reg_LISR reglamento. Si la primera búsqueda no trae lo que necesitas, NO te rindas: " +
+        "RMF-A5 cantidades actualizadas; Reg_LISR reglamento de la LISR (Reg_LIVA, Reg_CFF los demás). Si la primera búsqueda no trae lo que necesitas, NO te rindas: " +
         "reformula con otras palabras, acota con «ley» y lee el documento seguido con leer_ley.",
         """{"type":"object","properties":{"pregunta":{"type":"string","minLength":2,"maxLength":300},"ley":{"type":"string","maxLength":20}},"required":["pregunta"]}""");
 
