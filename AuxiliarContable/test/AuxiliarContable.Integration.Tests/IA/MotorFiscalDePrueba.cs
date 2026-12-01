@@ -386,6 +386,23 @@ public class MotorFiscalDePrueba : IMotorFiscal
             + "\"fragmentos\":[{\"texto\":\"B. Tarifas aplicables a retenciones … calculada en días … 0.01 27.78 0.00 1.92\"}]}");
     }
 
+    public List<string> ActividadesPedidas { get; } = [];
+
+    public Task<string> ActividadEnElSimuladorAsync(string actividad, CancellationToken cancellationToken = default)
+    {
+        if (Caido)
+        {
+            throw new MotorFiscalNoDisponibleException("El motor fiscal no responde.");
+        }
+
+        ActividadesPedidas.Add(actividad);
+        return Task.FromResult(
+            "{\"consulta\":\"estacionamiento\",\"fuente\":\"Simulador del SAT; clasificación ADMINISTRATIVA\","
+            + "\"resultados\":[{\"num\":1110,\"actividad\":\"Estacionamientos y pensiones para automóviles\","
+            + "\"en_el_simulador\":[{\"rama\":\"actividad_empresarial\",\"tipo_de_ingreso\":\"Tienes un negocio y realizas "
+            + "actividades empresariales\",\"subgrupo\":\"Otros servicios\"}]}]}");
+    }
+
     public Task<string> TarifaIsrAsync(int dias, decimal? baseGravable, int? mes, CancellationToken cancellationToken = default)
     {
         if (Caido)

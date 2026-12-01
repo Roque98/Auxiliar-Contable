@@ -341,6 +341,15 @@ public class MotorFiscalHttp : IMotorFiscal, ITransientDependency
         return r.GetRawText();
     }
 
+    public async Task<string> ActividadEnElSimuladorAsync(string actividad, CancellationToken cancellationToken = default)
+    {
+        var q = actividad.Trim();
+        var ruta = $"actividades/simulador?q={Uri.EscapeDataString(q.Length > 200 ? q[..200] : q)}&k=5";
+        using var tope = CancelationConTope(_opciones.TimeoutSegundos, cancellationToken);
+        var r = await EnviarAsync<System.Text.Json.JsonElement>(new HttpRequestMessage(HttpMethod.Get, ruta), tope.Token, cancellationToken);
+        return r.GetRawText();
+    }
+
     public async Task<string> TarifaIsrAsync(int dias, decimal? baseGravable, int? mes, CancellationToken cancellationToken = default)
     {
         var ruta = $"nomina/tarifa-isr?dias={dias}";

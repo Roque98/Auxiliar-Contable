@@ -375,6 +375,23 @@ public class ConsultasDelAsistenteIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Como_clasifica_el_sat_una_actividad_sale_del_simulador_tambien_en_la_cartera()
+    {
+        _modelo.UsarHerramienta(HerramientasDelAsistente.ActividadEnElSat, new { actividad = "estacionamiento" });
+        _modelo.Contestar("El SAT la pone en actividades empresariales, Otros servicios (Anexo 6, actividad 1110).");
+
+        var conversacion = await ComoAsync(Administrador, () =>
+            _asistente.EnviarAsync(Guid.Empty, Mensaje("Un estacionamiento ¿es servicio profesional, actividad empresarial o arrendamiento?")));
+
+        var r = Resultado();
+        r.EsError.ShouldBeFalse();
+        r.Contenido.ShouldContain("actividad_empresarial");
+        r.Contenido.ShouldContain("1110");
+        _motor.ActividadesPedidas.ShouldBe(["estacionamiento"]);
+        conversacion.Mensajes.Last().Acciones.ShouldBe(["Revisó cómo clasifica el SAT la actividad"]);
+    }
+
+    [Fact]
     public async Task Lee_un_anexo_seguido_cuando_la_busqueda_solo_trae_un_trozo()
     {
         _modelo.UsarHerramienta(HerramientasDelAsistente.LeerLey, new { clave = "RMF-A8", desde = 3 });
