@@ -290,7 +290,8 @@ export class AsistenteComponent implements OnInit {
   }
 
   bajarRespuesta(m: MensajeDto, formato: 'excel' | 'pdf'): void {
-    this.bajar_(`${m.id}:${formato}`, m.id, null, formato, `Respuesta del asistente.${formato === 'excel' ? 'xlsx' : 'pdf'}`);
+    const nombre = (m.nombreDelArchivo ?? '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Respuesta del asistente';
+    this.bajar_(`${m.id}:${formato}`, m.id, null, formato, `${nombre}.${formato === 'excel' ? 'xlsx' : 'pdf'}`);
   }
 
   private bajar_(clave: string, mensajeId: string, uso: string | null, formato: string | null, nombre: string): void {

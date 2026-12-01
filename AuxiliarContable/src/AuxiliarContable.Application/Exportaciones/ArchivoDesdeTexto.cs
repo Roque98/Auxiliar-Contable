@@ -87,7 +87,8 @@ public static class ArchivoDesdeTexto
         var piezasFormales = string.IsNullOrWhiteSpace(formal) ? [] : Leer(formal.Length > MaxCaracteres ? formal[..MaxCaracteres] : formal);
         if (formato == FormatoDeArchivo.Excel && calculo is not null)
         {
-            var (libro, resultados) = calculo.Excel(titulo ?? limpio, piezas);
+            // El título del resumen es el nombre que se le dio (lo que se preguntó); sin nombre, el primer título del texto.
+            var (libro, resultados) = calculo.Excel(string.IsNullOrWhiteSpace(nombre) ? titulo ?? limpio : limpio, piezas);
             return new(archivo, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", libro, resultados);
         }
 
