@@ -57,6 +57,12 @@ public class DescargadorMasivo : ITransientDependency
     private readonly IGuidGenerator _guids;
     private readonly IClock _reloj;
 
+    /// <summary>Las facturas que pagan los complementos (para bajar las de meses anteriores que falten).</summary>
+    public FacturasDeLosPagos FacturasDeLosPagos { get; set; } = null!;
+
+    /// <summary>Una vez pedidas las anteriores de un cliente, no se vuelven a pedir en estos días (el SAT limita las iguales).</summary>
+    public static readonly TimeSpan EsperaEntreAnteriores = TimeSpan.FromDays(7);
+
     public ILogger<DescargadorMasivo> Logger { get; set; } = NullLogger<DescargadorMasivo>.Instance;
 
     public DescargadorMasivo(
@@ -177,6 +183,12 @@ public class DescargadorMasivo : ITransientDependency
             throw new UserFriendlyException("Ya hay una descarga de ese mes en proceso: el SAT avisa cuando esté lista.");
         }
 
+        return await SolicitarAsync(organizacionId, anio, mes, tipos, desde, hasta, automatica, ahoraUtc);
+    }
+
+    private async Task<List<SolicitudDeDescargaMasiva>> SolicitarAsync(Guid organizacionId, int anio, int mes, List<bool> tipos,
+        DateTime desde, DateTime hasta, bool automatica, DateTime ahoraUtc)
+    {
         using var efirma = await AbrirAsync(organizacionId);
         var token = await _sat.AutenticarAsync(efirma);
         var hechas = new List<SolicitudDeDescargaMasiva>();
@@ -351,6 +363,98 @@ public class DescargadorMasivo : ITransientDependency
         s.Terminar(paquetes.Count == 0 ? EstadoDeDescargaMasiva.SinFacturas : EstadoDeDescargaMasiva.Descargada, _reloj.Now.ToUniversalTime(),
             paquetes.Count == 0 ? "El SAT no encontró facturas en ese rango." : null);
         r.Terminadas++;
+    }
+
+    /// <summary>
+    /// Las facturas de meses anteriores que pagan los complementos de un periodo y no están en la bóveda: se piden al SAT
+    /// de un jalón (del 1 de enero del año pasado al día antes del primer complemento), solo del lado que falta (emitidas o
+    /// recibidas). El importador agrega solo los UUID que no están, así que lo demás no se duplica. No se repite si ya se
+    /// pidió en los últimos días. Devuelve lo que faltaba y las solicitudes hechas.
+    /// </summary>
+    public async Task<(FacturasDeLosPagos.Faltantes Faltan, List<SolicitudDeDescargaMasiva> Pedidas)> PedirFacturasDeLosPagosAsync(
+        Guid organizacionId, DateTime desde, DateTime hasta, bool automatica)
+    {
+        var rfc = (await _calculadora.PerfilAsync(organizacionId)).Rfc;
+        var faltan = await FacturasDeLosPagos.BuscarAsync(organizacionId, rfc, desde, hasta);
+        if (!faltan.Hay || faltan.PrimerPago is not { } primero)
+        {
+            return (faltan, []);
+        }
+
+        var hastaAntes = new DateTime(primero.Year, primero.Month, 1);
+        var desdeAntes = new DateTime(hastaAntes.Year - 1, 1, 1);
+        var ahoraUtc = _reloj.Now.ToUniversalTime();
+        var limite = ahoraUtc - EsperaEntreAnteriores;
+        var recientes = await _solicitudes.GetListAsync(s => s.OrganizacionId == organizacionId && s.Desde == desdeAntes
+                                                             && (s.Estado == EstadoDeDescargaMasiva.EnProceso || s.SolicitadaUtc > limite));
+        var tipos = new List<bool>();
+        if (faltan.Emitidas.Count > 0 && !recientes.Any(s => s.Emitidas))
+        {
+            tipos.Add(true);
+        }
+
+        if (faltan.Recibidas.Count > 0 && !recientes.Any(s => !s.Emitidas))
+        {
+            tipos.Add(false);
+        }
+
+        if (tipos.Count == 0)
+        {
+            return (faltan, []);
+        }
+
+        var ultimo = hastaAntes.AddSeconds(-1);
+        return (faltan, await SolicitarAsync(organizacionId, ultimo.Year, ultimo.Month, tipos, desdeAntes, ultimo, automatica, ahoraUtc));
+    }
+
+    /// <summary>
+    /// Cada día: de los clientes con e.firma, los complementos de este mes y el anterior cuya factura no está se piden solos.
+    /// </summary>
+    public async Task<int> PedirFacturasDeLosPagosDeTodosAsync(DateTime hoyEnMexico)
+    {
+        if (!_sat.EstaConfigurado)
+        {
+            return 0;
+        }
+
+        var desde = new DateTime(hoyEnMexico.Year, hoyEnMexico.Month, 1).AddMonths(-1);
+        var hasta = hoyEnMexico.Date.AddDays(1);
+        var ahoraUtc = _reloj.Now.ToUniversalTime();
+        List<Guid> clientes;
+        using (var uow = _unidades.Begin(requiresNew: true))
+        {
+            clientes = (await _credenciales.GetListAsync(c => c.CerCifrado != null && c.ConsentimientoUtc != null
+                                                              && (c.VigenteHastaUtc == null || c.VigenteHastaUtc > ahoraUtc)))
+                .Select(c => c.OrganizacionId).ToList();
+            await uow.CompleteAsync();
+        }
+
+        var pedidos = 0;
+        foreach (var org in clientes)
+        {
+            try
+            {
+                using var uow = _unidades.Begin(requiresNew: true);
+                if (await ProblemaConLaEfirmaAsync(org) is null)
+                {
+                    var (_, pedidas) = await PedirFacturasDeLosPagosAsync(org, desde, hasta, automatica: true);
+                    pedidos += pedidas.Count > 0 ? 1 : 0;
+                }
+
+                await uow.CompleteAsync();
+            }
+            catch (DescargaMasivaNoDisponibleException ex)
+            {
+                Logger.LogInformation("La descarga masiva del SAT no respondió al pedir las facturas de los pagos: {Mensaje}", ex.Message);
+                break;
+            }
+            catch (Exception ex) when (ex is UserFriendlyException or CryptographicException or AbpException)
+            {
+                Logger.LogWarning("No se pudieron pedir las facturas de los pagos del cliente {Organizacion}: {Mensaje}", org, ex.Message);
+            }
+        }
+
+        return pedidos;
     }
 
     /// <summary>

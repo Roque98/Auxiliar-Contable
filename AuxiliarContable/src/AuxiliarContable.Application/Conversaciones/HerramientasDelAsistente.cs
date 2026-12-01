@@ -83,6 +83,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string ResolverSolicitud = "resolver_solicitud";
     public const string SolicitudesPendientes = "solicitudes_pendientes";
     public const string GenerarArchivo = "generar_archivo";
+    public const string DescargaDelSat = "descarga_del_sat";
     public const string ImpuestosEstatales = "impuestos_estatales";
     public const string ProyectarNomina = "proyectar_nomina";
     public const string CalcularRecargos = "calcular_recargos";
@@ -629,6 +630,15 @@ public class HerramientasDelAsistente : ITransientDependency
         // Quién entra a este cliente: lo administra el despacho (el servicio de Organizaciones lo exige).
         if (esEquipo)
         {
+            lista.Add(new(DescargaDelSat,
+                "Descarga Masiva del SAT con la e.firma guardada del cliente (servicio oficial, sin contraseña en el chat). " +
+                "«pedir»: las facturas emitidas y/o recibidas de un mes (anio, mes); el SAT las arma en minutos u horas y se bajan " +
+                "solas a la bóveda; después se recalculan solos los impuestos y la contabilidad. «ver»: pregunta ya al SAT cómo " +
+                "van y baja lo listo. «facturas_de_los_pagos»: busca qué facturas pagan los complementos de pago de ese mes y no " +
+                "están (una PPD de meses anteriores) y las pide al SAT. Úsala cuando digan «descarga las facturas de noviembre», " +
+                "«¿ya bajaron?». Si trae «problema» (sin e.firma, sin consentimiento, vencida), dilo y explica que la e.firma se " +
+                "sube en Credenciales del cliente y que la contraseña la escribe la persona ahí, NUNCA en el chat.",
+                """{"type":"object","properties":{"accion":{"type":"string","enum":["pedir","ver","facturas_de_los_pagos"]},"anio":{"type":"integer","minimum":2014,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12},"emitidas":{"type":"boolean"},"recibidas":{"type":"boolean"}},"required":["accion"]}"""));
             lista.Add(new(ConciliarMes,
                 "Concilia los estados de cuenta del cliente activo contra sus facturas (XML) de un mes, con el motor fiscal del " +
                 "despacho: si cada estado de cuenta cuadra con lo que imprime el banco, cuántos movimientos tienen factura, cuáles " +
@@ -681,6 +691,7 @@ public class HerramientasDelAsistente : ITransientDependency
             ImpuestosEstatales => "Consultó los impuestos del estado",
             ProyectarNomina => "Calculó la nómina con la calculadora del sistema",
             CalcularRecargos => "Calculó actualización y recargos",
+            DescargaDelSat => "Usó la descarga masiva del SAT",
             ConsultarLeyes => "Consultó la ley",
             ConsultarSentencias => "Consultó sentencias",
             ConciliarMes => "Concilió el banco",
@@ -1297,6 +1308,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),
+                DescargaDelSat => await DescargaDelSatAsync(organizacionId, uso.Entrada),
                 LeerLey => await _motor.LeerLeyAsync(Texto(uso.Entrada, "clave"), Entero(uso.Entrada, "desde") ?? 0, 3,
                     Opcional(uso.Entrada, "articulo")),
                 TarifaIsr => await _motor.TarifaIsrAsync(
@@ -1573,6 +1585,56 @@ public class HerramientasDelAsistente : ITransientDependency
             url = t.Url,
         }), Json);
     }
+
+    /// <summary>La descarga masiva del SAT desde el chat (la pantalla «Descarga del SAT» hace lo mismo).</summary>
+    public Contabilidad.IDescargaDelSatAppService DescargaDelSatServicio { get; set; } = null!;
+
+    private async Task<string> DescargaDelSatAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var accion = Opcional(entrada, "accion") ?? "ver";
+        Contabilidad.DescargaMasivaDto r;
+        if (accion == "ver")
+        {
+            r = await DescargaDelSatServicio.AvanzarDescargaMasivaAsync(organizacionId);
+        }
+        else
+        {
+            var anio = Entero(entrada, "anio") ?? throw new UserFriendlyException("Falta «anio».");
+            var mes = Entero(entrada, "mes") ?? throw new UserFriendlyException("Falta «mes».");
+            r = accion == "facturas_de_los_pagos"
+                ? await DescargaDelSatServicio.PedirFacturasDeLosPagosAsync(organizacionId, anio, mes)
+                : await DescargaDelSatServicio.SolicitarDescargaMasivaAsync(organizacionId, new Contabilidad.SolicitarDescargaMasivaDto
+                {
+                    Anio = anio, Mes = mes,
+                    Emitidas = Logico(entrada, "emitidas") ?? true,
+                    Recibidas = Logico(entrada, "recibidas") ?? true,
+                });
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            problema = r.Problema,
+            aviso = r.Aviso,
+            efirmaVigenteHasta = r.EfirmaVigenteHastaUtc?.ToString("yyyy-MM-dd"),
+            solicitudes = r.Solicitudes.Take(10).Select(s => new
+            {
+                periodo = s.Desde.ToString("yyyy-MM-dd") + " a " + s.Hasta.ToString("yyyy-MM-dd"),
+                tipo = s.Emitidas ? "emitidas" : "recibidas",
+                estado = s.Estado,
+                facturasEnElSat = s.NumeroCfdis,
+                nuevas = s.Nuevas,
+                yaEstaban = s.Repetidas,
+                noEranDelCliente = s.Rechazadas,
+                mensaje = s.Mensaje,
+                automatica = s.Automatica,
+            }),
+        }, Json);
+    }
+
+    private static bool? Logico(JsonElement entrada, string propiedad) =>
+        entrada.ValueKind == JsonValueKind.Object && entrada.TryGetProperty(propiedad, out var v)
+            ? v.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null }
+            : null;
 
     private async Task<string> ConciliarAsync(Guid organizacionId, JsonElement entrada)
     {

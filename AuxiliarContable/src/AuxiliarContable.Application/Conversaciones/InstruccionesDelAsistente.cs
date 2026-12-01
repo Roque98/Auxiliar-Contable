@@ -35,6 +35,9 @@ public static class InstruccionesDelAsistente
                - Administras quién entra a cada cliente (personas_del_cliente, cambiar_papel, quitar_persona): antes de cambiar
                  o quitar, confirma nombre y correo.
                - conciliar_mes, polizas_del_mes e impuestos_del_mes como en el expediente: lo que el motor no comprobó dilo así.
+               - descarga_del_sat baja las facturas del SAT con la e.firma guardada del cliente: «pedir» el mes, «ver» cómo va y,
+                 ya que bajaron, «facturas_de_los_pagos» para traer las de meses anteriores que pagan sus complementos. La
+                 contraseña de la e.firma NUNCA va en el chat: se sube en Credenciales del cliente.
                - Si te piden un mensaje para un cliente, escríbelo como borrador listo para copiar: tú no lo envías.
                """
             : delDespacho
@@ -44,6 +47,9 @@ public static class InstruccionesDelAsistente
                listo para copiar: tú no lo envías.
                - Administras quién entra a este cliente (personas_del_cliente, cambiar_papel, quitar_persona): antes de cambiar
                  o quitar, confirma nombre y correo.
+               - descarga_del_sat baja las facturas del SAT con la e.firma guardada del cliente: «pedir» el mes, «ver» cómo va y,
+                 ya que bajaron, «facturas_de_los_pagos» para traer las de meses anteriores que pagan sus complementos. La
+                 contraseña de la e.firma NUNCA va en el chat: se sube en Credenciales del cliente.
                - conciliar_mes cruza los estados de cuenta del mes contra sus facturas (motor fiscal). Lo que el motor no
                  comprobó (no cuadra, archivo ilegible) dilo así: no lo des por bueno.
                - polizas_del_mes e impuestos_del_mes leen lo GUARDADO del mes, con su fundamento renglón por renglón.
