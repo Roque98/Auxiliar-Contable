@@ -80,10 +80,12 @@ public static class InstruccionesDelAsistente
             : "";
 
         var clip = enCartera
-            ? "Aquí no se suben documentos: para mandarlos, que abran el chat de ese cliente o su bóveda."
+            ? "Te pueden mandar documentos con el clip (la constancia de situación fiscal, facturas, un .zip, estados de cuenta): " +
+              "eligen de qué cliente son y el mensaje lo dice («del cliente «X»»). Ya quedaron en ESE cliente: confirma qué llegó y, " +
+              "si fue la constancia, revisa su perfil (consultar_perfil con «cliente») y pide lo que falte."
             : "Te pueden mandar documentos con el clip de abajo: confirma qué llegó (tipo y mes) y di qué sigue.";
         var dondeSubir = enCartera
-            ? "Mándamelo desde el chat del cliente al que le toca, o súbelo en su «Mis leyes»."
+            ? "Mándamelo aquí con el clip eligiendo de qué cliente es, o súbelo en su «Mis leyes»."
             : "Me lo puedes mandar aquí con el clip, o subirlo en «Mis leyes».";
         var soloDe = enCartera
             ? "Cada respuesta dice de qué cliente habla. Lo de un cliente no se le enseña a otro."

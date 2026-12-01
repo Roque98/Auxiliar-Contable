@@ -84,3 +84,24 @@ export function pidioUnaLey(ultimaRespuesta: string | undefined): boolean {
   const t = (ultimaRespuesta ?? '').toLowerCase();
   return /reglamento|ley de |bando/.test(t) && /m[aá]nd|p[aá]sa|clip|sube|«mis leyes»|mis leyes/.test(t);
 }
+
+/**
+ * En la conversación de la cartera, los archivos van al cliente del que se viene hablando: el que nombra el mensaje más
+ * reciente (el que se acaba de dar de alta, el que se pidió revisar). Si un mensaje nombra a varios, el más largo gana
+ * («Abarrotes Luz Norte» antes que «Luz»). `null` si ninguno lo nombra: la persona lo elige.
+ */
+export function clienteMencionado(textosDelMasNuevo: string[], clientes: { id: string; nombre: string }[]): string | null {
+  const llano = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const nombres = clientes
+    .filter(c => c.nombre.trim().length >= 3)
+    .map(c => ({ id: c.id, nombre: llano(c.nombre.trim()) }))
+    .sort((a, b) => b.nombre.length - a.nombre.length);
+  for (const texto of textosDelMasNuevo) {
+    const t = llano(texto);
+    const hallado = nombres.find(c => t.includes(c.nombre));
+    if (hallado) {
+      return hallado.id;
+    }
+  }
+  return null;
+}
