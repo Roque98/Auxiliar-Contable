@@ -284,8 +284,8 @@ public class HerramientasDelAsistente : ITransientDependency
         "ley, artículo y última reforma. Úsala SIEMPRE que la respuesta dependa de la ley y cita ley y artículo. Busca con las " +
         "palabras de la ley o la cita («artículo 27 LISR»). «ley» acota a unas siglas. Dónde está cada cosa: RMF (reglas); " +
         "RMF-A8 tarifas de ISR (retenciones a salarios «calculada en días» —la semanal es la diaria por 7—, mensual, anual, " +
-        "RESICO); RMF-A2 fichas de trámite; RMF-A3 y RMF-A7 criterios; RMF-A24 contabilidad electrónica; RMF-A29 CFDI; " +
-        "RMF-A5 cantidades actualizadas; Reg_LISR reglamento de la LISR (Reg_LIVA, Reg_CFF los demás). Si la primera búsqueda no trae lo que necesitas, NO te rindas: " +
+        "RESICO); RMF-A2 fichas de trámite; RMF-A3C y RMF-A7C criterios; RMF-A24 contabilidad electrónica; RMF-A29C CFDI; " +
+        "RMF-A5 cantidades actualizadas; Reg_LISR_060516 reglamento de la LISR (Reg_LIVA_250914, Reg_CFF los demás). Si la primera búsqueda no trae lo que necesitas, NO te rindas: " +
         "reformula con otras palabras, acota con «ley» y lee el documento seguido con leer_ley.",
         """{"type":"object","properties":{"pregunta":{"type":"string","minLength":2,"maxLength":300},"ley":{"type":"string","maxLength":20}},"required":["pregunta"]}""");
 
