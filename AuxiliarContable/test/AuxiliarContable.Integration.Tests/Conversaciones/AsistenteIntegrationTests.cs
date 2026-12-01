@@ -86,6 +86,45 @@ public class AsistenteIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Lo_que_el_cliente_cuenta_de_su_negocio_lo_lee_el_asistente_y_solo_lo_cambia_quien_puede()
+    {
+        var acerca = GetRequiredService<MiNegocio.IAcercaDelNegocioAppService>();
+        var guardado = await ComoAsync(Usuario, () => acerca.GuardarAsync(_cliente,
+            new MiNegocio.GuardarAcercaDelNegocioDto { Texto = "  Vendemos pan dulce al público, casi todo en efectivo.  " }));
+        guardado.Texto.ShouldBe("Vendemos pan dulce al público, casi todo en efectivo.");
+        guardado.PuedeEditar.ShouldBeTrue();
+        guardado.ActualizadoUtc.ShouldNotBeNull();
+
+        // El lector lo ve pero no lo cambia; lo ajeno no existe.
+        var leido = await ComoAsync(_lector, () => acerca.GetAsync(_cliente));
+        leido.Texto.ShouldStartWith("Vendemos pan dulce");
+        leido.PuedeEditar.ShouldBeFalse();
+        await Should.ThrowAsync<Exception>(() => ComoAsync(_lector, () =>
+            acerca.GuardarAsync(_cliente, new MiNegocio.GuardarAcercaDelNegocioDto { Texto = "otra cosa" })));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => acerca.GetAsync(_otroCliente)));
+
+        // En la plática del cliente va en las instrucciones; en la cartera, en consultar_perfil.
+        _modelo.Contestar("Va.");
+        await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("¿Me conviene aceptar tarjeta?")));
+        _modelo.Solicitudes.Single().Instrucciones.ShouldContain("Vendemos pan dulce al público");
+
+        _modelo.Reiniciar();
+        _modelo.UsarHerramienta(HerramientasDelAsistente.ConsultarPerfil, new { cliente = _cliente.ToString() });
+        _modelo.Contestar("Listo.");
+        await ComoAsync(Administrador, () => _asistente.EnviarAsync(Guid.Empty, Mensaje("¿A qué se dedica Lupita?")));
+        var perfil = _modelo.Solicitudes[1].Turnos.Last().Bloques.Single().ShouldBeOfType<BloqueDeResultadoDeHerramienta>();
+        perfil.EsError.ShouldBeFalse();
+        perfil.Contenido.ShouldContain("Vendemos pan dulce");
+
+        // Vacío lo borra y el asistente deja de tenerlo.
+        (await ComoAsync(Usuario, () => acerca.GuardarAsync(_cliente, new MiNegocio.GuardarAcercaDelNegocioDto { Texto = " " }))).Texto.ShouldBe("");
+        _modelo.Reiniciar();
+        _modelo.Contestar("Va.");
+        await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("hola")));
+        _modelo.Solicitudes.Single().Instrucciones.ShouldNotContain("Vendemos pan dulce");
+    }
+
+    [Fact]
     public async Task Un_dato_invalido_vuelve_al_modelo_como_error_y_no_se_guarda()
     {
         _modelo.UsarHerramienta(HerramientasDelAsistente.GuardarDato, new { campo = CamposDelPerfil.CodigoPostal, valor = "123" });

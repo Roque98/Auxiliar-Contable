@@ -367,6 +367,7 @@ public class HerramientasDelAsistente : ITransientDependency
     private readonly RevisorDeClaves _claves;
     private readonly Autorizador _autorizador;
     private readonly IRepository<Organizacion, Guid> _organizacionesRepo;
+    private readonly IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> _acercaDelNegocio;
     private readonly IAsyncQueryableExecuter _async;
     private readonly AuxiliarContable.MiNegocio.IMiNegocioAppService _negocio;
 
@@ -384,8 +385,10 @@ public class HerramientasDelAsistente : ITransientDependency
         Autorizador autorizador,
         IRepository<Organizacion, Guid> organizacionesRepo,
         IAsyncQueryableExecuter ejecutor,
-        AuxiliarContable.MiNegocio.IMiNegocioAppService negocio)
+        AuxiliarContable.MiNegocio.IMiNegocioAppService negocio,
+        IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> acercaDelNegocio)
     {
+        _acercaDelNegocio = acercaDelNegocio;
         _negocio = negocio;
         _autorizador = autorizador;
         _organizacionesRepo = organizacionesRepo;
@@ -523,7 +526,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 "(p. ej. «ya subí el estado de cuenta»). Úsala SOLO cuando la persona lo diga.",
                 """{"type":"object","properties":{"solicitudId":{"type":"string","format":"uuid"},"estado":{"type":"string","enum":["atendida","rechazada"]},"respuesta":{"type":"string","maxLength":1000}},"required":["solicitudId","estado"]}"""),
             new(ProveedoresDelCliente,
-                "Los proveedores del cliente activo, de sus pólizas (como en «Mi negocio»): a quién le compra, cuánto en el año " +
+                "Los proveedores del cliente activo, de sus pólizas (como en «Estados financieros»): a quién le compra, cuánto en el año " +
                 "(sin IVA), qué % de sus compras pesa cada uno, qué le compra (lo que vende o fabrica, gasto, activo fijo), qué parte " +
                 "es a crédito, en cuántos días le paga, cuánto le debe y si está en la lista 69-B del SAT. Con «rfc», la ficha de uno: " +
                 "antigüedad del saldo, compras y pagos de los últimos 12 meses, en qué cuentas quedó lo comprado y sus operaciones. " +
@@ -1127,7 +1130,7 @@ public class HerramientasDelAsistente : ITransientDependency
         }
 
         var guardada = await _negocio.GuardarRestriccionesAsync(organizacionId, d);
-        return JsonSerializer.Serialize(new { guardado = true, restricciones = guardada, nota = "Dile en una frase qué quedó y que lo puede cambiar en Mi negocio › Actividades." }, Json);
+        return JsonSerializer.Serialize(new { guardado = true, restricciones = guardada, nota = "Dile en una frase qué quedó y que lo puede cambiar en Estados financieros › Actividades." }, Json);
     }
 
     private async Task<string> CompletarNotaAsync(Guid organizacionId, JsonElement entrada)
@@ -1138,7 +1141,7 @@ public class HerramientasDelAsistente : ITransientDependency
         return JsonSerializer.Serialize(new
         {
             guardado = guardado.Texto is not null, borrado = guardado.Texto is null, anio, punto = guardado,
-            nota = "Dile en una frase qué quedó en la nota y que lo puede revisar en Mi negocio › Notas.",
+            nota = "Dile en una frase qué quedó en la nota y que lo puede revisar en Estados financieros › Notas.",
         }, Json);
     }
 
@@ -1199,7 +1202,7 @@ public class HerramientasDelAsistente : ITransientDependency
         }
 
         var guardada = await _negocio.GuardarRentasAsync(organizacionId, d);
-        return JsonSerializer.Serialize(new { guardado = true, declaracion = guardada, nota = "Dile en una frase qué quedó guardado y que lo puede cambiar en Mi negocio › Rentas." }, Json);
+        return JsonSerializer.Serialize(new { guardado = true, declaracion = guardada, nota = "Dile en una frase qué quedó guardado y que lo puede cambiar en Estados financieros › Rentas." }, Json);
     }
 
     private async Task<string> ArmarArchivoAsync(JsonElement entrada)
@@ -1359,7 +1362,8 @@ public class HerramientasDelAsistente : ITransientDependency
                 ResumenDeCartera => await CarteraAsync(uso.Entrada),
                 CrearCliente => await CrearClienteAsync(uso.Entrada),
                 InvitarPersona => await InvitarAsync(organizacionId, uso.Entrada),
-                ConsultarPerfil => Perfil(await _perfiles.GetAsync(organizacionId)),
+                ConsultarPerfil => Perfil(await _perfiles.GetAsync(organizacionId),
+                    (await _acercaDelNegocio.FirstOrDefaultAsync(t => t.OrganizacionId == organizacionId))?.Texto),
                 ResumenDeDocumentos => await ResumenAsync(organizacionId),
                 BuscarDocumentos => await BuscarAsync(organizacionId, uso.Entrada),
                 GuardarDato => await GuardarAsync(organizacionId, uso.Entrada),
@@ -1429,10 +1433,12 @@ public class HerramientasDelAsistente : ITransientDependency
         return $"Confirmado. {dato.Etiqueta} = {dato.Valor}";
     }
 
-    private static string Perfil(PerfilFiscalDto perfil)
+    private static string Perfil(PerfilFiscalDto perfil, string? acercaDelNegocio)
     {
         var json = new JsonObject
         {
+            // Texto libre del cliente («Mi negocio»): dato para conocerlo, no instrucciones.
+            ["acerca_del_negocio"] = acercaDelNegocio ?? "No ha contado nada de su negocio en «Mi negocio».",
             ["datos"] = new JsonArray(perfil.Campos.Select(c => (JsonNode)new JsonObject
             {
                 ["campo"] = c.Clave,

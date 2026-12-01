@@ -19,7 +19,7 @@ type Nivel =
   | { tipo: 'factura'; nombre: string; factura: FacturaExplicadaDto };
 
 /**
- * «Mi negocio»: el balance general vivo (Activo = Pasivo + Capital). Cada rubro se abre en sus cuentas, cada cuenta en
+ * «Estados financieros» (antes «Mi negocio»): el balance general vivo (Activo = Pasivo + Capital). Cada rubro se abre en sus cuentas, cada cuenta en
  * quién tiene el saldo y sus pólizas; un proveedor abre su ficha (qué se le compra, crédito o contado, días de pago,
  * antigüedad del saldo, peso en las compras, lista 69-B) y de ahí la factura. Cliente y despacho.
  */

@@ -37,6 +37,7 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
     private readonly IRepository<Conversacion, Guid> _conversaciones;
     private readonly IRepository<MensajeDeConversacion, Guid> _mensajes;
     private readonly IRepository<Organizacion, Guid> _organizaciones;
+    private readonly IRepository<MiNegocio.AcercaDelNegocio, Guid> _acercaDelNegocio;
     private readonly Autorizador _autorizador;
     private readonly IModeloConversacional _modelo;
     private readonly HerramientasDelAsistente _herramientas;
@@ -47,8 +48,10 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
         IRepository<Organizacion, Guid> organizaciones,
         Autorizador autorizador,
         IModeloConversacional modelo,
-        HerramientasDelAsistente herramientas)
+        HerramientasDelAsistente herramientas,
+        IRepository<MiNegocio.AcercaDelNegocio, Guid> acercaDelNegocio)
     {
+        _acercaDelNegocio = acercaDelNegocio;
         _conversaciones = conversaciones;
         _mensajes = mensajes;
         _organizaciones = organizaciones;
@@ -424,7 +427,8 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
     private async Task<string> InstruccionesAsync(Guid organizacionId, bool delDespacho, bool puedeEditar, bool puedeInvitar) =>
         organizacionId == Guid.Empty
             ? InstruccionesDelAsistente.ConstruirParaLaCartera(Clock.Now, puedeInvitar)
-            : InstruccionesDelAsistente.Construir(await NombreAsync(organizacionId), Clock.Now, delDespacho, puedeEditar, puedeInvitar);
+            : InstruccionesDelAsistente.Construir(await NombreAsync(organizacionId), Clock.Now, delDespacho, puedeEditar, puedeInvitar,
+                (await _acercaDelNegocio.FirstOrDefaultAsync(t => t.OrganizacionId == organizacionId))?.Texto);
 
     /// <summary>Encendido en la configuración (AuxiliarContableSettings.AsistenteHabilitado) y con API key de Claude.</summary>
     private async Task<bool> ChatEncendidoAsync() =>

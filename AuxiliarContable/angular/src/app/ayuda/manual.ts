@@ -184,11 +184,24 @@ export const SECCIONES: Seccion[] = [
         nota: 'Si subes el mismo archivo dos veces no se duplica. Todo se guarda cifrado.',
       },
       {
-        titulo: 'Mi negocio: balance general y proveedores',
-        icono: 'bi-diagram-3',
+        titulo: 'Mi negocio: platícame de tu negocio',
+        icono: 'bi-shop',
         ruta: '/mi-negocio',
         pasos: [
-          'Abre «Mi negocio» en el menú y elige el cliente y el mes.',
+          'Abre «Mi negocio» en el menú y, si llevas varios clientes, elige cuál.',
+          'Escribe con tus palabras a qué te dedicas, qué vendes, a quién, cómo te pagan, si tienes local o trabajadores y qué planes tienes. Al lado hay ideas para empezar.',
+          'Pulsa «Guardar». Desde ese momento el asistente lo lee cada vez que le preguntas algo, para que sus consejos le queden a tu negocio y no te pregunte lo que ya contaste.',
+          'Lo puedes cambiar cuando quieras; si lo borras todo y guardas, el asistente deja de tenerlo.',
+          'El balance, el estado de resultados, las notas y los proveedores ahora están en «Estados financieros».',
+        ],
+        nota: 'Lo escribe el cliente o el despacho. No pongas contraseñas, tarjetas ni cuentas bancarias.',
+      },
+      {
+        titulo: 'Estados financieros: balance general y proveedores',
+        icono: 'bi-diagram-3',
+        ruta: '/estados-financieros',
+        pasos: [
+          'Abre «Estados financieros» en el menú y elige el cliente y el mes.',
           '«Balance general» muestra la ecuación Activo = Pasivo + Capital al cierre del mes y si cuadra.',
           'El balance está ordenado por las Normas de Información Financiera: activo, pasivo y capital a corto y largo plazo (NIF B-6) y, dentro, cada NIF de la serie C con sus cuentas (por ejemplo C-1 Efectivo, C-4 Inventarios, C-19 Instrumentos financieros por pagar). Junto a cada una ves las de la serie D que también la afectan (ingresos, impuestos, arrendamientos…) y, si tu actividad lo pide, las de la serie E. «¿Qué dice la NIF?» abre un resumen con su párrafo.',
           'Si subiste tu catálogo de cuentas, ves tus números y nombres de cuenta (con el código agrupador del SAT al lado); si no, el catálogo genérico del SAT.',

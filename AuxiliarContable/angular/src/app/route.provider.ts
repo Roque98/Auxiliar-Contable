@@ -63,6 +63,7 @@ function configureRoutes() {
     routes.patch('AbpIdentity::Roles', { iconClass: 'bi bi-shield-lock', order: 2 });
     routes.patch('::Menu:Ayuda', { invisible: anonimo });
     routes.patch('::Menu:MiNegocio', { invisible: anonimo });
+    routes.patch('::Menu:EstadosFinancieros', { invisible: anonimo });
     routes.patch('::Menu:Leyes', { invisible: anonimo });
     routes.patch('::Menu:Sentencias', { invisible: anonimo });
     routes.patch('::Menu:Credenciales', { invisible: anonimo });
@@ -114,10 +115,20 @@ function configureRoutes() {
       layout: eLayoutType.application,
     },
 
-    // Mi negocio: balance general en ramas y proveedores. Cliente y despacho (patch de arriba).
+    // Mi negocio: «platícame de tu negocio»; lo lee el asistente. Cliente y despacho (patch de arriba).
     {
       path: '/mi-negocio',
       name: '::Menu:MiNegocio',
+      iconClass: 'bi bi-shop',
+      order: 1.055,
+      layout: eLayoutType.application,
+      invisible: true,
+    },
+
+    // Estados financieros: balance general en ramas, resultados, flujos, notas y proveedores. Cliente y despacho.
+    {
+      path: '/estados-financieros',
+      name: '::Menu:EstadosFinancieros',
       iconClass: 'bi bi-diagram-3',
       order: 1.06,
       layout: eLayoutType.application,
