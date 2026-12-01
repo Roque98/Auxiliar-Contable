@@ -387,4 +387,60 @@ public class AsistenteIntegrationTests : ConJerarquiaTestBase
         using var libro = new ClosedXML.Excel.XLWorkbook(excel.GetStream());
         libro.Worksheets.Select(w => w.Name).ShouldBe(["Resumen", "Nómina"]);
     }
+
+    [Fact]
+    public async Task Un_calculo_sin_su_Excel_se_le_pide_y_el_boton_baja_el_libro_con_formulas()
+    {
+        const string Calculo = "**La retención es de $150.53.**\n\n| Concepto | Operación | Importe |\n|---|---|---:|\n" +
+                               "| Base del mes | 320.21 × 30 días | 9,606.30 |\n| Excedente | 9,606.30 − 7,168.52 | 2,437.78 |\n" +
+                               "| ISR a retener | 686.18 − 535.65 | 150.53 |";
+        _modelo.Contestar(Calculo);
+        _modelo.UsarHerramienta(HerramientasDelAsistente.GenerarArchivo, new
+        {
+            formato = "excel",
+            nombre = "Retención noviembre",
+            contenido = "# Retención",
+            calculo = new
+            {
+                resumen = new[] { new { concepto = "Base del mes", @ref = "base" } },
+                hojas = new[]
+                {
+                    new
+                    {
+                        nombre = "ISR",
+                        renglones = new object[]
+                        {
+                            new { id = "sd", concepto = "Salario diario", valor = 320.21 },
+                            new { id = "dias", concepto = "Días", valor = 30 },
+                            new { id = "base", concepto = "Base del mes", formula = "sd * dias" },
+                        },
+                    },
+                },
+            },
+        });
+        _modelo.Contestar("Te dejé abajo el Excel con fórmulas: si cambias los datos amarillos, todo se recalcula.");
+
+        var conversacion = await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("Calcula la retención de noviembre")));
+
+        _modelo.Solicitudes.Count.ShouldBe(3);
+        _modelo.Solicitudes[1].Turnos.Last().Bloques.Single().ShouldBeOfType<BloqueDeTexto>().Texto
+            .ShouldBe(ExcelDelCalculo.Aviso);
+        var visibles = conversacion.Mensajes.Where(m => m.Rol == RolDelMensaje.Asistente).ToList();
+        visibles.Count.ShouldBe(2, "el cálculo y la línea del Excel");
+        visibles[0].Texto.ShouldBe(Calculo);
+        visibles[1].Archivos.ShouldHaveSingleItem().Nombre.ShouldContain("Retención");
+
+        // El botón Excel bajo el cálculo baja el libro formulado aunque se armó después de esa respuesta.
+        var excel = await ComoAsync(Usuario, () => _asistente.GetArchivoAsync(visibles[0].Id, null, "excel"));
+        using var libro = new ClosedXML.Excel.XLWorkbook(excel.GetStream());
+        var celda = libro.Worksheet("ISR").CellsUsed().Single(c => c.HasFormula);
+        celda.FormulaA1.ShouldContain("*");
+        celda.GetDouble().ShouldBe(9606.3, 0.001);
+
+        // Una respuesta sin cálculo no pide nada.
+        _modelo.Reiniciar();
+        _modelo.Contestar("| Cliente | RFC |\n|---|---|\n| Panadería | XAXX010101000 |");
+        await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("¿Qué clientes tengo?")));
+        _modelo.Solicitudes.Count.ShouldBe(1);
+    }
 }

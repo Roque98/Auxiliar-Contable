@@ -107,7 +107,7 @@ public class HerramientasDelAsistente : ITransientDependency
 
     /// <summary>Armar un archivo no toca datos de nadie: vale en las dos conversaciones y para cualquiera que escribe.</summary>
     private static readonly HerramientaDelModelo DeGenerarArchivo = new(GenerarArchivo,
-                "Arma un archivo para descargar cuando la persona lo pida: Excel, PDF, Word, PowerPoint o CSV («pásamelo en " +
+                "Arma un archivo para descargar cuando la persona lo pida, y SIEMPRE que tu respuesta sea un cálculo: Excel, PDF, Word, PowerPoint o CSV («pásamelo en " +
                 "Excel», «hazme un PDF», «una presentación con esto»). En «contenido» va TODO lo que debe llevar, ya con los datos " +
                 "que consultaste, en markdown: títulos «# …» y «## …» (en PowerPoint cada «##» es una diapositiva), párrafos, " +
                 "listas y tablas «| a | b |». Importes como «$1,234.50» y porcentajes como «16%»: en Excel quedan como números, y " +

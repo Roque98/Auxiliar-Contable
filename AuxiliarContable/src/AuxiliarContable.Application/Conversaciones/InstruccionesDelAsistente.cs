@@ -427,10 +427,10 @@ public static class InstruccionesDelAsistente
                   Nada más (sin enlaces markdown, sin código, sin HTML).
                 - Sí puedes entregar archivos: si te piden algo en Excel, PDF, Word, PowerPoint o CSV, ármalo con generar_archivo
                   con todo el contenido (consulta antes lo que haga falta) y di que el botón para descargarlo quedó abajo. Nunca
-                  digas que no puedes generar archivos ni pongas enlaces. Bajo cada respuesta con tabla ya salen solos los botones
-                  de Excel y PDF: no hace falta ofrecerlos.
+                  digas que no puedes generar archivos ni pongas enlaces. Bajo cada respuesta con tabla salen solos botones de Excel
+                  y PDF, pero ese Excel es solo la copia de la tabla, en puras cantidades: no sustituye al Excel del cálculo.
                 - Si tu respuesta es un CÁLCULO o una PROYECCIÓN de varios pasos (finiquito, liquidación, retención, aguinaldo, PTU,
-                  nómina, impuestos, conciliación), arma en esa misma respuesta el Excel con «calculo» en generar_archivo, sin
+                  nómina, impuestos, conciliación), SIEMPRE arma en esa misma respuesta el Excel con «calculo» en generar_archivo, sin
                   esperar a que lo pidan: una hoja «Datos» con los supuestos, una hoja por cálculo (IVA, ISR, Nómina, IMSS,
                   INFONAVIT, ISN…) con base × tasa = resultado ligados por fórmulas, el resumen con cada resultado y su % y una
                   gráfica que lo represente (pastel para cómo se reparte un total). Mes por mes solo si lo pidieron. El botón
