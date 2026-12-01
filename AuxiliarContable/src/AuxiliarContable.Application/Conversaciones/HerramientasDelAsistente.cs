@@ -84,6 +84,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string SolicitudesPendientes = "solicitudes_pendientes";
     public const string GenerarArchivo = "generar_archivo";
     public const string DescargaDelSat = "descarga_del_sat";
+    public const string AmarrarOperaciones = "amarrar_operaciones";
     public const string ImpuestosEstatales = "impuestos_estatales";
     public const string ProyectarNomina = "proyectar_nomina";
     public const string CalcularRecargos = "calcular_recargos";
@@ -607,6 +608,11 @@ public class HerramientasDelAsistente : ITransientDependency
 
         if (puedeEditar)
         {
+            lista.Add(new(AmarrarOperaciones,
+                "Junta dos operaciones que son la misma: la factura que subió después con su pago (transferencia, movimiento del " +
+                "banco) que subió antes, o al revés. «operacion» y «con» son los id que da buscar_operaciones. Úsala SOLO cuando la " +
+                "persona confirme cuál es («sí, es de la transferencia del día 1»); nunca adivines entre dos.",
+                """{"type":"object","properties":{"operacion":{"type":"string"},"con":{"type":"string"}},"required":["operacion","con"]}"""));
             var claves = string.Join(",", CamposDelPerfil.Todos.Select(c => $"\"{c.Clave}\""));
             lista.Add(new(GuardarDato,
                 "Guarda un dato del perfil que la persona te dijo. Queda confirmado y con su origen. Formatos: fechas AAAA-MM-DD; " +
@@ -692,6 +698,7 @@ public class HerramientasDelAsistente : ITransientDependency
             ProyectarNomina => "Calculó la nómina con la calculadora del sistema",
             CalcularRecargos => "Calculó actualización y recargos",
             DescargaDelSat => "Usó la descarga masiva del SAT",
+            AmarrarOperaciones => "Amarró la factura con su pago",
             ConsultarLeyes => "Consultó la ley",
             ConsultarSentencias => "Consultó sentencias",
             ConciliarMes => "Concilió el banco",
@@ -1309,6 +1316,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 ProyectarNomina => await ProyeccionDeNominaAsync(uso.Entrada),
                 CalcularRecargos => await RecargosAsync(uso.Entrada),
                 DescargaDelSat => await DescargaDelSatAsync(organizacionId, uso.Entrada),
+                AmarrarOperaciones => await AmarrarAsync(organizacionId, uso.Entrada),
                 LeerLey => await _motor.LeerLeyAsync(Texto(uso.Entrada, "clave"), Entero(uso.Entrada, "desde") ?? 0, 3,
                     Opcional(uso.Entrada, "articulo")),
                 TarifaIsr => await _motor.TarifaIsrAsync(
@@ -1629,6 +1637,15 @@ public class HerramientasDelAsistente : ITransientDependency
                 automatica = s.Automatica,
             }),
         }, Json);
+    }
+
+    /// <summary>Juntar dos operaciones desde el chat (lo mismo que «Juntar» en Operaciones, con sus permisos).</summary>
+    public Contabilidad.IOperacionesAppService OperacionesServicio { get; set; } = null!;
+
+    private async Task<string> AmarrarAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var o = await OperacionesServicio.JuntarAsync(organizacionId, Id(entrada, "con"), Id(entrada, "operacion"));
+        return JsonSerializer.Serialize(new { amarrada = true, operacion = o.Id, fecha = o.Fecha.ToString("yyyy-MM-dd"), importe = o.Importe }, Json);
     }
 
     private static bool? Logico(JsonElement entrada, string propiedad) =>
