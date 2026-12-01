@@ -42,7 +42,9 @@ public class DescargaMasivaIntegrationTests : ConJerarquiaTestBase
     private Guid _cliente;
 
     /// <summary>El mes anterior: el que se cierra.</summary>
-    private static DateTime MesAnterior => new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).AddMonths(-1);
+    // En hora de México, como el descargador: la CI corre en UTC y el 30 de noviembre por la tarde ya era diciembre.
+    private static DateTime HoyEnMexico => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ActualizadorDeImpuestos.ZonaDeMexico);
+    private static DateTime MesAnterior => new DateTime(HoyEnMexico.Year, HoyEnMexico.Month, 1).AddMonths(-1);
 
     public DescargaMasivaIntegrationTests(PostgresFixture fixture) : base(fixture)
     {
