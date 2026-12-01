@@ -161,6 +161,7 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
             : HerramientasDelAsistente.Disponibles(puedeEditar, puedeInvitar, quien.Equipo);
 
         var verificada = false;
+        var excelPedido = false;
         for (var vuelta = 1; ; vuelta++)
         {
             RespuestaDeConversacion respuesta;
@@ -210,6 +211,20 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
 
             if (usos.Count == 0)
             {
+                // Un cálculo se entrega con su Excel formulado: si no lo armó, se le pide una vez. La respuesta ya quedó
+                // visible; el modelo solo arma el archivo y contesta una línea (el botón Excel de esta respuesta lo baja).
+                var usosDelTurno = nuevos.Where(m => m.Rol == RolDelMensaje.Asistente)
+                    .SelectMany(m => m.ATurno().Bloques.OfType<BloqueDeUsoDeHerramienta>());
+                if (!excelPedido && vuelta + 2 < ConversacionConsts.MaxVueltasDeHerramientas
+                    && ExcelDelCalculo.Falta(respuesta.Texto, usosDelTurno))
+                {
+                    excelPedido = true;
+                    Logger.LogInformation("Chat: respuesta con cálculo sin Excel formulado; se le pide.");
+                    await GuardarAsync(RolDelMensaje.Herramientas, string.Empty,
+                        new BloqueDeTurno[] { new BloqueDeTexto(ExcelDelCalculo.Aviso) });
+                    continue;
+                }
+
                 break;
             }
 
@@ -287,16 +302,14 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
     /// <summary>El Excel con «calculo» que pidió el asistente en el turno que termina en esta respuesta, si lo hay.</summary>
     private async Task<Exportaciones.ArchivoGenerado?> ExcelDelTurnoAsync(MensajeDeConversacion respuesta)
     {
-        var turno = (await _mensajes.GetListAsync(m => m.ConversacionId == respuesta.ConversacionId && m.Numero <= respuesta.Numero))
-            .OrderByDescending(m => m.Numero)
-            .TakeWhile(m => m.Rol != RolDelMensaje.Usuario)
+        // Todo el turno: lo de antes de esta respuesta y lo que se armó después (el Excel que se le pidió al ver el cálculo).
+        var todos = (await _mensajes.GetListAsync(m => m.ConversacionId == respuesta.ConversacionId)).OrderBy(m => m.Numero).ToList();
+        var antes = todos.Where(m => m.Numero <= respuesta.Numero).Reverse().TakeWhile(m => m.Rol != RolDelMensaje.Usuario);
+        var despues = todos.Where(m => m.Numero > respuesta.Numero).TakeWhile(m => m.Rol != RolDelMensaje.Usuario);
+        var turno = antes.Reverse().Concat(despues)
             .Where(m => m.Rol == RolDelMensaje.Asistente)
             .SelectMany(m => m.ATurno().Bloques.OfType<BloqueDeUsoDeHerramienta>())
-            .LastOrDefault(b => b.Nombre == HerramientasDelAsistente.GenerarArchivo
-                                && b.Entrada.ValueKind == System.Text.Json.JsonValueKind.Object
-                                && b.Entrada.TryGetProperty("calculo", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.Object
-                                && Exportaciones.ArchivoDesdeTexto.Formato(b.Entrada.TryGetProperty("formato", out var x) ? x.GetString() : null)
-                                    == Exportaciones.FormatoDeArchivo.Excel);
+            .LastOrDefault(ExcelDelCalculo.EsExcelConCalculo);
         if (turno is null)
         {
             return null;
