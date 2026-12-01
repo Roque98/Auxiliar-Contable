@@ -68,6 +68,7 @@ public class AuxiliarContableDbContext :
 
     public DbSet<MiNegocio.DeclaracionDeRentas> DeclaracionesDeRentas { get; set; }
     public DbSet<MiNegocio.TextoDeNota> TextosDeNotas { get; set; }
+    public DbSet<MiNegocio.AcercaDelNegocio> AcercaDeLosNegocios { get; set; }
     public DbSet<MiNegocio.RestriccionesDelPatrimonio> RestriccionesDelPatrimonio { get; set; }
 
     public DbSet<Contabilidad.PartidaPendiente> PartidasPendientes { get; set; }
@@ -399,6 +400,15 @@ public class AuxiliarContableDbContext :
             b.ToTable(AuxiliarContableConsts.DbTablePrefix + "RestriccionesDelPatrimonio", AuxiliarContableConsts.DbSchema);
             b.ConfigureByConvention();
             b.Property(x => x.Datos).IsRequired().HasColumnType("text");
+            b.HasIndex(x => x.OrganizacionId).IsUnique();
+        });
+
+        // AppAcercaDeLosNegocios: «platícame de tu negocio», uno por cliente; lo lee el asistente.
+        builder.Entity<MiNegocio.AcercaDelNegocio>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "AcercaDeLosNegocios", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Texto).IsRequired().HasMaxLength(MiNegocio.AcercaDelNegocio.MaxTextoLength);
             b.HasIndex(x => x.OrganizacionId).IsUnique();
         });
 

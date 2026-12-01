@@ -1,5 +1,5 @@
 <header class="mn-cabecera">
-  <h1>Mi negocio</h1>
+  <h1>Estados financieros</h1>
   <p class="mn-nota">Lo que tienes, lo que debes y lo que es tuyo, de lo más grande a la factura. Toca cualquier renglón para abrirlo.</p>
 </header>
 
@@ -42,7 +42,7 @@
 }
 
 @if (clienteId()) {
-  <div class="ig-pestanas" role="tablist" aria-label="Mi negocio">
+  <div class="ig-pestanas" role="tablist" aria-label="Estados financieros">
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'balance'" [attr.aria-selected]="pestana() === 'balance'"
       (click)="cambiarPestana('balance')"><i class="bi bi-diagram-3" aria-hidden="true"></i> Balance general</button>
     <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'resultados'" [attr.aria-selected]="pestana() === 'resultados'"

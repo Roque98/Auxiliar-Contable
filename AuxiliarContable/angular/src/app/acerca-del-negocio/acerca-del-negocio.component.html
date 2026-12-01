@@ -1,0 +1,74 @@
+<header class="an-cabecera">
+  <h1>Mi negocio</h1>
+  <p class="an-nota">Platícame de tu negocio con tus palabras. El asistente lo lee cada vez que le preguntas algo, para que sus consejos le queden a tu negocio y no te pregunte lo mismo.</p>
+</header>
+
+@if (clientes(); as lista) {
+  @if (lista.length > 1) {
+    <label class="an-campo">
+      <span>Cliente</span>
+      <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
+        <option [ngValue]="null" disabled>Elige un cliente…</option>
+        @for (c of lista; track c.id) {
+          <option [ngValue]="c.id">{{ c.nombre }}</option>
+        }
+      </select>
+    </label>
+  } @else if (!lista.length) {
+    <p class="ig-ayuda">Todavía no perteneces a ningún cliente. Pide al despacho que te invite.</p>
+  }
+}
+
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+@if (clienteId() && datos(); as d) {
+  <div class="an-cuerpo">
+    <section class="an-escribir" aria-labelledby="an-titulo">
+      <h2 id="an-titulo" class="an-subtitulo"><i class="bi bi-chat-quote" aria-hidden="true"></i> Platícame de tu negocio</h2>
+      @if (d.puedeEditar) {
+        <textarea class="ig-control an-texto" rows="12" [maxlength]="d.maxTexto" [ngModel]="texto()" (ngModelChange)="escribir($event)"
+          aria-describedby="an-contador an-privado"
+          placeholder="Por ejemplo: Tengo una taquería en Cuernavaca desde 2019. Vendo al público, casi todo en efectivo y algo con tarjeta. Somos 4 trabajadores. Este año quiero abrir otra sucursal y comprar una camioneta."></textarea>
+        <div class="an-pie">
+          <span id="an-contador" class="ig-ayuda">{{ texto().length }} / {{ d.maxTexto }}</span>
+          <div class="an-acciones">
+            @if (guardado() && !cambiado()) {
+              <span class="an-exito" role="status"><i class="bi bi-check2" aria-hidden="true"></i> Guardado. El asistente ya lo sabe.</span>
+            }
+            <button type="button" class="ig-btn ig-btn-principal" [disabled]="guardando() || !cambiado()" (click)="guardar()">
+              {{ guardando() ? 'Guardando…' : 'Guardar' }}
+            </button>
+          </div>
+        </div>
+        <p id="an-privado" class="ig-ayuda"><i class="bi bi-shield-lock" aria-hidden="true"></i> No escribas contraseñas, números de tarjeta ni cuentas bancarias.</p>
+      } @else if (d.texto) {
+        <p class="an-leido">{{ d.texto }}</p>
+      } @else {
+        <p class="ig-ayuda">Todavía no hay nada escrito. Quien puede editar a este cliente lo puede contar aquí.</p>
+      }
+      @if (d.actualizadoUtc) {
+        <p class="ig-ayuda">Última vez que se cambió: {{ d.actualizadoUtc | date: 'd MMM y, HH:mm' }}</p>
+      }
+    </section>
+
+    <aside class="an-ideas" aria-labelledby="an-ideas-titulo">
+      <h2 id="an-ideas-titulo" class="an-subtitulo-chico">Ideas para empezar</h2>
+      <ul>
+        @for (p of preguntas; track p) {
+          <li>{{ p }}</li>
+        }
+      </ul>
+      <p class="ig-ayuda">No tiene que ser perfecto: escribe como si se lo contaras a tu contador. Lo puedes cambiar cuando quieras.</p>
+    </aside>
+  </div>
+} @else if (clienteId() && !error()) {
+  <div class="ig-esqueleto an-esqueleto" aria-hidden="true"></div>
+}
+
+<p class="ig-ayuda an-mudanza">
+  <i class="bi bi-diagram-3" aria-hidden="true"></i>
+  ¿Buscas tu balance, estado de resultados o proveedores? Ahora están en
+  <a routerLink="/estados-financieros" [queryParams]="clienteId() ? { cliente: clienteId() } : {}">Estados financieros</a>.
+</p>
