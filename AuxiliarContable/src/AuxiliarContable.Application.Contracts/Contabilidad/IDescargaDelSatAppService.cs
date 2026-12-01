@@ -66,6 +66,12 @@ public interface IDescargaDelSatAppService : IApplicationService
 
     /// <summary>Pregunta ya al SAT por las solicitudes en proceso del cliente y baja lo que esté listo.</summary>
     Task<DescargaMasivaDto> AvanzarDescargaMasivaAsync(Guid organizacionId);
+
+    /// <summary>
+    /// Las facturas que pagan los complementos de pago del mes y no están en la bóveda (p. ej. una PPD de septiembre que se
+    /// pagó en noviembre): dice cuántas faltan y las pide al SAT (de enero del año pasado al mes anterior al primer pago).
+    /// </summary>
+    Task<DescargaMasivaDto> PedirFacturasDeLosPagosAsync(Guid organizacionId, int anio, int mes);
 }
 
 public class SolicitarDescargaMasivaDto

@@ -467,6 +467,43 @@ public partial class DescargaDelSatAppService : AuxiliarContableAppService, IDes
         return await DescargaMasivaAsync(organizacionId, null);
     }
 
+    public async Task<DescargaMasivaDto> PedirFacturasDeLosPagosAsync(Guid organizacionId, int anio, int mes)
+    {
+        await ExigirEquipoAsync(organizacionId, AccionEnOrganizacion.Subir);
+        Validar(anio, mes);
+        var desde = new DateTime(anio, mes, 1);
+        FacturasDeLosPagos.Faltantes faltan;
+        List<SolicitudDeDescargaMasiva> pedidas;
+        try
+        {
+            if (!_masiva.EstaConfigurado || await _masiva.ProblemaConLaEfirmaAsync(organizacionId) is not null)
+            {
+                // Sin e.firma no se pide, pero sí se dice qué falta.
+                var (rfc, _, _) = await PerfilAsync(organizacionId);
+                faltan = await _masiva.FacturasDeLosPagos.BuscarAsync(organizacionId, rfc, desde, desde.AddMonths(1));
+                pedidas = [];
+            }
+            else
+            {
+                (faltan, pedidas) = await _masiva.PedirFacturasDeLosPagosAsync(organizacionId, desde, desde.AddMonths(1), automatica: false);
+            }
+        }
+        catch (DescargaMasivaNoDisponibleException ex)
+        {
+            Logger.LogInformation("La descarga masiva del SAT no respondió: {Mensaje}", ex.Message);
+            throw new UserFriendlyException("El SAT no responde en este momento. Intenta de nuevo en unos minutos.");
+        }
+
+        var total = faltan.Emitidas.Count + faltan.Recibidas.Count;
+        var aviso = total == 0
+            ? "Todas las facturas que pagan los complementos de ese mes ya están en la bóveda."
+            : $"Los complementos de pago de ese mes pagan {total} facturas que no están ({faltan.Emitidas.Count} emitidas, " +
+              $"{faltan.Recibidas.Count} recibidas). " + (pedidas.Count > 0
+                  ? $"Se pidieron al SAT las de {pedidas[0].Desde:dd/MM/yyyy} a {pedidas[0].Hasta:dd/MM/yyyy}: entran solas cuando estén."
+                  : "No se pidieron: ya hay una solicitud de esas en estos días, o la e.firma no se puede usar.");
+        return await DescargaMasivaAsync(organizacionId, aviso);
+    }
+
     public async Task<DescargaMasivaDto> AvanzarDescargaMasivaAsync(Guid organizacionId)
     {
         await ExigirEquipoAsync(organizacionId, AccionEnOrganizacion.Subir);

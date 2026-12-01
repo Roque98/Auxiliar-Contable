@@ -98,6 +98,36 @@ public class DescargaMasivaIntegrationTests : ConJerarquiaTestBase
     private static string Xml(string uuid, string emisor, string receptor, DateTime dia) =>
         $"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="{dia:yyyy-MM-dd}T10:00:00" Total="1160.00" TipoDeComprobante="I"><cfdi:Emisor Rfc="{emisor}" Nombre="E"/><cfdi:Receptor Rfc="{receptor}" Nombre="R"/><cfdi:Conceptos><cfdi:Concepto Descripcion="Reja"/></cfdi:Conceptos><cfdi:Complemento><tfd:TimbreFiscalDigital UUID="{uuid}"/></cfdi:Complemento></cfdi:Comprobante>""";
 
+    private static string Pago(string uuid, string emisor, string receptor, DateTime dia, params string[] paga) =>
+        $"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" xmlns:pago20="http://www.sat.gob.mx/Pagos20" Version="4.0" Fecha="{dia:yyyy-MM-dd}T10:00:00" Total="0" TipoDeComprobante="P"><cfdi:Emisor Rfc="{emisor}" Nombre="E"/><cfdi:Receptor Rfc="{receptor}" Nombre="R"/><cfdi:Conceptos><cfdi:Concepto Descripcion="Pago"/></cfdi:Conceptos><cfdi:Complemento><pago20:Pagos Version="2.0"><pago20:Pago>{string.Concat(paga.Select(u => $"<pago20:DoctoRelacionado IdDocumento=\"{u}\"/>"))}</pago20:Pago></pago20:Pagos><tfd:TimbreFiscalDigital UUID="{uuid}"/></cfdi:Complemento></cfdi:Comprobante>""";
+
+    [Fact]
+    public async Task Las_facturas_que_pagan_los_complementos_y_no_estan_se_piden_al_sat_una_vez()
+    {
+        const string ComplementoUuid = "9B8F6E2A-1111-4C3D-9E8F-000000000001";
+        const string PagadaQueFalta = "9B8F6E2A-2222-4C3D-9E8F-000000000002";
+        const string PagadaQueEsta = "9B8F6E2A-3333-4C3D-9E8F-000000000003";
+        var m = MesAnterior;
+        var boveda = GetRequiredService<IBovedaAppService>();
+        Task Subir(string uuid, string xml, DateTime dia) => ComoAsync(Usuario, () => boveda.SubirAsync(_cliente, TipoDeDocumento.Cfdi,
+            new RemoteStreamContent(new MemoryStream(Encoding.UTF8.GetBytes(xml)), uuid + ".xml", "application/xml"), dia.Year, dia.Month));
+        await Subir(PagadaQueEsta, Xml(PagadaQueEsta, Rfc, "XAXX010101000", m.AddMonths(-2)), m.AddMonths(-2));
+        await Subir(ComplementoUuid, Pago(ComplementoUuid, Rfc, "XAXX010101000", m.AddDays(9), PagadaQueFalta, PagadaQueEsta), m);
+
+        var r = await ComoAsync(Administrador, () => _descarga.PedirFacturasDeLosPagosAsync(_cliente, m.Year, m.Month));
+
+        r.Aviso.ShouldNotBeNull().ShouldContain("pagan 1 facturas que no están (1 emitidas, 0 recibidas)");
+        var pedido = _sat.Pedidos.ShouldHaveSingleItem();
+        pedido.Pedido.Emitidas.ShouldBeTrue("el complemento lo emitió el cliente: la factura que paga también");
+        pedido.Pedido.Desde.ShouldBe(new DateTime(m.Year - 1, 1, 1));
+        pedido.Pedido.Hasta.ShouldBe(m.AddSeconds(-1));
+
+        // Otra vez en estos días: no se repite (el SAT limita las solicitudes iguales).
+        var otra = await ComoAsync(Administrador, () => _descarga.PedirFacturasDeLosPagosAsync(_cliente, m.Year, m.Month));
+        otra.Aviso.ShouldNotBeNull().ShouldContain("No se pidieron");
+        _sat.Pedidos.Count.ShouldBe(1);
+    }
+
     private static byte[] Zip(params (string Nombre, string Contenido)[] archivos)
     {
         using var m = new MemoryStream();

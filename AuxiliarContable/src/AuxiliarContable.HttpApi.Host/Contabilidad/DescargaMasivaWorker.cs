@@ -42,6 +42,13 @@ public class DescargaMasivaWorker : AsyncPeriodicBackgroundWorkerBase
             {
                 log.LogInformation("Descarga masiva del cierre: se pidió la de {Clientes} clientes.", pedidos);
             }
+
+            // Las facturas de meses anteriores que pagan los complementos y no están.
+            var deLosPagos = await descargador.PedirFacturasDeLosPagosDeTodosAsync(hoy);
+            if (deLosPagos > 0)
+            {
+                log.LogInformation("Descarga masiva: se pidieron las facturas que pagan los complementos de {Clientes} clientes.", deLosPagos);
+            }
         }
 
         var v = await descargador.AvanzarAsync();
