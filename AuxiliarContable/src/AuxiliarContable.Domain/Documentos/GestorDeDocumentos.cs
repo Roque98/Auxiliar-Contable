@@ -40,7 +40,8 @@ public class GestorDeDocumentos : DomainService
         string nombreOriginal,
         byte[] contenido,
         Func<string, bool>? tipoAceptado = null,
-        DateTime? fecha = null)
+        DateTime? fecha = null,
+        bool aceptaExcel = false)
     {
         if (contenido.Length == 0)
         {
@@ -53,7 +54,8 @@ public class GestorDeDocumentos : DomainService
                 .WithData("max", DocumentoConsts.MaxBytes / (1024 * 1024));
         }
 
-        var mime = DetectorDeDocumento.Detectar(contenido);
+        var mime = DetectorDeDocumento.Detectar(contenido)
+                   ?? (aceptaExcel && DetectorDeDocumento.EsLibroDeExcel(contenido) ? DetectorDeDocumento.Xlsx : null);
         if (mime == null || (tipoAceptado != null && !tipoAceptado(mime)))
         {
             throw new BusinessException("AuxiliarContable:DocumentoTipoNoAdmitido");
