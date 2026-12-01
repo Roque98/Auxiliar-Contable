@@ -18,6 +18,8 @@ export interface MensajeDto {
   archivos?: ArchivoDelAsistenteDto[];
   /** Trae una tabla: se puede bajar en Excel o PDF. */
   tieneTabla?: boolean;
+  /** Con qué nombre se baja en Excel o PDF (sin extensión). */
+  nombreDelArchivo?: string | null;
 }
 
 export interface ArchivoDelAsistenteDto {

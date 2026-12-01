@@ -429,6 +429,7 @@ public class AsistenteIntegrationTests : ConJerarquiaTestBase
         visibles.Count.ShouldBe(2, "el cálculo y la línea del Excel");
         visibles[0].Texto.ShouldBe(Calculo);
         visibles[1].Archivos.ShouldHaveSingleItem().Nombre.ShouldContain("Retención");
+        visibles[0].NombreDelArchivo.ShouldBe("Retención noviembre", "el Excel y el PDF se bajan con el nombre del cálculo");
 
         // El botón Excel bajo el cálculo baja el libro formulado aunque se armó después de esa respuesta.
         var excel = await ComoAsync(Usuario, () => _asistente.GetArchivoAsync(visibles[0].Id, null, "excel"));
@@ -436,11 +437,16 @@ public class AsistenteIntegrationTests : ConJerarquiaTestBase
         var celda = libro.Worksheet("ISR").CellsUsed().Single(c => c.HasFormula);
         celda.FormulaA1.ShouldContain("*");
         celda.GetDouble().ShouldBe(9606.3, 0.001);
+        libro.Worksheet(1).Cell(1, 1).GetString().ShouldBe("Retención noviembre");
 
         // Una respuesta sin cálculo no pide nada.
         _modelo.Reiniciar();
         _modelo.Contestar("| Cliente | RFC |\n|---|---|\n| Panadería | XAXX010101000 |");
         await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("¿Qué clientes tengo?")));
         _modelo.Solicitudes.Count.ShouldBe(1);
+        var lista = (await ComoAsync(Usuario, () => _asistente.GetAsync(_cliente))).Mensajes.Last();
+        lista.NombreDelArchivo.ShouldBe("Qué clientes tengo");
+        var copia = await ComoAsync(Usuario, () => _asistente.GetArchivoAsync(lista.Id, null, "excel"));
+        copia.FileName.ShouldBe("Qué clientes tengo.xlsx");
     }
 }

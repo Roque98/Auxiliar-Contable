@@ -293,7 +293,18 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
             var conFormulas = f == Exportaciones.FormatoDeArchivo.Excel
                 ? await ExcelDelTurnoAsync(mensaje)
                 : null;
-            archivo = conFormulas ?? Exportaciones.ArchivoDesdeTexto.Generar(f, null, mensaje.Texto);
+            if (conFormulas is null)
+            {
+                // La copia de la respuesta lleva de título y de nombre la pregunta (o el nombre del cálculo del turno).
+                var nombre = NombreDeLaRespuesta.DeLasRespuestas(
+                    await _mensajes.GetListAsync(m => m.ConversacionId == mensaje.ConversacionId)).GetValueOrDefault(mensaje.Id);
+                var texto = nombre is null ? mensaje.Texto : $"# {nombre}\n\n{mensaje.Texto}";
+                archivo = Exportaciones.ArchivoDesdeTexto.Generar(f, nombre, texto);
+            }
+            else
+            {
+                archivo = conFormulas;
+            }
         }
 
         return new RemoteStreamContent(new System.IO.MemoryStream(archivo.Contenido), archivo.Nombre, archivo.TipoMime);
@@ -436,7 +447,8 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
             return dto;
         }
 
-        var mensajes = (await _mensajes.GetListAsync(m => m.ConversacionId == conversacion.Id)).OrderBy(m => m.Numero);
+        var mensajes = (await _mensajes.GetListAsync(m => m.ConversacionId == conversacion.Id)).OrderBy(m => m.Numero).ToList();
+        var nombres = NombreDeLaRespuesta.DeLasRespuestas(mensajes);
         // Lo que hizo el asistente, por id del uso. Un uso cuyo resultado fue error NO se enseña:
         // «Dio de alta al cliente» con un nombre repetido sería mentira.
         var acciones = new List<(string Id, string Texto)>();
@@ -489,6 +501,7 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
                 Acciones = m.Rol == RolDelMensaje.Asistente ? acciones.Select(a => a.Texto).Distinct().ToList() : [],
                 Archivos = m.Rol == RolDelMensaje.Asistente ? archivos : [],
                 TieneTabla = m.Rol == RolDelMensaje.Asistente && Exportaciones.ArchivoDesdeTexto.TieneTabla(m.Texto),
+                NombreDelArchivo = m.Rol == RolDelMensaje.Asistente ? nombres.GetValueOrDefault(m.Id) : null,
             });
             if (m.Rol == RolDelMensaje.Asistente)
             {

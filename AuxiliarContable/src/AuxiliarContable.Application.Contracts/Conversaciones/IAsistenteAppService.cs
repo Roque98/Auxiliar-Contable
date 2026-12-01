@@ -81,6 +81,9 @@ public class MensajeDto
     /// <summary>Los archivos que armó en este turno, para descargarlos.</summary>
     public List<ArchivoDelAsistenteDto> Archivos { get; set; } = [];
 
+    /// <summary>Con qué nombre se baja esta respuesta en Excel o PDF (sin extensión): de qué es, no «Respuesta».</summary>
+    public string? NombreDelArchivo { get; set; }
+
     /// <summary>¿Trae una tabla? Entonces la pantalla ofrece bajarla en Excel o PDF.</summary>
     public bool TieneTabla { get; set; }
 }
