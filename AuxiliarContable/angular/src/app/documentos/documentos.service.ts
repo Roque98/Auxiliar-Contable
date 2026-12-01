@@ -19,6 +19,16 @@ export interface DocumentoDeBovedaDto {
   fecha: string;
 }
 
+/** Lo que pasó con un .zip de facturas. */
+export interface ResultadoDelZipDto {
+  nuevas: number;
+  repetidas: number;
+  reemplazadas: number;
+  noSonDelCliente: number;
+  enMesCerrado: number;
+  otros: number;
+}
+
 export interface ResultadoDeSubidaDto {
   documento: DocumentoDeBovedaDto;
   esDuplicado: boolean;
@@ -76,6 +86,16 @@ export class DocumentosService {
   private readonly opciones = { apiName: 'Default', skipHandleError: true };
 
   /** `anio`/`mes`: a qué mes corresponde; sin ellos, al de hoy. Una factura va siempre al de su XML. */
+  /** Un .zip con facturas: entran sus XML que son del cliente y no estaban. */
+  subirZip(organizacionId: string, archivo: File): Observable<ResultadoDelZipDto> {
+    const datos = new FormData();
+    datos.append('zip', archivo, archivo.name);
+    return this.rest.request<FormData, ResultadoDelZipDto>(
+      { method: 'POST', url: `${this.base}/subir-zip/${organizacionId}`, body: datos },
+      this.opciones,
+    );
+  }
+
   subir(organizacionId: string, tipo: TipoDeDocumento, archivo: File, anio?: number, mes?: number): Observable<ResultadoDeSubidaDto> {
     // Una foto que no se va a poder leer se rechaza aquí, antes de subirla, con el porqué (en el formato de error
     // de ABP, para que cada pantalla lo enseñe con `mensajeDeError`).

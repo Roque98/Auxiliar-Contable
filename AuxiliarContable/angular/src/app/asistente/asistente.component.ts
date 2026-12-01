@@ -70,7 +70,8 @@ export interface Adjunto {
 
 /** El límite de nginx es 25 MB; se deja margen para el sobre multipart. */
 const MAX_BYTES = 24 * 1024 * 1024;
-const MAX_ADJUNTOS = 10;
+/** Un mes de facturas sueltas (XML y PDF) cabe en un mensaje; más, mejor en .zip. */
+const MAX_ADJUNTOS = 100;
 
 /**
  * El chat con el asistente: la PORTADA de la consola (ruta `/`). Siempre sobre UN cliente
@@ -513,6 +514,15 @@ export class AsistenteComponent implements OnInit {
           await firstValueFrom(this.perfiles.subirCsf(id, a.archivo));
           this.marcar(i, { estado: 'ok' });
           renglones.push(`- ${a.archivo.name} (constancia fiscal): subida al perfil`);
+        } else if (a.tipo === 'zip') {
+          const z = await firstValueFrom(this.boveda.subirZip(id, a.archivo));
+          const partes = [`${z.nuevas} facturas nuevas`];
+          if (z.repetidas) partes.push(`${z.repetidas} ya estaban`);
+          if (z.noSonDelCliente) partes.push(`${z.noSonDelCliente} no son facturas de este cliente`);
+          if (z.enMesCerrado) partes.push(`${z.enMesCerrado} son de un mes cerrado`);
+          if (z.otros) partes.push(`${z.otros} archivos que no son XML no se tomaron (mándalos sueltos)`);
+          this.marcar(i, { estado: 'ok', nota: partes.join(', ') });
+          renglones.push(`- ${a.archivo.name} (facturas en .zip): ${partes.join(', ')}`);
         } else {
           const r = await firstValueFrom(this.boveda.subir(id, a.tipo, a.archivo));
           const nota = r.esDuplicado ? 'ya estaba en la bóveda' : r.aviso || '';

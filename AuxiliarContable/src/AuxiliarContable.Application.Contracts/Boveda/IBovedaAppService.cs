@@ -26,6 +26,12 @@ public interface IBovedaAppService : IApplicationService
     Task<ResultadoDeSubidaDto> SubirAsync(Guid organizacionId, TipoDeDocumento tipo, IRemoteStreamContent archivo, int? anio = null, int? mes = null);
 
     /// <summary>
+    /// Un .zip con facturas (el que se baja del portal del SAT o uno armado a mano): entran los XML que son CFDI del RFC del
+    /// cliente y que aún no están, cada uno en el mes de su fecha. Lo que no es XML no se toma (se dice cuántos).
+    /// </summary>
+    Task<ResultadoDelZipDto> SubirZipAsync(Guid organizacionId, IRemoteStreamContent zip);
+
+    /// <summary>
     /// Una factura (XML) al cliente que tiene ese RFC en su perfil fiscal. Es la que usa el descargador
     /// del SAT con una clave de API: él sabe el RFC, no el id del cliente.
     /// </summary>
@@ -88,4 +94,19 @@ public class ResumenDelMesDto
     public int Mes { get; set; }
     public TipoDeDocumento Tipo { get; set; }
     public int Cantidad { get; set; }
+}
+
+public class ResultadoDelZipDto
+{
+    public int Nuevas { get; set; }
+    public int Repetidas { get; set; }
+    public int Reemplazadas { get; set; }
+
+    /// <summary>XML que no son CFDI del cliente (de otro RFC o no son factura).</summary>
+    public int NoSonDelCliente { get; set; }
+
+    public int EnMesCerrado { get; set; }
+
+    /// <summary>Lo que no es XML (PDF, imágenes…): no se toma del .zip.</summary>
+    public int Otros { get; set; }
 }

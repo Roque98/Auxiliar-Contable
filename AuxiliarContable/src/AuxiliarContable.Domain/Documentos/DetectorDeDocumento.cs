@@ -14,6 +14,31 @@ public static class DetectorDeDocumento
     public const string Pdf = "application/pdf";
     public const string Xml = "application/xml";
 
+    /// <summary>Excel (.xlsx): solo se acepta donde se pide (control interno, nómina), no en cualquier subida.</summary>
+    public const string Xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    /// <summary>
+    /// ¿Es un libro de Excel (.xlsx)? Un .zip con «[Content_Types].xml» y «xl/workbook.xml». Solo se lee el índice del zip
+    /// (no se descomprime nada). El viejo .xls binario no se acepta.
+    /// </summary>
+    public static bool EsLibroDeExcel(byte[] bytes)
+    {
+        if (bytes.Length < 4 || bytes[0] != 0x50 || bytes[1] != 0x4B || bytes[2] != 0x03 || bytes[3] != 0x04)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var zip = new System.IO.Compression.ZipArchive(new System.IO.MemoryStream(bytes), System.IO.Compression.ZipArchiveMode.Read);
+            return zip.GetEntry("[Content_Types].xml") != null && zip.GetEntry("xl/workbook.xml") != null;
+        }
+        catch (System.IO.InvalidDataException)
+        {
+            return false;
+        }
+    }
+
     private static readonly byte[] FirmaPdf = "%PDF-"u8.ToArray();
     private static readonly byte[] Bom = [0xEF, 0xBB, 0xBF];
 

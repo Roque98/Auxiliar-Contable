@@ -256,4 +256,53 @@ public class BovedaIntegrationTests : ConJerarquiaTestBase
         // El despacho ve la de cualquiera.
         (await ComoAsync(Administrador, () => _boveda.GetListAsync(new BuscarEnBovedaDto { OrganizacionId = _cliente }))).TotalCount.ShouldBe(1);
     }
+
+    private static string Cfdi(string uuid, string emisor, string receptor) =>
+        $"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="{DateTime.Today.AddDays(-3):yyyy-MM-dd}T10:00:00" Total="1160.00" TipoDeComprobante="I"><cfdi:Emisor Rfc="{emisor}" Nombre="E"/><cfdi:Receptor Rfc="{receptor}" Nombre="R"/><cfdi:Conceptos><cfdi:Concepto Descripcion="Pan"/></cfdi:Conceptos><cfdi:Complemento><tfd:TimbreFiscalDigital UUID="{uuid}"/></cfdi:Complemento></cfdi:Comprobante>""";
+
+    [Fact]
+    public async Task Un_zip_de_facturas_mete_solo_las_del_cliente_y_dice_que_no_tomo()
+    {
+        const string Rfc = "PALU800101AB1";
+        await ComoAsync(Administrador, () => GetRequiredService<AuxiliarContable.PerfilesFiscales.IPerfilFiscalAppService>().ResponderAsync(_cliente,
+            new AuxiliarContable.PerfilesFiscales.ResponderDatoDelPerfilDto { Campo = AuxiliarContable.PerfilesFiscales.CamposDelPerfil.Rfc, Valor = Rfc }));
+        using var m = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(m, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Poner(string nombre, string contenido)
+            {
+                using var e = zip.CreateEntry(nombre).Open();
+                e.Write(Encoding.UTF8.GetBytes(contenido));
+            }
+
+            Poner("emitidas/A1.xml", Cfdi("11111111-1111-4111-8111-111111111111", Rfc, "XAXX010101000"));
+            Poner("recibidas/B2.xml", Cfdi("22222222-2222-4222-8222-222222222222", "AAA010101AAA", Rfc));
+            Poner("ajena.xml", Cfdi("33333333-3333-4333-8333-333333333333", "AAA010101AAA", "BBB010101BBB"));
+            Poner("A1.pdf", "%PDF-1.4 factura impresa");
+        }
+
+        var r = await ComoAsync(Usuario, () => _boveda.SubirZipAsync(_cliente, Archivo(m.ToArray(), "noviembre.zip")));
+
+        r.Nuevas.ShouldBe(2);
+        r.NoSonDelCliente.ShouldBe(1);
+        r.Otros.ShouldBe(1);
+        (await ComoAsync(Usuario, () => _boveda.SubirZipAsync(_cliente, Archivo(m.ToArray(), "noviembre.zip")))).Repetidas.ShouldBe(2);
+        await Should.ThrowAsync<UserFriendlyException>(() => ComoAsync(Usuario, () => _boveda.SubirZipAsync(_cliente, Archivo("hola", "x.zip"))));
+        await Should.ThrowAsync<Volo.Abp.Authorization.AbpAuthorizationException>(() =>
+            ComoAsync(_lector, () => _boveda.SubirZipAsync(_cliente, Archivo(m.ToArray(), "noviembre.zip"))));
+    }
+
+    [Fact]
+    public async Task Un_Excel_entra_como_control_interno_o_nomina_y_no_como_estado_de_cuenta()
+    {
+        using var libro = new ClosedXML.Excel.XLWorkbook();
+        libro.AddWorksheet("Ventas").Cell(1, 1).Value = "Venta del día";
+        using var m = new MemoryStream();
+        libro.SaveAs(m);
+
+        var r = await ComoAsync(Usuario, () => _boveda.SubirAsync(_cliente, TipoDeDocumento.ControlInterno, Archivo(m.ToArray(), "reporte de ventas.xlsx")));
+        r.Documento.Tipo.ShouldBe(TipoDeDocumento.ControlInterno);
+        await Should.ThrowAsync<BusinessException>(() =>
+            ComoAsync(Usuario, () => _boveda.SubirAsync(_cliente, TipoDeDocumento.EstadoDeCuenta, Archivo(m.ToArray(), "edo cuenta.xlsx"))));
+    }
 }

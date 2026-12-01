@@ -14,6 +14,19 @@ describe('tipoProbable (qué es lo que adjuntaron al chat)', () => {
     expect(tipoProbable(archivo('Constancia de situación fiscal.pdf', 'application/pdf'))).toBe('csf');
   });
 
+  it('un .zip son facturas; un Excel es nómina o control interno', () => {
+    expect(tipoProbable(archivo('Facturas noviembre.ZIP', 'application/zip'))).toBe('zip');
+    expect(tipoProbable(archivo('Lista de raya quincena 22.xlsx'))).toBe(TipoDeDocumento.Nomina);
+    expect(tipoProbable(archivo('reporte ventas nov.xlsx'))).toBe(TipoDeDocumento.ControlInterno);
+  });
+
+  it('la nómina, la transferencia y el control interno se reconocen por su nombre', () => {
+    expect(tipoProbable(archivo('SUA noviembre.pdf', 'application/pdf'))).toBe(TipoDeDocumento.Nomina);
+    expect(tipoProbable(archivo('Cédula IMSS.pdf', 'application/pdf'))).toBe(TipoDeDocumento.Nomina);
+    expect(tipoProbable(archivo('comprobante SPEI BBVA.pdf', 'application/pdf'))).toBe(TipoDeDocumento.ComprobanteDePago);
+    expect(tipoProbable(archivo('nota de venta 145.jpg', 'image/jpeg'))).toBe(TipoDeDocumento.ControlInterno);
+  });
+
   it('el estado de cuenta se reconoce por su nombre o el banco', () => {
     expect(tipoProbable(archivo('EdoCta_octubre.pdf', 'application/pdf'))).toBe(TipoDeDocumento.EstadoDeCuenta);
     expect(tipoProbable(archivo('BBVA 2026-10.pdf', 'application/pdf'))).toBe(TipoDeDocumento.EstadoDeCuenta);

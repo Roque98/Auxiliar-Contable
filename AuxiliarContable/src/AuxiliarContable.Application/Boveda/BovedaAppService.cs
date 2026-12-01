@@ -61,6 +61,51 @@ public class BovedaAppService : AuxiliarContableAppService, IBovedaAppService
         _trabajos = trabajos;
     }
 
+    /// <summary>El que mete a la bóveda los XML de un .zip (el mismo de la descarga del SAT).</summary>
+    public Contabilidad.ImportadorDeCfdi Importador { get; set; } = null!;
+
+    public async Task<ResultadoDelZipDto> SubirZipAsync(Guid organizacionId, IRemoteStreamContent zip)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Subir);
+        if (zip == null)
+        {
+            throw new UserFriendlyException("No llegó ningún archivo.");
+        }
+
+        var bytes = await LectorConTope.LeerAsync(zip.GetStream(), DocumentoConsts.MaxBytes,
+            $"El .zip pesa demasiado (máximo {DocumentoConsts.MaxBytes / (1024 * 1024)} MB): pártelo en dos.");
+        var perfil = await _perfiles.FirstOrDefaultAsync(p => p.OrganizacionId == organizacionId);
+        var rfc = perfil?.Dato(CamposDelPerfil.Rfc)?.Valor?.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(rfc))
+        {
+            throw new UserFriendlyException("Falta el RFC del cliente en su perfil: súbele su constancia fiscal primero.");
+        }
+
+        System.IO.Compression.ZipArchive archivo;
+        try
+        {
+            archivo = new System.IO.Compression.ZipArchive(new System.IO.MemoryStream(bytes), System.IO.Compression.ZipArchiveMode.Read);
+        }
+        catch (System.IO.InvalidDataException)
+        {
+            throw new UserFriendlyException("Ese archivo no es un .zip que se pueda abrir.");
+        }
+
+        using (archivo)
+        {
+            var c = await Importador.AgregarAsync(organizacionId, rfc, archivo, _ => true);
+            return new ResultadoDelZipDto
+            {
+                Nuevas = c.Nuevas,
+                Repetidas = c.Repetidas,
+                Reemplazadas = c.Reemplazadas,
+                NoSonDelCliente = c.Rechazadas,
+                EnMesCerrado = c.EnMesCerrado,
+                Otros = archivo.Entries.Count(e => !e.FullName.EndsWith('/') && !e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)),
+            };
+        }
+    }
+
     public async Task<ResultadoDeSubidaDto> SubirAsync(Guid organizacionId, TipoDeDocumento tipo, IRemoteStreamContent archivo,
         int? anio = null, int? mes = null)
     {
@@ -123,7 +168,9 @@ public class BovedaAppService : AuxiliarContableAppService, IBovedaAppService
         await _periodos.ExigirAbiertoAsync(organizacionId, fecha ?? Clock.Now);
         var (documento, duplicado) = await _gestor.RecibirAsync(organizacionId, tipoReal, nombre, bytes,
             mime => tipoReal == TipoDeDocumento.Cfdi || contabilidadElectronica ? mime == DetectorDeDocumento.Xml : mime != DetectorDeDocumento.Xml,
-            fecha);
+            fecha,
+            // Un Excel solo como control interno, nómina u «otro» (reporte de ventas, lista de raya…).
+            aceptaExcel: tipoReal is TipoDeDocumento.ControlInterno or TipoDeDocumento.Nomina or TipoDeDocumento.Otro);
 
         // Un estado de cuenta sin mes: lo pone en su mes el motor, leyendo su periodo.
         var porFechar = !duplicado && documento.Tipo == TipoDeDocumento.EstadoDeCuenta && documento.FechaDelDocumento == null;

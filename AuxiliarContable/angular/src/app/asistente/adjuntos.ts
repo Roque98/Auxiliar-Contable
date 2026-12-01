@@ -1,12 +1,19 @@
 import { TipoDeDocumento } from '../documentos/tipos';
 
-/** Lo que el chat sabe subir. La constancia va al perfil (se lee y llena datos); lo demás, a la bóveda. */
-export type TipoParaAdjuntar = TipoDeDocumento | 'csf';
+/**
+ * Lo que el chat sabe subir. La constancia va al perfil (se lee y llena datos); un .zip, a la bóveda como facturas (sus
+ * XML); lo demás, a la bóveda con su tipo.
+ */
+export type TipoParaAdjuntar = TipoDeDocumento | 'csf' | 'zip';
 
 export const TIPOS_PARA_ADJUNTAR: { valor: TipoParaAdjuntar; nombre: string }[] = [
   { valor: TipoDeDocumento.Cfdi, nombre: 'Factura (XML)' },
   { valor: TipoDeDocumento.EstadoDeCuenta, nombre: 'Estado de cuenta' },
   { valor: 'csf', nombre: 'Constancia fiscal' },
+  { valor: 'zip', nombre: 'Facturas en .zip' },
+  { valor: TipoDeDocumento.ComprobanteDePago, nombre: 'Comprobante de pago (transferencia)' },
+  { valor: TipoDeDocumento.ControlInterno, nombre: 'Control interno (notas, reportes)' },
+  { valor: TipoDeDocumento.Nomina, nombre: 'Nómina (lista de raya, SUA, IMSS)' },
   { valor: TipoDeDocumento.Ticket, nombre: 'Ticket' },
   { valor: TipoDeDocumento.LeyLocal, nombre: 'Ley o reglamento (PDF)' },
   { valor: TipoDeDocumento.Otro, nombre: 'Otro' },
@@ -15,8 +22,15 @@ export const TIPOS_PARA_ADJUNTAR: { valor: TipoParaAdjuntar; nombre: string }[] 
 /** Adivina qué es un archivo por su extensión y nombre; el usuario lo corrige con un toque. */
 export function tipoProbable(archivo: File): TipoParaAdjuntar {
   const nombre = archivo.name.toLowerCase();
+  if (nombre.endsWith('.zip')) {
+    return 'zip';
+  }
   if (nombre.endsWith('.xml')) {
     return TipoDeDocumento.Cfdi;
+  }
+  // Un Excel es nómina o control interno (la bóveda no acepta Excel de otro tipo).
+  if (nombre.endsWith('.xlsx')) {
+    return NOMINA.test(nombre) ? TipoDeDocumento.Nomina : TipoDeDocumento.ControlInterno;
   }
   if (/constancia|csf|situaci[oó]n.?fiscal/.test(nombre)) {
     return 'csf';
@@ -25,14 +39,26 @@ export function tipoProbable(archivo: File): TipoParaAdjuntar {
   if (!archivo.type.startsWith('image/') && /(^|[^a-z])(ley|leyes|reglamento|bando|gaceta|c[oó]digo)([^a-z]|$)|peri[oó]dico.?oficial/.test(nombre)) {
     return TipoDeDocumento.LeyLocal;
   }
+  if (NOMINA.test(nombre)) {
+    return TipoDeDocumento.Nomina;
+  }
+  // Antes que el banco: «comprobante SPEI BBVA.pdf» es la transferencia, no el estado de cuenta.
+  if (/transferencia|spei|comprobante|voucher|dep[oó]sito/.test(nombre)) {
+    return TipoDeDocumento.ComprobanteDePago;
+  }
   if (/estado|edo|cuenta|banc|bbva|banorte|santander|hsbc|banamex|scotia/.test(nombre)) {
     return TipoDeDocumento.EstadoDeCuenta;
+  }
+  if (/(^|[^a-z])(nota|vale|remisi[oó]n|control|corte|reporte)([^a-z]|$)/.test(nombre)) {
+    return TipoDeDocumento.ControlInterno;
   }
   if (archivo.type.startsWith('image/')) {
     return TipoDeDocumento.Ticket;
   }
   return TipoDeDocumento.EstadoDeCuenta;
 }
+
+const NOMINA = /n[oó]mina|(^|[^a-z])raya([^a-z]|$)|(^|[^a-z])sua([^a-z]|$)|imss|incidencia|c[eé]dula/;
 
 const HABLA_DE_LEY = /(^|[^a-záéíóúñ])(ley|leyes|reglamento|reglamentos|bando|gaceta|c[oó]digo|peri[oó]dico oficial|mis leyes)([^a-záéíóúñ]|$)/;
 
