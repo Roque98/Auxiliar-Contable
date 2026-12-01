@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TipoDeDocumento } from '../documentos/tipos';
-import { pidioUnaLey, tipoAlMandar, tipoProbable } from './adjuntos';
+import { clienteMencionado, pidioUnaLey, tipoAlMandar, tipoProbable } from './adjuntos';
 
 const archivo = (nombre: string, tipo = '') => new File(['x'], nombre, { type: tipo });
 
@@ -66,5 +66,25 @@ describe('tipoAlMandar (lo que dice el mensaje corrige lo que adivinó el nombre
     expect(tipoAlMandar(pdf, TipoDeDocumento.EstadoDeCuenta, true, 'el reglamento', true)).toBe(TipoDeDocumento.EstadoDeCuenta);
     expect(tipoAlMandar(archivo('foto.jpg', 'image/jpeg'), TipoDeDocumento.Ticket, false, 'el reglamento', true)).toBe(TipoDeDocumento.Ticket);
     expect(tipoAlMandar(pdf, TipoDeDocumento.EstadoDeCuenta, false, 'aquí va el de octubre', false)).toBe(TipoDeDocumento.EstadoDeCuenta);
+  });
+});
+
+describe('clienteMencionado', () => {
+  const clientes = [
+    { id: 'a', nombre: 'Luz' },
+    { id: 'b', nombre: 'Abarrotes Luz Norte' },
+    { id: 'c', nombre: 'Panadería Gómez' },
+  ];
+
+  it('toma el cliente que nombra el mensaje más reciente, sin acentos ni mayúsculas', () => {
+    expect(clienteMencionado(['Listo, di de alta a PANADERIA GOMEZ.', 'Abarrotes Luz Norte va al día'], clientes)).toBe('c');
+  });
+
+  it('si nombra a varios, gana el nombre más largo', () => {
+    expect(clienteMencionado(['Revisé Abarrotes Luz Norte'], clientes)).toBe('b');
+  });
+
+  it('sin mención, nadie: la persona lo elige', () => {
+    expect(clienteMencionado(['¿Quién va atrasado?'], clientes)).toBeNull();
   });
 });

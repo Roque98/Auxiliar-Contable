@@ -19,7 +19,7 @@ import { DocumentosService, MESES, NOMBRES_DE_TIPO } from '../documentos/documen
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { Bloque, bloquesDeRespuesta } from './formato';
-import { TIPOS_PARA_ADJUNTAR, TipoParaAdjuntar, pidioUnaLey, tipoAlMandar, tipoProbable } from './adjuntos';
+import { TIPOS_PARA_ADJUNTAR, TipoParaAdjuntar, clienteMencionado, pidioUnaLey, tipoAlMandar, tipoProbable } from './adjuntos';
 import { ArchivoDelAsistenteDto, AsistenteService, CARTERA, ConversacionDto, MAX_TEXTO, MensajeDto, RolDelMensaje } from './asistente.service';
 
 /** Una idea para empezar: el texto que se manda y el icono de la tarjeta. */
@@ -142,7 +142,13 @@ export class AsistenteComponent implements OnInit {
   readonly sugerencias = computed(() =>
     this.esCartera() ? SUGERENCIAS_CARTERA : this.conversacion()?.esDelDespacho ? SUGERENCIAS_DESPACHO : SUGERENCIAS_CLIENTE,
   );
-  readonly puedeAdjuntar = computed(() => !this.esCartera() && !!this.conversacion()?.puedeEditar);
+  /** En la cartera, los clientes a los que el equipo puede mandarles archivos (la constancia, sus facturas…). */
+  readonly clientesParaAdjuntar = computed(() => (this.clientes() ?? []).filter(c => c.id !== CARTERA && c.puedeEditar));
+  /** En la cartera: a qué cliente van los archivos adjuntos. */
+  readonly destino = signal<string | null>(null);
+  readonly puedeAdjuntar = computed(() =>
+    this.esCartera() ? this.esEquipo() && this.clientesParaAdjuntar().length > 0 : !!this.conversacion()?.puedeEditar,
+  );
   readonly subiendo = computed(() => this.adjuntos().some(a => a.estado === 'subiendo'));
   readonly ocupado = computed(() => !!this.pendiente() || this.subiendo());
   readonly clientesFiltrados = computed(() => {
@@ -215,6 +221,7 @@ export class AsistenteComponent implements OnInit {
     this.conversacion.set(null);
     this.pulso.set([]);
     this.adjuntos.set([]);
+    this.destino.set(null);
     this.error.set(null);
     this.router.navigate([], { queryParams: { cliente: id }, replaceUrl: true });
     if (!id) {
@@ -252,11 +259,17 @@ export class AsistenteComponent implements OnInit {
     }
     this.error.set(null);
 
-    if (porSubir.length) {
+    const destino = this.esCartera() ? this.destino() : id;
+    if (porSubir.length && !destino) {
+      this.error.set('Elige de qué cliente son los archivos.');
+      return;
+    }
+
+    if (porSubir.length && destino) {
       const ultima = [...this.mensajes()].reverse().find(m => m.rol === RolDelMensaje.Asistente)?.texto;
       const pidio = pidioUnaLey(ultima);
       this.adjuntos.update(l => l.map(a => (a.estado === 'listo' ? { ...a, tipo: tipoAlMandar(a.archivo, a.tipo, !!a.aMano, limpio, pidio) } : a)));
-      const informe = await this.subirAdjuntos(id);
+      const informe = await this.subirAdjuntos(destino);
       if (!informe) {
         return;
       }
@@ -491,6 +504,11 @@ export class AsistenteComponent implements OnInit {
       rechazados.push(`solo caben ${MAX_ADJUNTOS} archivos por mensaje`);
     }
     this.adjuntos.set(lista.slice(0, MAX_ADJUNTOS));
+    if (this.esCartera() && !this.destino()) {
+      // Del que se viene hablando: el que se acaba de dar de alta o el que se pidió revisar.
+      const textos = [...this.mensajes()].reverse().map(m => m.texto ?? '');
+      this.destino.set(clienteMencionado(textos, this.clientesParaAdjuntar()));
+    }
     this.error.set(rechazados.length ? `No se agregó todo: ${rechazados.join('; ')}.` : null);
     setTimeout(() => this.caja()?.nativeElement.focus());
   }
@@ -540,7 +558,9 @@ export class AsistenteComponent implements OnInit {
       this.error.set('No se pudo subir ningún archivo. Revisa el motivo en cada uno.');
       return null;
     }
-    const encabezado = buenos === 1 ? 'Te acabo de mandar un documento' : `Te acabo de mandar ${buenos} documentos`;
+    const de = this.esCartera() ? this.clientes()?.find(c => c.id === id)?.nombre : null;
+    const cuantos = buenos === 1 ? 'un documento' : `${buenos} documentos`;
+    const encabezado = de ? `Te acabo de mandar ${cuantos} del cliente «${de}»` : `Te acabo de mandar ${cuantos}`;
     return `${encabezado}:\n${renglones.join('\n')}`;
   }
 
