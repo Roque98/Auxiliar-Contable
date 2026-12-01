@@ -221,4 +221,44 @@ public class OperacionesIntegrationTests : ConJerarquiaTestBase
         (await ComoAsync(Usuario, () => _operaciones.GetFacturaAsync(_cliente, sinXml.Id))).ShouldBeNull();
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _operaciones.GetPorSubirAsync(_otroCliente)));
     }
+
+    private Task<OperacionDelClienteDto> TransferenciaAsync(string referencia) =>
+        ComoAsync(Usuario, () => _operaciones.CrearAsync(_cliente, new GuardarOperacionDto
+        {
+            Fecha = Dia, Sentido = SentidoDeOperacion.Salida, Importe = 1160m, Descripcion = "Pago de harina", Contraparte = "Harinas del Norte",
+            Transaccion = new GuardarPataDto { Estado = EstadoDePata.Ligada, Forma = FormaDeTransaccion.Banco, Referencia = referencia },
+        }));
+
+    private Task<ResultadoDeSubidaDto> SubirFacturaAsync(string uuid) =>
+        ComoAsync(Usuario, () => GetRequiredService<IBovedaAppService>().SubirAsync(_cliente, TipoDeDocumento.Cfdi,
+            new RemoteStreamContent(new MemoryStream(Encoding.UTF8.GetBytes(Xml(uuid))), "factura.xml", "application/xml"), Dia.Year, Dia.Month));
+
+    [Fact]
+    public async Task La_factura_que_llega_despues_se_amarra_sola_con_su_unica_transferencia()
+    {
+        var pago = await TransferenciaAsync("SPEI 0001");
+
+        var r = await SubirFacturaAsync(Uuid);
+
+        r.Aviso.ShouldNotBeNull().ShouldStartWith("Se amarró sola con el pago del");
+        var mes = await ComoAsync(Usuario, () => _operaciones.GetListAsync(_cliente, Dia.Year, Dia.Month));
+        var unica = mes.Operaciones.ShouldHaveSingleItem();
+        unica.Id.ShouldBe(pago.Id, "queda la del pago, con la factura que llegó después");
+        unica.Factura.Estado.ShouldBe(EstadoDePata.Ligada);
+        unica.Transaccion.Estado.ShouldBe(EstadoDePata.Ligada);
+    }
+
+    [Fact]
+    public async Task Con_dos_transferencias_iguales_no_se_adivina_se_pregunta()
+    {
+        await TransferenciaAsync("SPEI 0001");
+        await TransferenciaAsync("SPEI 0002");
+
+        var r = await SubirFacturaAsync(Uuid);
+
+        r.Aviso.ShouldNotBeNull().ShouldStartWith("Puede ser del pago del");
+        r.Aviso.ShouldContain(" o del pago del ");
+        var mes = await ComoAsync(Usuario, () => _operaciones.GetListAsync(_cliente, Dia.Year, Dia.Month));
+        mes.Operaciones.Count.ShouldBe(3, "nada se juntó: lo decide la persona");
+    }
 }

@@ -431,6 +431,14 @@ public static class InstruccionesDelAsistente
                 - No supongas el nombre de la persona: el nombre del cliente no es necesariamente el de quien escribe.
                 - La pantalla interpreta solo esto: títulos «## …», listas con guiones o números, **negritas** y tablas markdown.
                   Nada más (sin enlaces markdown, sin código, sin HTML).
+                - Lo que te mandan con el clip llega en el mensaje («Te acabo de mandar…») con lo que pasó con cada archivo:
+                  - «Se amarró sola con el pago…»: dilo en una línea (esa operación ya tiene factura y pago).
+                  - «Puede ser del pago…» o «Puede ser el pago de la factura…»: pregunta cuál es, con fecha, a quién y cuánto.
+                    Cuando lo confirme, busca las dos con buscar_operaciones (falta «pago» o «factura») y júntalas con
+                    amarrar_operaciones. Nunca adivines entre dos.
+                  - Si quedan operaciones sin factura o sin pago (buscar_operaciones con falta), dilo en una línea e invita a
+                    mandar lo que falta o a revisarlas en «Operaciones»: cada operación debe quedar con factura, pago y control.
+                  - No le pidas que espere: lo demás (impuestos, contabilidad, conciliación) se hace solo y se puede salir.
                 - Sí puedes entregar archivos: si te piden algo en Excel, PDF, Word, PowerPoint o CSV, ármalo con generar_archivo
                   con todo el contenido (consulta antes lo que haga falta) y di que el botón para descargarlo quedó abajo. Nunca
                   digas que no puedes generar archivos ni pongas enlaces. Bajo cada respuesta con tabla salen solos botones de Excel

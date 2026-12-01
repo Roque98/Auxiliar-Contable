@@ -61,6 +61,9 @@ public class BovedaAppService : AuxiliarContableAppService, IBovedaAppService
         _trabajos = trabajos;
     }
 
+    /// <summary>Busca la pareja (factura ↔ pago) de lo que se sube.</summary>
+    public ParejaDeLoSubido Pareja { get; set; } = null!;
+
     /// <summary>El que mete a la bóveda los XML de un .zip (el mismo de la descarga del SAT).</summary>
     public Contabilidad.ImportadorDeCfdi Importador { get; set; } = null!;
 
@@ -180,6 +183,19 @@ public class BovedaAppService : AuxiliarContableAppService, IBovedaAppService
         }
 
         var avisoDeLey = clasificacion is { Tipo: "ley" } ? await PasarAMisLeyesAsync(organizacionId, documento, clasificacion) : null;
+        // La factura que llega después de su transferencia (o al revés): se busca su pareja en lo que ya subió.
+        string? pareja = null;
+        if (!duplicado && documento.Tipo is TipoDeDocumento.Cfdi or TipoDeDocumento.ComprobanteDePago)
+        {
+            try
+            {
+                pareja = await Pareja.BuscarAsync(organizacionId, documento);
+            }
+            catch (UserFriendlyException)
+            {
+                // Si no se pudo (dos patas distintas, mes cerrado), la subida vale igual: se amarra en «Operaciones».
+            }
+        }
         var cambioDeTipo = tipoElegido != tipoReal && tipoReal == TipoDeDocumento.EstadoDeCuenta
             ? "Por su contenido es un estado de cuenta: quedó en ese apartado. "
             : "";
@@ -188,7 +204,7 @@ public class BovedaAppService : AuxiliarContableAppService, IBovedaAppService
         {
             Documento = Describir(documento),
             EsDuplicado = duplicado,
-            Aviso = avisoDeLey ?? (tipoReal == TipoDeDocumento.Cfdi && diaDeLaFactura == null && !duplicado
+            Aviso = pareja ?? avisoDeLey ?? (tipoReal == TipoDeDocumento.Cfdi && diaDeLaFactura == null && !duplicado
                 ? "No trae la fecha de una factura (¿es un CFDI?): quedó en el mes que elegiste."
                 : porFechar
                     ? cambioDeTipo + "Se está leyendo de qué periodo es: en un momento se acomoda solo en su mes."
