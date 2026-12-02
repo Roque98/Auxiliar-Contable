@@ -1,5 +1,5 @@
 <header class="cc-cabecera">
-  <h1>Hoja concentrado</h1>
+  <h1>Vistazo rápido</h1>
   <p class="cc-nota">Lo que debes y lo que tienes, de lo más importante a la raíz. Toca cualquier cifra para ver de dónde sale.</p>
 </header>
 
@@ -42,7 +42,7 @@
 }
 
 @if (clienteId()) {
-  <div class="ig-pestanas" role="tablist" aria-label="Hoja concentrado">
+  <div class="ig-pestanas" role="tablist" aria-label="Vistazo rápido">
     @for (p of pestanas; track p.clave) {
       <button type="button" role="tab" class="ig-pestana" [attr.aria-selected]="pestana() === p.clave" (click)="cambiarPestana(p.clave)">
         <i [class]="'bi ' + p.icono" aria-hidden="true"></i> {{ p.nombre }}
@@ -269,10 +269,6 @@
       }
     }
 
-    @case ('mis_leyes') {
-      <app-mis-leyes [organizacionId]="clienteId()!" />
-    }
-
     @case ('ingresos') {
       <div class="cc-sub" role="tablist" aria-label="Ingresos">
         <button type="button" role="tab" class="cc-chip" [attr.aria-selected]="subIngresos() === 'fiscales'" (click)="cambiarSubIngresos('fiscales')">Ingresos fiscales</button>
@@ -489,5 +485,5 @@
     }
   }
 } @else if (clientes()?.length) {
-  <p class="ig-vacio">Elige un cliente para ver su hoja concentrado.</p>
+  <p class="ig-vacio">Elige un cliente para ver su vistazo rápido.</p>
 }

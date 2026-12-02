@@ -125,6 +125,12 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
   },
   {
+    // «Subir ley municipal»: «Mis leyes» del cliente en su propio apartado. El servidor decide qué clientes ve cada quien.
+    path: 'mis-leyes',
+    loadComponent: () => import('./mis-leyes/pagina-mis-leyes.component').then(c => c.PaginaMisLeyesComponent),
+    canActivate: [authGuard],
+  },
+  {
     // Sin permiso: las tesis son públicas; el servidor decide quién puede actualizar la librería.
     path: 'sentencias',
     loadComponent: () => import('./sentencias/sentencias.component').then(c => c.SentenciasComponent),

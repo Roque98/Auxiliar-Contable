@@ -1,4 +1,4 @@
-import { ConfigStateService, RoutesService, eLayoutType } from '@abp/ng.core';
+import { ConfigStateService, PermissionService, RoutesService, eLayoutType } from '@abp/ng.core';
 import { inject, provideAppInitializer } from '@angular/core';
 import { environment } from '../environments/environment';
 import { MiOrganizacionService } from './mi-organizacion/mi-organizacion.service';
@@ -30,6 +30,28 @@ const SISTEMA = '::Menu:Sistema';
  */
 const MODULOS = '::Menu:Modulos';
 
+/**
+ * Cómo ve el menú el cliente, en este orden (lo demás que le toque va después). «Inicio» sigue arriba.
+ * El del auxiliar y el despacho se define aparte.
+ */
+export const ORDEN_DEL_CLIENTE = [
+  '::Menu:MiNegocio',
+  '::Menu:Asistente',
+  '::Menu:MiInformacion',
+  '::Menu:Impuestos',
+  '::Menu:EstadosFinancieros',
+  '::Menu:Concentrado',
+  '::Menu:PerfilFiscal',
+  '::Menu:Credenciales',
+  '::Menu:MisLeyes',
+  '::Menu:Leyes',
+  '::Menu:Sentencias',
+  '::Menu:Ayuda',
+  // No están en la lista del usuario: van al final, en espera de que diga dónde
+  '::Menu:Carpeta',
+  '::Menu:Conciliacion',
+];
+
 export const APP_ROUTE_PROVIDER = [
   provideAppInitializer(() => {
     configureRoutes();
@@ -40,6 +62,7 @@ function configureRoutes() {
   const routes = inject(RoutesService);
   const config = inject(ConfigStateService);
   const miOrganizacion = inject(MiOrganizacionService);
+  const permisos = inject(PermissionService);
 
   // Ni "Vincular Telegram" ni "Foto de perfil" llevan requiredPolicy —cada usuario
   // gestiona LO SUYO, sin permiso de por medio— pero sin policy ABP las muestra siempre,
@@ -67,6 +90,7 @@ function configureRoutes() {
     routes.patch('::Menu:Carpeta', { invisible: anonimo });
     routes.patch('::Menu:Impuestos', { invisible: anonimo });
     routes.patch('::Menu:Leyes', { invisible: anonimo });
+    routes.patch('::Menu:MisLeyes', { invisible: anonimo });
     routes.patch('::Menu:Sentencias', { invisible: anonimo });
     routes.patch('::Menu:Credenciales', { invisible: anonimo });
     // El chat solo si está encendido en el servidor (sin API de Claude se trabaja por pantallas).
@@ -89,6 +113,11 @@ function configureRoutes() {
 
     // «Mi organización», solo a quien pertenece a alguna (los clientes). No hay permiso que
     // lo diga: se pregunta. Para el equipo la lista viene vacía y la entrada no sale.
+    // El orden del menú del cliente (pedido del 2-dic-2026); el del equipo del despacho se queda como está.
+    if (!anonimo && !permisos.getGrantedPolicy('AuxiliarContable.Organizaciones')) {
+      ORDEN_DEL_CLIENTE.forEach((nombre, i) => routes.patch(nombre, { order: 1 + (i + 1) / 100 }));
+    }
+
     routes.patch('::Menu:MiOrganizacion', { invisible: true });
     if (!anonimo) {
       miOrganizacion.getList().subscribe({
@@ -167,6 +196,15 @@ function configureRoutes() {
       invisible: true,
     },
 
+    // «Subir ley municipal»: Mis leyes del cliente (lo que el asistente no conoce). Para todos con sesión (patch de arriba).
+    {
+      path: '/mis-leyes',
+      name: '::Menu:MisLeyes',
+      iconClass: 'bi bi-upload',
+      order: 1.84,
+      layout: eLayoutType.application,
+      invisible: true,
+    },
     // Leyes, reglamentos, RMF y NIF del motor fiscal, sin IA. Para todos con sesión (patch de arriba).
     {
       path: '/leyes',
