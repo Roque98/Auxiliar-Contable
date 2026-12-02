@@ -17,7 +17,8 @@ export class AcercaDelNegocioService {
   private readonly api = { apiName: 'Default' };
 
   get(organizacionId: string): Observable<AcercaDelNegocioDto> {
-    return this.rest.request<void, AcercaDelNegocioDto>({ method: 'GET', url: `${this.base}/${organizacionId}` }, this.api);
+    // ABP: un GetAsync(organizacionId) va sin sufijo y con el id en la consulta (?organizacionId=).
+    return this.rest.request<void, AcercaDelNegocioDto>({ method: 'GET', url: this.base, params: { organizacionId } }, this.api);
   }
 
   guardar(organizacionId: string, texto: string): Observable<AcercaDelNegocioDto> {

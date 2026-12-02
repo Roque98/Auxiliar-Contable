@@ -24,7 +24,8 @@ export class CarpetaService {
   private readonly api = { apiName: 'Default' };
 
   get(organizacionId: string, anio: number, mes: number): Observable<CarpetaDelMesDto> {
-    return this.rest.request<void, CarpetaDelMesDto>({ method: 'GET', url: `${this.base}/${organizacionId}`, params: { anio, mes } }, this.api);
+    // ABP: un GetAsync(organizacionId, …) va sin sufijo y con todo en la consulta.
+    return this.rest.request<void, CarpetaDelMesDto>({ method: 'GET', url: this.base, params: { organizacionId, anio, mes } }, this.api);
   }
 
   pdf(organizacionId: string, anio: number, mes: number): Observable<Blob> {
