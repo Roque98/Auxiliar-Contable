@@ -141,6 +141,12 @@ export class MesaService {
   private readonly base = '/api/app/mesa-de-trabajo';
   private readonly opciones = { apiName: 'Default', skipHandleError: true };
 
+  /** El respaldo del mes: Excel formulado con pólizas, auxiliares y balanza. */
+  respaldo(organizacionId: string, anio: number, mes: number): Observable<Blob> {
+    return this.rest.request<void, Blob>(
+      { method: 'GET', url: `/api/app/respaldo-del-mes/excel/${organizacionId}`, params: { anio, mes }, responseType: 'blob' }, this.opciones);
+  }
+
   delMes(organizacionId: string, anio: number, mes: number): Observable<MesaDelMesDto> {
     return this.rest.request<void, MesaDelMesDto>({ method: 'GET', url: this.base, params: { organizacionId, anio, mes } }, this.opciones);
   }

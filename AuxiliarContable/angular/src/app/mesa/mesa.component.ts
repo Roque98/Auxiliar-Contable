@@ -120,6 +120,7 @@ export class MesaComponent implements OnInit {
     this.cuentaAbierta.set(this.cuentaAbierta() === b.cuenta ? null : b.cuenta);
   }
   readonly generandoXml = signal(false);
+  readonly bajandoRespaldo = signal(false);
   /** Lo que se pegó en el editor de apertura, ya leído. */
   get aperturaLeida(): { saldos: SaldoDeAperturaDto[]; deudores: number; acreedores: number; malos: number } {
     return leerSaldos(this.textoApertura);
@@ -386,6 +387,31 @@ export class MesaComponent implements OnInit {
         this.editandoApertura.set(false);
       },
       error: e => this.error.set(mensajeDeError(e, 'No se pudieron guardar los saldos de apertura.')),
+    });
+  }
+
+  /** Descarga el respaldo del mes en Excel formulado (pólizas → auxiliares → balanza). */
+  descargarRespaldo(): void {
+    const id = this.clienteId();
+    if (!id || this.bajandoRespaldo()) {
+      return;
+    }
+    this.bajandoRespaldo.set(true);
+    this.api.respaldo(id, this.anio, this.mes).subscribe({
+      next: blob => {
+        this.bajandoRespaldo.set(false);
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        const cliente = this.clientes()?.find(c => c.id === id)?.nombre ?? 'cliente';
+        enlace.download = `Respaldo ${cliente} ${this.anio}-${String(this.mes).padStart(2, '0')}.xlsx`;
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      },
+      error: e => {
+        this.bajandoRespaldo.set(false);
+        this.error.set(mensajeDeError(e, 'No se pudo armar el respaldo del mes.'));
+      },
     });
   }
 

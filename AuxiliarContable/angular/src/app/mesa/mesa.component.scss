@@ -265,3 +265,6 @@ h2 {
 // Nómina: celdas de incidencias
 .nm-celda { width: 6rem; text-align: right; }
 .nm-causa { display: inline-block; width: auto; }
+
+/* El respaldo del mes: abajo del mes elegido, sin estorbar */
+.ms-respaldo { align-self: flex-end; }

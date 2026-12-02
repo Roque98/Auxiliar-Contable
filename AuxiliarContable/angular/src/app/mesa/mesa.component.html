@@ -30,6 +30,10 @@
           }
         </select>
       </label>
+      <button type="button" class="btn btn-outline-primary ms-respaldo" [disabled]="bajandoRespaldo()" (click)="descargarRespaldo()"
+        title="Excel formulado: pólizas, auxiliares y balanza de comprobación, ligados con fórmulas">
+        <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> {{ bajandoRespaldo() ? 'Armando el respaldo…' : 'Descargar respaldo del mes (Excel)' }}
+      </button>
     }
   </div>
 </header>
