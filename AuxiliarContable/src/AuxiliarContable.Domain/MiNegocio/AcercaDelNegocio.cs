@@ -12,7 +12,7 @@ namespace AuxiliarContable.MiNegocio;
 /// </summary>
 public class AcercaDelNegocio : AuditedAggregateRoot<Guid>
 {
-    public const int MaxTextoLength = 4000;
+    public const int MaxTextoLength = 8000;
 
     public Guid OrganizacionId { get; protected set; }
 

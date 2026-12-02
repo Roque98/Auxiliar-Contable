@@ -69,6 +69,7 @@ public class AuxiliarContableDbContext :
     public DbSet<MiNegocio.DeclaracionDeRentas> DeclaracionesDeRentas { get; set; }
     public DbSet<MiNegocio.TextoDeNota> TextosDeNotas { get; set; }
     public DbSet<MiNegocio.AcercaDelNegocio> AcercaDeLosNegocios { get; set; }
+    public DbSet<MiNegocio.LoQueCuenta> LoQueCuentan { get; set; }
     public DbSet<MiNegocio.RestriccionesDelPatrimonio> RestriccionesDelPatrimonio { get; set; }
 
     public DbSet<Contabilidad.PartidaPendiente> PartidasPendientes { get; set; }
@@ -410,6 +411,23 @@ public class AuxiliarContableDbContext :
             b.ConfigureByConvention();
             b.Property(x => x.Texto).IsRequired().HasMaxLength(MiNegocio.AcercaDelNegocio.MaxTextoLength);
             b.HasIndex(x => x.OrganizacionId).IsUnique();
+        });
+
+        // AppLoQueCuentan: lo que el cliente cuenta por tema (proveedores, clientes, acreedores, nuevos…) y su revisión.
+        builder.Entity<MiNegocio.LoQueCuenta>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "LoQueCuentan", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Tema).IsRequired().HasMaxLength(MiNegocio.LoQueCuenta.MaxTemaLength);
+            b.Property(x => x.Titulo).IsRequired().HasMaxLength(MiNegocio.LoQueCuenta.MaxTituloLength);
+            b.Property(x => x.Rfc).HasMaxLength(MiNegocio.LoQueCuenta.MaxRfcLength);
+            b.Property(x => x.Texto).IsRequired().HasMaxLength(MiNegocio.LoQueCuenta.MaxTextoLength);
+            b.Property(x => x.Revision).HasMaxLength(MiNegocio.LoQueCuenta.MaxRevisionLength);
+            b.Property(x => x.Clasificacion).HasMaxLength(MiNegocio.LoQueCuenta.MaxClasificacionLength);
+            b.Property(x => x.Cuenta).HasMaxLength(MiNegocio.LoQueCuenta.MaxCuentaLength);
+            b.Property(x => x.ErrorDeRevision).HasMaxLength(MiNegocio.LoQueCuenta.MaxErrorLength);
+            b.HasIndex(x => new { x.OrganizacionId, x.Tema });
+            b.HasIndex(x => x.RevisionPedida);
         });
 
         // AppTextosDeNotas: lo que el despacho escribe en los puntos «por completar» de las notas, por ejercicio.

@@ -9,6 +9,8 @@ import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { AcercaDelNegocioComponent } from '../acerca-del-negocio/acerca-del-negocio.component';
+import { LoQueCuentaComponent } from '../lo-que-cuenta/lo-que-cuenta.component';
+import { TEMAS_DE_PESTANA } from '../lo-que-cuenta/temas';
 import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto, NormaDelBalanceDto, SeccionDelBalanceDto } from './mi-negocio.service';
 
 import { DE_LOS_ESTADOS, DEL_NEGOCIO, Modo, Pestana, encabezadoDe, pestanasDe } from './pestanas';
@@ -33,7 +35,7 @@ type Nivel =
 @Component({
   selector: 'app-mi-negocio',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, AcercaDelNegocioComponent],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, AcercaDelNegocioComponent, LoQueCuentaComponent],
   templateUrl: './mi-negocio.component.html',
   styleUrls: ['./mi-negocio.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +59,8 @@ export class MiNegocioComponent implements OnInit {
 
   readonly modo: Modo = this.ruta.snapshot.data['modo'] === 'negocio' ? 'negocio' : 'estados';
   readonly pestana = signal<Pestana>(this.modo === 'negocio' ? 'platica' : 'balance');
+  /** La pestaña de «Mi negocio» que tiene su propio «Platícame de…» (proveedores, clientes, inventarios, bancos, rentas). */
+  readonly temaDeLaPestana = computed(() => (TEMAS_DE_PESTANA[this.pestana()] ? this.pestana() : null));
   /** Si es no lucrativa (decide qué estados se enseñan); null mientras se pregunta. */
   readonly tipo = signal<TipoDeEntidadDto | null>(null);
   readonly pestanas = computed(() => pestanasDe(this.modo, this.tipo()?.esNoLucrativa ?? null));

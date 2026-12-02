@@ -1,0 +1,130 @@
+<section class="ig-panel lq-panel" [attr.aria-label]="titulo()">
+  <header class="lq-cabeza">
+    <h2 class="lq-titulo"><i class="bi bi-chat-quote" aria-hidden="true"></i> {{ titulo() }}</h2>
+    @if (tema()) {
+      @if (temaFijo(); as t) { <p class="lq-pregunta">{{ t.pregunta }}</p> }
+    } @else {
+      <p class="lq-pregunta">Acreedores, préstamos, socios, vehículos, gastos… lo que quieras que sepamos de tu negocio, clasificado como en tus estados financieros. Si no está en la lista, agrégalo como nuevo.</p>
+    }
+  </header>
+
+  @if (error(); as e) {
+    <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+  }
+
+  @if (datos(); as d) {
+    @if (cosas().length) {
+      <ul class="lq-lista">
+        @for (c of cosas(); track c.id) {
+          <li class="lq-cosa">
+            <div class="lq-cosa-texto">
+              @if (!tema()) { <span class="lq-chip" [class.lq-chip-nuevo]="c.esNueva">{{ c.nombreDelTema }}</span> }
+              <strong>{{ c.titulo }}</strong>
+              @if (c.rfc) { <small class="lq-rfc">{{ c.rfc }}</small> }
+              @if (c.texto) { <p class="lq-dijo">{{ c.texto }}</p> }
+              @switch (c.estadoDeRevision) {
+                @case ('pendiente') {
+                  <p class="lq-revision lq-revision-pendiente"><i class="bi bi-hourglass-split" aria-hidden="true"></i> La estamos revisando para saber qué es y dónde va.</p>
+                }
+                @case ('revisada') {
+                  <div class="lq-revision">
+                    <p><i class="bi bi-check2-circle" aria-hidden="true"></i> <b>{{ c.clasificacion || 'Revisada' }}</b></p>
+                    @if (c.revision) { <p>{{ c.revision }}</p> }
+                  </div>
+                }
+                @case ('sin_revisar') {
+                  <p class="lq-revision lq-revision-pendiente">No pudimos revisarla todavía; el despacho la verá. Si le agregas más detalle, se vuelve a revisar.</p>
+                }
+              }
+            </div>
+            @if (d.puedeEditar) {
+              <div class="lq-cosa-acciones">
+                <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="editar(c)" [attr.aria-label]="'Cambiar ' + c.titulo"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="quitar(c)" [attr.aria-label]="'Quitar ' + c.titulo"><i class="bi bi-trash" aria-hidden="true"></i></button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    } @else if (!borrador()) {
+      <p class="ig-ayuda">{{ d.puedeEditar ? 'Todavía no nos cuentas nada aquí.' : 'El cliente todavía no cuenta nada aquí.' }}</p>
+    }
+
+    @if (borrador(); as b) {
+      <form class="lq-forma" (submit)="$event.preventDefault(); guardar()">
+        <p class="lq-forma-tema"><span class="lq-chip" [class.lq-chip-nuevo]="b.tema.clave === 'nuevo'">{{ b.tema.nombre }}</span>
+          @if (b.tema.pregunta && b.tema.clave !== tema()) { <span class="ig-ayuda">{{ b.tema.pregunta }}</span> }</p>
+        <label class="lq-campo">
+          <span>{{ etiquetaDelTitulo(b.tema) }}</span>
+          <input class="ig-control" maxlength="120" [ngModel]="b.titulo" (ngModelChange)="cambiar('titulo', $event)" name="titulo" required />
+        </label>
+        @if (b.tema.conRfc) {
+          <label class="lq-campo">
+            <span>RFC <small>(si lo sabes)</small></span>
+            <input class="ig-control lq-rfc-campo" maxlength="13" [ngModel]="b.rfc" (ngModelChange)="cambiar('rfc', $event)" name="rfc" autocapitalize="characters" />
+          </label>
+        }
+        <label class="lq-campo">
+          <span>Cuéntanos</span>
+          <textarea class="ig-control lq-texto" rows="4" [maxlength]="d.maxTexto" [ngModel]="b.texto" (ngModelChange)="cambiar('texto', $event)" name="texto"
+            placeholder="Con tus palabras: qué es, cada cuándo, cómo pagas o cobras…"></textarea>
+          <small class="ig-ayuda">{{ b.texto.length }} / {{ d.maxTexto }} · Sin números de cuenta, CLABE ni tarjetas.</small>
+        </label>
+        <div class="lq-acciones">
+          <button type="submit" class="ig-btn ig-btn-principal" [disabled]="guardando() || !b.titulo.trim()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+          <button type="button" class="ig-btn ig-btn-texto" (click)="cancelar()">Cancelar</button>
+        </div>
+      </form>
+    } @else if (d.puedeEditar) {
+      @if (tema()) {
+        @if (temaFijo(); as t) {
+          <button type="button" class="ig-btn ig-btn-secundario lq-agregar" (click)="agregar(t)"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ t.agregar }}</button>
+        }
+      } @else if (!eligiendo()) {
+        <button type="button" class="ig-btn ig-btn-principal lq-agregar" (click)="eligiendo.set(true)"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar más sobre mí</button>
+      } @else {
+        <div class="lq-elegir">
+          <div class="lq-buscar">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input class="ig-control" type="search" placeholder="Buscar: acreedores, préstamo, vehículo, 205…" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" name="buscar" aria-label="Buscar un tema" />
+            <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="eligiendo.set(false); busqueda.set('')" aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          </div>
+          <button type="button" class="lq-nuevo" (click)="agregar(nuevo)">
+            <i class="bi bi-stars" aria-hidden="true"></i>
+            <span><strong>Nuevo</strong><small>¿No está en la lista? Ponle título y cuéntalo; lo revisamos y lo acomodamos.</small></span>
+          </button>
+          @for (g of recomendados(); track g.estado + g.seccion) {
+            <div class="lq-grupo">
+              <p class="lq-grupo-titulo">{{ g.estado }} · <b>{{ g.seccion }}</b></p>
+              <div class="lq-temas">
+                @for (t of g.temas; track t.clave) {
+                  <button type="button" class="lq-tema" (click)="agregar(t)">{{ t.nombre }}</button>
+                }
+              </div>
+            </div>
+          }
+          @if (delCatalogo().length) {
+            <details class="lq-catalogo" [open]="!!busqueda()">
+              <summary>Más cuentas del catálogo del SAT</summary>
+              @for (g of delCatalogo(); track g.seccion) {
+                <div class="lq-grupo">
+                  <p class="lq-grupo-titulo"><b>{{ g.seccion }}</b></p>
+                  <div class="lq-temas">
+                    @for (t of g.temas; track t.clave) {
+                      <button type="button" class="lq-tema lq-tema-cuenta" (click)="agregar(t)">{{ t.nombre }}</button>
+                    }
+                  </div>
+                </div>
+              }
+            </details>
+          }
+          @if (!recomendados().length && !delCatalogo().length) {
+            <p class="ig-ayuda">No encontramos «{{ busqueda() }}». Agrégalo como <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="agregar(nuevo)">nuevo</button>.</p>
+          }
+        </div>
+      }
+    }
+  } @else if (!error()) {
+    <div class="ig-esqueleto lq-esqueleto" aria-hidden="true"></div>
+  }
+</section>

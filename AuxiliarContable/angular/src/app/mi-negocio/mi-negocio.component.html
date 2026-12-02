@@ -91,6 +91,10 @@
     </header>
   }
 
+  @if (modo === 'negocio' && !nivel() && clienteId() && temaDeLaPestana(); as t) {
+    <app-lo-que-cuenta [organizacionId]="clienteId()!" [tema]="t" />
+  }
+
   @if (nivel(); as n) {
    @for (k of [niveles().length]; track k) {
    <div class="mn-pantalla">
@@ -797,6 +801,7 @@
     }
   } @else if (pestana() === 'platica') {
     <app-acerca-del-negocio [organizacionId]="clienteId()!" />
+    <app-lo-que-cuenta [organizacionId]="clienteId()!" />
   } @else if (pestana() === 'precios') {
     <div class="mn-lado" role="group" aria-label="Qué precios">
       <button type="button" class="ig-btn" [class.ig-btn-principal]="lado() === 'compras'" [class.ig-btn-secundario]="lado() !== 'compras'" (click)="cambiarLado('compras')">Lo que compro</button>

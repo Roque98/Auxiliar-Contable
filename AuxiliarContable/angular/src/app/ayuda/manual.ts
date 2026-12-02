@@ -221,9 +221,11 @@ export const SECCIONES: Seccion[] = [
           'En «Platícame de tu negocio» escribe con tus palabras a qué te dedicas, qué vendes, a quién, cómo te pagan, si tienes local o trabajadores y qué planes tienes. Al lado hay ideas para empezar. Pulsa «Guardar».',
           'El asistente lo lee cada vez que le preguntas algo, para que sus consejos le queden a tu negocio y no te pregunte lo que ya contaste. Si en la plática le cuentas algo nuevo de tu negocio, él mismo lo anota aquí y te avisa.',
           'Lo puedes cambiar cuando quieras; si lo borras todo y guardas, el asistente deja de tenerlo. Si escribes que es una asociación o entidad sin fines de lucro, «Estados financieros» te enseña los estados de una no lucrativa.',
-          'Las demás pestañas son de la operación del negocio: «Proveedores», «Clientes», «Precios», «Bancos», «Inventarios» y «Rentas» (abajo se explica cada una).',
+          'Caben hasta 8,000 caracteres. Debajo está «Más sobre mí»: pulsa «Agregar más sobre mí» y elige de qué quieres platicar (acreedores, préstamos, socios, vehículos, servicios, seguros…), clasificado como en tus estados financieros: situación financiera (activo, pasivo, capital) y resultado integral (ingresos, costos y gastos). Usa el buscador o abre «Más cuentas del catálogo del SAT» para cualquier otra cuenta.',
+          'Si no está en la lista, pulsa «Nuevo», ponle un título y cuéntalo. Lo revisamos solos en un momento: abajo te dice qué es, en qué estado financiero y cuenta va y qué documentos se esperan al conciliar. Eso queda en la memoria de tu negocio y el asistente lo usa para responderte más a fondo.',
+          'Las demás pestañas son de la operación del negocio: «Proveedores», «Clientes», «Precios», «Bancos», «Inventarios» y «Rentas» (abajo se explica cada una). Arriba de cada una (menos Precios) está «Platícame de tus proveedores» (o clientes, inventarios, bancos, rentas): pulsa «Agregar proveedor» y escribe su nombre, su RFC si lo sabes y cómo le compras; agrega uno por uno los que quieras. Con el lápiz lo cambias y con el bote lo quitas.',
         ],
-        nota: 'Lo escribe el cliente o el despacho. No pongas contraseñas, tarjetas ni cuentas bancarias.',
+        nota: 'Lo escribe el cliente o el despacho. No pongas contraseñas, tarjetas, CLABE ni números de cuenta: si escribes un número largo, no se guarda.',
       },
       {
         titulo: 'Estados financieros (y las pestañas de Mi negocio)',

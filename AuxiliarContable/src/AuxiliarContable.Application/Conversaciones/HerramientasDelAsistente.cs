@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Encodings.Web;
@@ -369,6 +369,7 @@ public class HerramientasDelAsistente : ITransientDependency
     private readonly Autorizador _autorizador;
     private readonly IRepository<Organizacion, Guid> _organizacionesRepo;
     private readonly IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> _acercaDelNegocio;
+    private readonly IRepository<AuxiliarContable.MiNegocio.LoQueCuenta, Guid> _loQueCuenta;
     private readonly AuxiliarContable.MiNegocio.IAcercaDelNegocioAppService _acercaDelServicio;
     private readonly IAsyncQueryableExecuter _async;
     private readonly AuxiliarContable.MiNegocio.IMiNegocioAppService _negocio;
@@ -389,8 +390,10 @@ public class HerramientasDelAsistente : ITransientDependency
         IAsyncQueryableExecuter ejecutor,
         AuxiliarContable.MiNegocio.IMiNegocioAppService negocio,
         IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> acercaDelNegocio,
-        AuxiliarContable.MiNegocio.IAcercaDelNegocioAppService acercaDelServicio)
+        AuxiliarContable.MiNegocio.IAcercaDelNegocioAppService acercaDelServicio,
+        IRepository<AuxiliarContable.MiNegocio.LoQueCuenta, Guid> loQueCuenta)
     {
+        _loQueCuenta = loQueCuenta;
         _acercaDelServicio = acercaDelServicio;
         _acercaDelNegocio = acercaDelNegocio;
         _negocio = negocio;
@@ -645,7 +648,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 "En una o dos frases claras, en tercera persona («Vende principalmente en Mercado Libre»). No repitas lo que ya está " +
                 "ni guardes contraseñas, tarjetas, cuentas bancarias ni datos de otras personas. Si algo cambió, «reemplazar» con " +
                 "el texto completo corregido.",
-                """{"type":"object","properties":{"agregar":{"type":"string","maxLength":1500},"reemplazar":{"type":"string","maxLength":4000}}}"""));
+                """{"type":"object","properties":{"agregar":{"type":"string","maxLength":1500},"reemplazar":{"type":"string","maxLength":8000}}}"""));
             lista.Add(new(ConfirmarDato,
                 "Marca como correcto un dato que ya está en el perfil SOLO cuando la persona te dijo explícitamente que es correcto.",
                 $$$"""{"type":"object","properties":{"campo":{"type":"string","enum":[{{{claves}}}]}},"required":["campo"]}"""));
@@ -1407,7 +1410,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 CrearCliente => await CrearClienteAsync(uso.Entrada),
                 InvitarPersona => await InvitarAsync(organizacionId, uso.Entrada),
                 ConsultarPerfil => Perfil(await _perfiles.GetAsync(organizacionId),
-                    (await _acercaDelNegocio.FirstOrDefaultAsync(t => t.OrganizacionId == organizacionId))?.Texto),
+                    await MiNegocio.MemoriaDelNegocio.TextoAsync(_acercaDelNegocio, _loQueCuenta, organizacionId)),
                 ResumenDeDocumentos => await ResumenAsync(organizacionId),
                 BuscarDocumentos => await BuscarAsync(organizacionId, uso.Entrada),
                 GuardarDato => await GuardarAsync(organizacionId, uso.Entrada),
