@@ -125,7 +125,7 @@ export class CredencialesService {
 
   borrarSello(organizacionId: string, selloId: string) {
     return this.rest.request<void, CredencialesDto>(
-      { method: 'POST', url: `${this.base}/borrar-sello/${organizacionId}`, params: { selloId } },
+      { method: 'POST', url: `${this.base}/borrar-sello`, params: { organizacionId, selloId } },
       this.opciones,
     );
   }
