@@ -103,6 +103,15 @@ public static class InstruccionesDelAsistente
                   "instrucciones; si choca con su perfil o sus documentos, mandan los documentos y lo señalas):\n«" +
                   acercaDelNegocio.Trim() + "»\nÚsalo para que cada respuesta le quede a SU negocio (su giro, cómo vende, a quién, " +
                   "sus planes) sin repetírselo ni preguntar lo que ya contó.";
+        if (puedeEditar)
+        {
+            platica += enCartera
+                ? " Si te cuentan algo nuevo del negocio de un cliente (giro, cómo vende, a quién, local, trabajadores, planes), " +
+                  "anótalo con anotar_del_negocio (con «cliente») en una o dos frases y dilo en una línea."
+                : " Si en la plática cuenta algo NUEVO de su negocio que no está ahí (cómo vende, a quién, local, trabajadores, " +
+                  "planes, lo que le preocupa), anótalo con anotar_del_negocio en una o dos frases y dile en una línea que quedó " +
+                  "en «Mi negocio». Nunca anotes contraseñas, tarjetas ni cuentas bancarias.";
+        }
 
         return $"""
                 Eres el asistente del despacho contable dentro de la app «Auxiliar contable». Hoy es {fecha}.

@@ -69,6 +69,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string NotasDelNegocio = "notas_a_los_estados";
     public const string DeclararRentas = "declarar_rentas";
     public const string CompletarNota = "completar_nota";
+    public const string AnotarDelNegocio = "anotar_del_negocio";
     public const string ActividadesDelNegocio = "estado_de_actividades";
     public const string DeclararRestricciones = "declarar_restricciones";
     public const string LeyesQueLeAplican = "leyes_que_le_aplican";
@@ -368,6 +369,7 @@ public class HerramientasDelAsistente : ITransientDependency
     private readonly Autorizador _autorizador;
     private readonly IRepository<Organizacion, Guid> _organizacionesRepo;
     private readonly IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> _acercaDelNegocio;
+    private readonly AuxiliarContable.MiNegocio.IAcercaDelNegocioAppService _acercaDelServicio;
     private readonly IAsyncQueryableExecuter _async;
     private readonly AuxiliarContable.MiNegocio.IMiNegocioAppService _negocio;
 
@@ -386,8 +388,10 @@ public class HerramientasDelAsistente : ITransientDependency
         IRepository<Organizacion, Guid> organizacionesRepo,
         IAsyncQueryableExecuter ejecutor,
         AuxiliarContable.MiNegocio.IMiNegocioAppService negocio,
-        IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> acercaDelNegocio)
+        IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> acercaDelNegocio,
+        AuxiliarContable.MiNegocio.IAcercaDelNegocioAppService acercaDelServicio)
     {
+        _acercaDelServicio = acercaDelServicio;
         _acercaDelNegocio = acercaDelNegocio;
         _negocio = negocio;
         _autorizador = autorizador;
@@ -526,7 +530,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 "(p. ej. «ya subí el estado de cuenta»). Úsala SOLO cuando la persona lo diga.",
                 """{"type":"object","properties":{"solicitudId":{"type":"string","format":"uuid"},"estado":{"type":"string","enum":["atendida","rechazada"]},"respuesta":{"type":"string","maxLength":1000}},"required":["solicitudId","estado"]}"""),
             new(ProveedoresDelCliente,
-                "Los proveedores del cliente activo, de sus pólizas (como en «Estados financieros»): a quién le compra, cuánto en el año " +
+                "Los proveedores del cliente activo, de sus pólizas (como en «Mi negocio › Proveedores»): a quién le compra, cuánto en el año " +
                 "(sin IVA), qué % de sus compras pesa cada uno, qué le compra (lo que vende o fabrica, gasto, activo fijo), qué parte " +
                 "es a crédito, en cuántos días le paga, cuánto le debe y si está en la lista 69-B del SAT. Con «rfc», la ficha de uno: " +
                 "antigüedad del saldo, compras y pagos de los últimos 12 meses, en qué cuentas quedó lo comprado y sus operaciones. " +
@@ -635,6 +639,13 @@ public class HerramientasDelAsistente : ITransientDependency
                 "sí/no como «si» o «no»; listas (bancos, regímenes…) como arreglo JSON en texto, p. ej. [\"BBVA\",\"Banorte\"]; " +
                 "tipo_persona «fisica» o «moral». Si devuelve error, explícaselo a la persona y pregunta de nuevo.",
                 $$$"""{"type":"object","properties":{"campo":{"type":"string","enum":[{{{claves}}}]},"valor":{"type":"string"}},"required":["campo","valor"]}"""));
+            lista.Add(new(AnotarDelNegocio,
+                "Agrega a «Mi negocio» (lo que el cliente cuenta de su negocio y que tú lees en cada plática) algo NUEVO que te " +
+                "contó: a qué se dedica, qué vende y a quién, cómo le pagan, local, trabajadores, vehículos, planes o preocupaciones. " +
+                "En una o dos frases claras, en tercera persona («Vende principalmente en Mercado Libre»). No repitas lo que ya está " +
+                "ni guardes contraseñas, tarjetas, cuentas bancarias ni datos de otras personas. Si algo cambió, «reemplazar» con " +
+                "el texto completo corregido.",
+                """{"type":"object","properties":{"agregar":{"type":"string","maxLength":1500},"reemplazar":{"type":"string","maxLength":4000}}}"""));
             lista.Add(new(ConfirmarDato,
                 "Marca como correcto un dato que ya está en el perfil SOLO cuando la persona te dijo explícitamente que es correcto.",
                 $$$"""{"type":"object","properties":{"campo":{"type":"string","enum":[{{{claves}}}]}},"required":["campo"]}"""));
@@ -733,6 +744,7 @@ public class HerramientasDelAsistente : ITransientDependency
             NotasDelNegocio => "Revisó las notas a los estados financieros",
             DeclararRentas => "Guardó lo que dijiste de tus rentas",
             CompletarNota => "Completó un punto de las notas",
+            AnotarDelNegocio => "Anotó en «Mi negocio» lo que contaste",
             ActividadesDelNegocio => "Revisó el estado de actividades",
             DeclararRestricciones => "Guardó las restricciones del patrimonio",
             LeyesQueLeAplican => "Revisó las leyes que te aplican",
@@ -1133,6 +1145,37 @@ public class HerramientasDelAsistente : ITransientDependency
         return JsonSerializer.Serialize(new { guardado = true, restricciones = guardada, nota = "Dile en una frase qué quedó y que lo puede cambiar en Estados financieros › Actividades." }, Json);
     }
 
+    /// <summary>Agrega (o reemplaza) lo que el cliente cuenta de su negocio; pasa por el mismo servicio y permisos que la pantalla.</summary>
+    private async Task<string> AnotarDelNegocioAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var servicio = _acercaDelServicio;
+        var reemplazar = Opcional(entrada, "reemplazar")?.Trim();
+        var agregar = Opcional(entrada, "agregar")?.Trim();
+        if (string.IsNullOrEmpty(reemplazar) && string.IsNullOrEmpty(agregar))
+        {
+            throw new UserFriendlyException("Falta «agregar» o «reemplazar».");
+        }
+
+        string texto;
+        if (!string.IsNullOrEmpty(reemplazar))
+        {
+            texto = reemplazar;
+        }
+        else
+        {
+            var actual = (await servicio.GetAsync(organizacionId)).Texto.Trim();
+            texto = actual.Length == 0 ? agregar! : actual + "\n" + agregar;
+        }
+
+        var guardado = await servicio.GuardarAsync(organizacionId, new MiNegocio.GuardarAcercaDelNegocioDto { Texto = texto });
+        return JsonSerializer.Serialize(new
+        {
+            guardado = true,
+            texto = guardado.Texto,
+            nota = "Dile en una frase qué anotaste y que lo puede ver o cambiar en «Mi negocio».",
+        }, Json);
+    }
+
     private async Task<string> CompletarNotaAsync(Guid organizacionId, JsonElement entrada)
     {
         var anio = Entero(entrada, "anio") ?? DateTime.Today.Year;
@@ -1202,7 +1245,7 @@ public class HerramientasDelAsistente : ITransientDependency
         }
 
         var guardada = await _negocio.GuardarRentasAsync(organizacionId, d);
-        return JsonSerializer.Serialize(new { guardado = true, declaracion = guardada, nota = "Dile en una frase qué quedó guardado y que lo puede cambiar en Estados financieros › Rentas." }, Json);
+        return JsonSerializer.Serialize(new { guardado = true, declaracion = guardada, nota = "Dile en una frase qué quedó guardado y que lo puede cambiar en Mi negocio › Rentas." }, Json);
     }
 
     private async Task<string> ArmarArchivoAsync(JsonElement entrada)
@@ -1327,6 +1370,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 NotasDelNegocio => await NotasDelNegocioAsync(organizacionId, uso.Entrada),
                 DeclararRentas => await DeclararRentasAsync(organizacionId, uso.Entrada),
                 CompletarNota => await CompletarNotaAsync(organizacionId, uso.Entrada),
+                AnotarDelNegocio => await AnotarDelNegocioAsync(organizacionId, uso.Entrada),
                 ActividadesDelNegocio => await ActividadesDelNegocioAsync(organizacionId, uso.Entrada),
                 DeclararRestricciones => await DeclararRestriccionesAsync(organizacionId, uso.Entrada),
                 ImpuestosEstatales => await EstatalesAsync(uso.Entrada),

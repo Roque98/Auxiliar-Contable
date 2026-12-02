@@ -125,6 +125,31 @@ public class AsistenteIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task El_asistente_anota_en_mi_negocio_lo_nuevo_y_si_dice_que_es_sin_fines_de_lucro_cambian_los_estados()
+    {
+        var acerca = GetRequiredService<MiNegocio.IAcercaDelNegocioAppService>();
+        var negocio = GetRequiredService<MiNegocio.IMiNegocioAppService>();
+        await ComoAsync(Usuario, () => acerca.GuardarAsync(_cliente, new MiNegocio.GuardarAcercaDelNegocioDto { Texto = "Damos pan a comedores." }));
+        (await ComoAsync(Usuario, () => negocio.GetTipoDeEntidadAsync(_cliente))).EsNoLucrativa.ShouldBeFalse();
+
+        _modelo.UsarHerramienta(HerramientasDelAsistente.AnotarDelNegocio, new { agregar = "Es una asociación civil sin fines de lucro." });
+        _modelo.Contestar("Anotado en «Mi negocio».");
+        var conversacion = await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("Por cierto, somos A.C. sin fines de lucro")));
+
+        conversacion.Mensajes.Last().Acciones.ShouldContain("Anotó en «Mi negocio» lo que contaste");
+        (await ComoAsync(Usuario, () => acerca.GetAsync(_cliente))).Texto.ShouldBe("Damos pan a comedores.\nEs una asociación civil sin fines de lucro.");
+        var tipo = await ComoAsync(Usuario, () => negocio.GetTipoDeEntidadAsync(_cliente));
+        tipo.EsNoLucrativa.ShouldBeTrue();
+        tipo.Porque.ShouldContain("Mi negocio");
+
+        // El lector no recibe la herramienta.
+        _modelo.Reiniciar();
+        _modelo.Contestar("Va.");
+        await ComoAsync(_lector, () => _asistente.EnviarAsync(_cliente, Mensaje("hola")));
+        _modelo.Solicitudes.Single().Herramientas.Select(h => h.Nombre).ShouldNotContain(HerramientasDelAsistente.AnotarDelNegocio);
+    }
+
+    [Fact]
     public async Task Un_dato_invalido_vuelve_al_modelo_como_error_y_no_se_guarda()
     {
         _modelo.UsarHerramienta(HerramientasDelAsistente.GuardarDato, new { campo = CamposDelPerfil.CodigoPostal, valor = "123" });

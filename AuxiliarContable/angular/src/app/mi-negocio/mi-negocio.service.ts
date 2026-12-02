@@ -530,12 +530,22 @@ export interface PreciosDto {
   avisos: string[];
 }
 
-/** «Mi negocio»: el balance general vivo y la ficha de cada proveedor. */
+/** Si es no lucrativa (NIF B-16) y por qué: decide qué estados financieros se enseñan. */
+export interface TipoDeEntidadDto {
+  esNoLucrativa: boolean;
+  porque: string;
+}
+
+/** «Estados financieros» y «Mi negocio»: el balance general vivo y la ficha de cada proveedor. */
 @Injectable({ providedIn: 'root' })
 export class MiNegocioService {
   private readonly rest = inject(RestService);
   private readonly base = '/api/app/mi-negocio';
   private readonly api = { apiName: 'Default' };
+
+  tipoDeEntidad(organizacionId: string): Observable<TipoDeEntidadDto> {
+    return this.rest.request<void, TipoDeEntidadDto>({ method: 'GET', url: `${this.base}/tipo-de-entidad/${organizacionId}` }, this.api);
+  }
 
   notas(organizacionId: string, anio: number, mes: number): Observable<NotasDto> {
     return this.rest.request<void, NotasDto>({ method: 'GET', url: `${this.base}/notas/${organizacionId}`, params: { anio, mes } }, this.api);

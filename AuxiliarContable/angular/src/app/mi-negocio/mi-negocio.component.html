@@ -1,6 +1,14 @@
 <header class="mn-cabecera">
-  <h1>Estados financieros</h1>
-  <p class="mn-nota">Lo que tienes, lo que debes y lo que es tuyo, de lo más grande a la factura. Toca cualquier renglón para abrirlo.</p>
+  @if (modo === 'negocio') {
+    <h1>Mi negocio</h1>
+    <p class="mn-nota">Cuéntanos de tu negocio y mira a tus proveedores, clientes, precios, bancos, inventarios y rentas. Toca cualquier renglón para abrirlo.</p>
+  } @else {
+    <h1>Estados financieros</h1>
+    <p class="mn-nota">Los estados financieros básicos con sus notas, de lo más grande a la factura. Toca cualquier renglón para abrirlo.</p>
+    @if (tipo(); as t) {
+      <p class="mn-nota">{{ t.esNoLucrativa ? 'Entidad con fines no lucrativos (NIF B-16): situación financiera, actividades y flujos de efectivo.' : 'Entidad lucrativa: situación financiera, resultado integral, cambios en el capital contable y flujos de efectivo.' }} {{ t.porque }}</p>
+    }
+  }
 </header>
 
 <div class="mn-barra">
@@ -19,22 +27,24 @@
       <p class="ig-ayuda">Todavía no perteneces a ningún cliente. Pide al despacho que te invite.</p>
     }
   }
-  <label class="mn-campo">
-    <span>Mes</span>
-    <select class="ig-control" [(ngModel)]="mes" (ngModelChange)="cambiarMes()">
-      @for (m of meses; track m; let i = $index) {
-        <option [ngValue]="i + 1">{{ m }}</option>
-      }
-    </select>
-  </label>
-  <label class="mn-campo">
-    <span>Año</span>
-    <select class="ig-control" [(ngModel)]="anio" (ngModelChange)="cambiarMes()">
-      @for (a of anios; track a) {
-        <option [ngValue]="a">{{ a }}</option>
-      }
-    </select>
-  </label>
+  @if (pestana() !== 'platica') {
+    <label class="mn-campo">
+      <span>Mes</span>
+      <select class="ig-control" [(ngModel)]="mes" (ngModelChange)="cambiarMes()">
+        @for (m of meses; track m; let i = $index) {
+          <option [ngValue]="i + 1">{{ m }}</option>
+        }
+      </select>
+    </label>
+    <label class="mn-campo">
+      <span>Año</span>
+      <select class="ig-control" [(ngModel)]="anio" (ngModelChange)="cambiarMes()">
+        @for (a of anios; track a) {
+          <option [ngValue]="a">{{ a }}</option>
+        }
+      </select>
+    </label>
+  }
 </div>
 
 @if (error(); as e) {
@@ -42,36 +52,16 @@
 }
 
 @if (clienteId()) {
-  <div class="ig-pestanas" role="tablist" aria-label="Estados financieros">
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'balance'" [attr.aria-selected]="pestana() === 'balance'"
-      (click)="cambiarPestana('balance')"><i class="bi bi-diagram-3" aria-hidden="true"></i> Balance general</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'resultados'" [attr.aria-selected]="pestana() === 'resultados'"
-      (click)="cambiarPestana('resultados')"><i class="bi bi-graph-up" aria-hidden="true"></i> Estado de resultados</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'flujos'" [attr.aria-selected]="pestana() === 'flujos'"
-      (click)="cambiarPestana('flujos')"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Flujo de efectivo</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'capital'" [attr.aria-selected]="pestana() === 'capital'"
-      (click)="cambiarPestana('capital')"><i class="bi bi-pie-chart" aria-hidden="true"></i> Cambios en el capital</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'actividades'" [attr.aria-selected]="pestana() === 'actividades'"
-      (click)="cambiarPestana('actividades')"><i class="bi bi-heart" aria-hidden="true"></i> Actividades (no lucrativas)</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'notas'" [attr.aria-selected]="pestana() === 'notas'"
-      (click)="cambiarPestana('notas')"><i class="bi bi-journal-text" aria-hidden="true"></i> Notas</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'bancos'" [attr.aria-selected]="pestana() === 'bancos'"
-      (click)="cambiarPestana('bancos')"><i class="bi bi-bank" aria-hidden="true"></i> Bancos</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'inventarios'" [attr.aria-selected]="pestana() === 'inventarios'"
-      (click)="cambiarPestana('inventarios')"><i class="bi bi-box-seam" aria-hidden="true"></i> Inventarios</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'rentas'" [attr.aria-selected]="pestana() === 'rentas'"
-      (click)="cambiarPestana('rentas')"><i class="bi bi-house-door" aria-hidden="true"></i> Rentas</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'proveedores'" [attr.aria-selected]="pestana() === 'proveedores'"
-      (click)="cambiarPestana('proveedores')"><i class="bi bi-truck" aria-hidden="true"></i> Proveedores</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'clientes'" [attr.aria-selected]="pestana() === 'clientes'"
-      (click)="cambiarPestana('clientes')"><i class="bi bi-people" aria-hidden="true"></i> Clientes</button>
-    <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === 'precios'" [attr.aria-selected]="pestana() === 'precios'"
-      (click)="cambiarPestana('precios')"><i class="bi bi-tags" aria-hidden="true"></i> Precios</button>
+  <div class="ig-pestanas" role="tablist" [attr.aria-label]="modo === 'negocio' ? 'Mi negocio' : 'Estados financieros'">
+    @for (p of pestanas(); track p.clave) {
+      <button type="button" role="tab" class="ig-pestana" [class.ig-pestana-activa]="pestana() === p.clave" [attr.aria-selected]="pestana() === p.clave"
+        (click)="cambiarPestana(p.clave)"><i class="bi {{ p.icono }}" aria-hidden="true"></i> {{ p.etiqueta }}</button>
+    }
   </div>
 
   @if (niveles().length) {
     <nav class="mn-migas" aria-label="Dónde estás">
-      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ pestana() === 'balance' ? 'Balance general' : pestana() === 'resultados' ? 'Estado de resultados' : pestana() === 'flujos' ? 'Flujo de efectivo' : pestana() === 'capital' ? 'Cambios en el capital' : pestana() === 'actividades' ? 'Estado de actividades' : pestana() === 'notas' ? 'Notas' : pestana() === 'bancos' ? 'Bancos' : pestana() === 'inventarios' ? 'Inventarios' : pestana() === 'rentas' ? 'Rentas' : pestana() === 'precios' ? 'Precios' : pestana() === 'clientes' ? 'Clientes' : 'Proveedores' }}</button>
+      <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ etiquetaDe(pestana()) }}</button>
       @for (x of niveles(); track $index; let i = $index, last = $last) {
         <i class="bi bi-chevron-right" aria-hidden="true"></i>
         @if (last) {
@@ -664,6 +654,8 @@
         </ul>
       </section>
     }
+  } @else if (pestana() === 'platica') {
+    <app-acerca-del-negocio [organizacionId]="clienteId()!" />
   } @else if (pestana() === 'precios') {
     <div class="mn-lado" role="group" aria-label="Qué precios">
       <button type="button" class="ig-btn" [class.ig-btn-principal]="lado() === 'compras'" [class.ig-btn-secundario]="lado() !== 'compras'" (click)="cambiarLado('compras')">Lo que compro</button>
