@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -267,9 +267,9 @@ public class CalculadoraDeImpuestos : ITransientDependency
             var ops = r.Revision.Where(x => x.Codigo == "PPD_SIN_COMPLEMENTO" && x.Operacion != null).Select(x => x.Operacion!).ToHashSet();
             foreach (var p in r.Polizas.Where(p => ops.Contains(p.Operacion) && !string.IsNullOrWhiteSpace(p.Uuid) && p.Total is > 0))
             {
-                // Cobro: abona clientes (105); pago: carga proveedores (201).
+                // Cobro: abona clientes (105); pago: carga proveedores (201) o acreedores diversos (205: gastos e inversiones).
                 var cobro = p.Movimientos.Any(x => x.Cuenta.StartsWith("105") && x.Haber > 0);
-                var pago = p.Movimientos.Any(x => x.Cuenta.StartsWith("201") && x.Debe > 0);
+                var pago = p.Movimientos.Any(x => (x.Cuenta.StartsWith("201") || x.Cuenta.StartsWith("205")) && x.Debe > 0);
                 if (!cobro && !pago)
                 {
                     continue;

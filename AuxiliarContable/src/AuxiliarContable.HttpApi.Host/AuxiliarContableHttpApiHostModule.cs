@@ -1,4 +1,4 @@
-using Microsoft.Extensions.DependencyInjection.Extensions;
+﻿using Microsoft.Extensions.DependencyInjection.Extensions;
 using Volo.Abp.Emailing;
 using AuxiliarContable.Documentos;
 using AuxiliarContable.IA.Claude;
@@ -57,6 +57,7 @@ using Volo.Abp.UI.Navigation.Urls;
 using Volo.Abp.Ui.LayoutHooks;
 using Volo.Abp.VirtualFileSystem;
 using AuxiliarContable.HttpApi.Host.Branding;
+using Volo.Abp.SettingManagement;
 using Volo.Abp.Uow;
 using Microsoft.Extensions.Logging;
 using Volo.Abp.AspNetCore.Mvc.UI.Bundling;
@@ -648,6 +649,7 @@ public class AuxiliarContableHttpApiHostModule : AbpModule
         await context.AddBackgroundWorkerAsync<Nomina.RecordatorioRepseWorker>();
 
         await FecharFacturasSinFechaAsync(context.ServiceProvider);
+        await RehacerPorCambioDeCriterioAsync(context.ServiceProvider);
     }
 
     /// <summary>
@@ -678,6 +680,44 @@ public class AuxiliarContableHttpApiHostModule : AbpModule
         catch (Exception ex)
         {
             logger.LogWarning(ex, "No se pudieron fechar las facturas viejas; se intentará en el siguiente arranque.");
+        }
+    }
+
+    /// <summary>El criterio vigente del motor para las pólizas (ver <see cref="Settings.AuxiliarContableSettings.CriterioDeLasPolizas"/>).</summary>
+    public const string CriterioDeLasPolizas = "2026-12-02-sustancia-en-pasivos";
+
+    /// <summary>
+    /// Si el motor cambió de criterio desde el último arranque, todos los meses quedan «por actualizar» y la contabilidad
+    /// al día los rehace (los cerrados se quedan como se cerraron). Una vez por criterio; si falla, en el siguiente arranque.
+    /// </summary>
+    private static async Task RehacerPorCambioDeCriterioAsync(IServiceProvider servicios)
+    {
+        var logger = servicios.GetRequiredService<ILogger<AuxiliarContableHttpApiHostModule>>();
+        try
+        {
+            var ajustes = servicios.GetRequiredService<Volo.Abp.SettingManagement.ISettingManager>();
+            if (await ajustes.GetOrNullGlobalAsync(Settings.AuxiliarContableSettings.CriterioDeLasPolizas) == CriterioDeLasPolizas)
+            {
+                return;
+            }
+
+            using var uow = servicios.GetRequiredService<IUnitOfWorkManager>().Begin(requiresNew: true);
+            var meses = servicios.GetRequiredService<Volo.Abp.Domain.Repositories.IRepository<Contabilidad.ContabilidadDelMes, Guid>>();
+            var ahora = DateTime.UtcNow;
+            var lista = await meses.GetListAsync();
+            foreach (var m in lista)
+            {
+                m.Pedir(ahora);
+            }
+
+            await meses.UpdateManyAsync(lista, autoSave: true);
+            await ajustes.SetGlobalAsync(Settings.AuxiliarContableSettings.CriterioDeLasPolizas, CriterioDeLasPolizas);
+            await uow.CompleteAsync();
+            logger.LogInformation("Criterio de pólizas {Criterio}: {Meses} mes(es) por rehacer.", CriterioDeLasPolizas, lista.Count);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "No se pudieron pedir los meses por el cambio de criterio; se intentará en el siguiente arranque.");
         }
     }
 

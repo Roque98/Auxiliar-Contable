@@ -18,6 +18,7 @@ public class AuxiliarContableSettingDefinitionProvider : SettingDefinitionProvid
         }
 
         context.Add(new SettingDefinition(AuxiliarContableSettings.VersionPermisosSembrados, "0"));
+        context.Add(new SettingDefinition(AuxiliarContableSettings.CriterioDeLasPolizas, "0"));
 
         // Visible para el Angular (decide si enseña el chat). Encendido por defecto para el código
         // y las pruebas; el host lo apaga en appsettings.json mientras no haya API de Claude.
