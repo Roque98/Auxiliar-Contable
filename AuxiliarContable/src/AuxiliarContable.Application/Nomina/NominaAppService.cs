@@ -58,7 +58,7 @@ public class NominaAppService : AuxiliarContableAppService, INominaAppService
 
     public async Task<NominaDelClienteDto> GetDelClienteAsync(Guid organizacionId, int anio)
     {
-        await ExigirEquipoAsync(organizacionId, AccionEnOrganizacion.Ver);
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         var desde = new DateTime(anio, 1, 1);
         var hasta = desde.AddYears(1);
         var ts = await _trabajadores.GetListAsync(t => t.OrganizacionId == organizacionId);
@@ -66,9 +66,12 @@ public class NominaAppService : AuxiliarContableAppService, INominaAppService
         var (patron, falta) = await PatronAsync(organizacionId);
         var nombres = ts.ToDictionary(t => t.Id, t => t.NombreCompleto);
         var ms = await _movimientos.GetListAsync(m => m.OrganizacionId == organizacionId);
+        var equipo = (await _autorizador.QuienMiraAsync()).Equipo;
         return new NominaDelClienteDto
         {
-            PuedeEditar = await PuedeAsync(organizacionId, AccionEnOrganizacion.Subir),
+            // El cliente la consulta; capturar y calcular es del despacho (pedido del 2-dic-2026).
+            DelDespacho = equipo,
+            PuedeEditar = equipo && await PuedeAsync(organizacionId, AccionEnOrganizacion.Subir),
             FaltaEnElPerfil = falta,
             Trabajadores = [.. ts.OrderBy(t => t.FechaBaja != null).ThenBy(t => t.Nombre).Select(Describir)],
             Periodos = [.. ps.OrderByDescending(p => p.Inicio).Select(p => Describir(p, conDetalle: false))],
@@ -187,7 +190,7 @@ public class NominaAppService : AuxiliarContableAppService, INominaAppService
 
     public async Task<RecibosDeNomina> RecibosAsync(Guid organizacionId, Guid periodoId)
     {
-        await ExigirEquipoAsync(organizacionId, AccionEnOrganizacion.Ver);
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         var p = await PeriodoAsync(organizacionId, periodoId);
         if (p.Resultado == null)
         {
@@ -225,7 +228,7 @@ public class NominaAppService : AuxiliarContableAppService, INominaAppService
 
     public async Task<CuotasDelMesDto> CuotasDelMesAsync(Guid organizacionId, int anio, int mes)
     {
-        await ExigirEquipoAsync(organizacionId, AccionEnOrganizacion.Ver);
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         if (mes is < 1 or > 12 || anio is < 2000 or > 2100)
         {
             throw new UserFriendlyException("Mes no válido.");
@@ -356,7 +359,7 @@ public class NominaAppService : AuxiliarContableAppService, INominaAppService
 
     public async Task<PeriodoDeNominaDto> GetPeriodoAsync(Guid organizacionId, Guid periodoId)
     {
-        await ExigirEquipoAsync(organizacionId, AccionEnOrganizacion.Ver);
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         return await DetalleAsync(await PeriodoAsync(organizacionId, periodoId));
     }
 

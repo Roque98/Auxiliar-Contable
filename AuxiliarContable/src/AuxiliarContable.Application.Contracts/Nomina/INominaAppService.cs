@@ -57,6 +57,9 @@ public class NominaDelClienteDto
 {
     public bool PuedeEditar { get; set; }
 
+    /// <summary>Quien mira es del despacho: archivos del IDSE/SUA y REPSE. El cliente solo consulta.</summary>
+    public bool DelDespacho { get; set; }
+
     /// <summary>Lo que falta en el perfil del patrón (registro patronal, prima de riesgo, domicilio).</summary>
     public List<string> FaltaEnElPerfil { get; set; } = [];
 

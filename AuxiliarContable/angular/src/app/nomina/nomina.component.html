@@ -5,7 +5,7 @@
     ISR con subsidio, las cuotas del IMSS, INFONAVIT y FONACOT, el impuesto sobre nóminas, el neto y la póliza.
   </p>
   <div class="ms-barra">
-    @if (clientes(); as lista) {
+    @if (clientes(); as lista) { @if (lista.length > 1) {
       <label class="ms-campo">
         <span>Cliente</span>
         <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
@@ -13,7 +13,7 @@
           @for (c of lista; track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
         </select>
       </label>
-    }
+    } }
     @if (clienteId()) {
       <label class="ms-campo">
         <span>Año</span>
@@ -28,6 +28,10 @@
 @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
 
 @if (nomina(); as n) {
+  @if (!n.delDespacho) {
+    <p class="ms-nota" data-testid="solo-consulta">Tu nómina la captura y la calcula el despacho: aquí consultas a tus trabajadores, cada periodo y sus recibos.
+      Las faltas, horas extra o incapacidades mándaselas por el asistente o por «Mi información».</p>
+  }
   @if (n.faltaEnElPerfil.length) {
     <p class="ms-aviso">Falta en el perfil fiscal del cliente: {{ n.faltaEnElPerfil.join(', ') }}.</p>
   }
@@ -103,7 +107,7 @@
     <div class="ms-cabecera-fila">
       <h2 id="nm-imss"><i class="bi bi-shield-plus" aria-hidden="true"></i> Avisos al IMSS (IDSE)</h2>
       <span class="ms-acciones">
-        @if (pendientes().length) {
+        @if (pendientes().length && n.delDespacho) {
           <button type="button" class="btn btn-outline-primary ms-boton" (click)="archivosIdse()" [disabled]="trabajando()">Descargar archivos del IDSE ({{ pendientes().length }})</button>
         }
         @if (idse() && n.puedeEditar) {
@@ -111,6 +115,7 @@
         }
       </span>
     </div>
+    @if (n.delDespacho) {
     <p class="ms-nota">
       Se registran solos al dar de alta, cambiar el salario o dar de baja. Los archivos llevan el formato del IMSS (168 posiciones, uno por tipo); súbelos en el
       IDSE y marca «Ya los presenté». La causa de la baja que se usa:
@@ -118,6 +123,7 @@
         @for (c of causas; track c[0]) { <option [value]="c[0]">{{ c[0] }} · {{ c[1] }}</option> }
       </select>
     </p>
+    }
     @if (idse(); as r) {
       @for (e of r.errores; track $index) { <p class="ms-aviso">{{ e.nombre }}: falta {{ e.errores.join(', ') }} (no entró al archivo).</p> }
       <p class="ms-nota">@for (a of r.archivos; track a.nombre) { {{ a.nombre }}: {{ a.renglones }} movimientos. }</p>
@@ -150,9 +156,11 @@
           @for (m of meses; track $index) { <option [ngValue]="$index + 1">{{ m }}</option> }
         </select>
         <button type="button" class="btn btn-outline-primary ms-boton" (click)="verCuotas()" [disabled]="trabajando()">Sumar</button>
+        @if (n.delDespacho) {
         <button type="button" class="btn btn-outline-secondary ms-boton" (click)="archivosSua()" [disabled]="trabajando()" data-testid="archivos-sua">
           <i class="bi bi-file-earmark-zip" aria-hidden="true"></i> Archivos para el SUA (.zip)
         </button>
+        }
       </span>
     </div>
     @if (sua(); as s) {
@@ -186,7 +194,7 @@
     }
   </section>
 
-  @if (clienteId(); as cid) { <app-repse [organizacionId]="cid" [trabajadores]="n.trabajadores" /> }
+  @if (clienteId(); as cid) { @if (n.delDespacho) { <app-repse [organizacionId]="cid" [trabajadores]="n.trabajadores" /> } }
 
   <section class="ms-tarjeta" aria-labelledby="nm-periodos" data-testid="periodos">
     <div class="ms-cabecera-fila">

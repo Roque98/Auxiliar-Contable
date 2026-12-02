@@ -46,7 +46,11 @@ public class NominaIntegrationTests : ConJerarquiaTestBase
     [Fact]
     public async Task Trabajadores_periodo_incidencias_y_calculo()
     {
-        await Should.ThrowAsync<AbpAuthorizationException>(() => ComoAsync(Usuario, () => _nomina.GetDelClienteAsync(_cliente, 2026)));
+        // El cliente consulta su nómina, pero capturar y calcular es del despacho.
+        var delCliente = await ComoAsync(Usuario, () => _nomina.GetDelClienteAsync(_cliente, 2026));
+        (delCliente.DelDespacho, delCliente.PuedeEditar).ShouldBe((false, false));
+        await Should.ThrowAsync<AbpAuthorizationException>(() => ComoAsync(Usuario, () => _nomina.DarDeBajaAsync(_cliente, Guid.NewGuid(), null, null)));
+        (await ComoAsync(Administrador, () => _nomina.GetDelClienteAsync(_cliente, 2026))).DelDespacho.ShouldBeTrue();
 
         var vacio = await ComoAsync(Administrador, () => _nomina.GetDelClienteAsync(_cliente, 2026));
         vacio.FaltaEnElPerfil.ShouldContain("registro patronal");
@@ -147,7 +151,7 @@ public class NominaIntegrationTests : ConJerarquiaTestBase
         var enLaContabilidad = _motor.NominaContabilizada.ShouldNotBeNull().ShouldHaveSingleItem();
         enLaContabilidad.Fin.ShouldStartWith("2026-03");
         enLaContabilidad.Trabajadores.ShouldHaveSingleItem().Neto.ShouldBeGreaterThan(0);
-        await Should.ThrowAsync<AbpAuthorizationException>(() => ComoAsync(Usuario, () => _nomina.RecibosAsync(_cliente, p.Id)));
+        (await ComoAsync(Usuario, () => _nomina.RecibosAsync(_cliente, p.Id))).ShouldNotBeNull();
 
         // SUA del mes: el trabajador activo con su crédito, y las faltas e incapacidades del periodo con su folio.
         conCambio.CreditoInfonavitNumero = "14-1234-5678";
