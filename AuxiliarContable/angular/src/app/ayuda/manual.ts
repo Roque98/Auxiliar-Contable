@@ -365,6 +365,18 @@ export const SECCIONES: Seccion[] = [
         nota: 'Es el texto de la ley tal cual, sin interpretación: lo que hay que hacer en tu caso lo decide tu contador.',
       },
       {
+        titulo: 'Leyes por actualizar (despacho)',
+        icono: 'bi-journal-arrow-up',
+        ruta: '/leyes-por-actualizar',
+        permisos: ['AuxiliarContable.Organizaciones'],
+        pasos: [
+          'Abre «Leyes por actualizar»: están las leyes y reglamentos que subieron los clientes (las de nuestra biblioteca no, esas se actualizan solas).',
+          '«Por actualizar»: la ley de ingresos de un año pasado (cada año sale una nueva). «Por revisar»: tiene más de un año; puede estar reformada.',
+          'Consigue la versión nueva, pulsa «Subir la versión nueva» (abre «Subir ley municipal» de ese cliente), súbela y quita la vieja.',
+        ],
+        nota: 'No se bajan solas porque no las encontramos en línea; por eso las subió el cliente.',
+      },
+      {
         titulo: 'Vistazo rápido',
         icono: 'bi-clipboard-data',
         ruta: '/concentrado',
@@ -385,6 +397,7 @@ export const SECCIONES: Seccion[] = [
         ],
         pasos: [
           'Abre «Subir ley municipal» en el menú (o mándasela al asistente por el chat con el clip: él la guarda aquí).',
+          'Cuando el motor termina de leerla, queda guardada para el asistente y el PDF se quita de tus documentos. Si otro cliente ya había subido el mismo documento, te dice que ya la teníamos.',
           'Arriba ves «Leyes y reglamentos que te aplican»: por tu domicilio fiscal y lo que haces (giro, trabajadores, local, inmuebles, vehículos, ventas al gobierno) te decimos qué leyes estatales y qué reglamentos de tu municipio te tocan (licencia de funcionamiento, protección civil, anuncios, uso de suelo, construcción, residuos…), por qué y qué te piden. Las que ya tenemos las agregas con «Usar esta ley», sin subirlas.',
           'Si tu municipio aún no está en la plataforma te lo avisamos: de él solo tenemos lo federal y lo estatal. En cada ley o reglamento que nos falte, «Súbela tú» llena el formulario por ti.',
           'Si tu municipio no tiene un reglamento propio de un tema (por ejemplo, de licencias de funcionamiento), te decimos qué otros reglamentos de tu municipio lo tratan y en qué artículos (el Bando, el de mercados, el de comercio en vía pública…).',

@@ -159,6 +159,12 @@
             @if (l.paginasConOcr) { <span>{{ l.paginasConOcr }} escaneadas (OCR)</span> }
             <span>{{ l.biblioteca ? 'De la biblioteca del despacho' : l.nombreDelArchivo }}</span>
           </div>
+          @if (l.yaLaTeniamos) {
+            <p class="ml-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> Esta ley ya la teníamos: otro cliente subió el mismo documento.</p>
+          }
+          @if (!l.biblioteca && l.lectura === 'Lista' && l.articulos) {
+            <p class="ml-nota"><i class="bi bi-check2-circle" aria-hidden="true"></i> Ya está leída y guardada para el asistente; el PDF se quitó de tus documentos.</p>
+          }
           @if (l.resumen) { <p class="ml-nota">{{ l.resumen }}</p> }
           @if (l.noEncontrado.length) {
             <p class="ml-nota"><strong>No viene en esta ley:</strong> {{ l.noEncontrado.join(', ') }}. Si te aplica, sube la ley que lo regula.</p>

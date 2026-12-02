@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Services;
@@ -38,6 +38,13 @@ public interface ILeyesDelClienteAppService : IApplicationService
     /// <summary>Usa una ley que ya tenemos del estado del cliente (sin subir el PDF): entra a «Mis leyes» y se analiza igual.
     /// <paramref name="ley"/> es la clave del catálogo (salud, proteccion_civil…).</summary>
     Task<LeyDelClienteDto> UsarDeLaBibliotecaAsync(Guid organizacionId, string ley);
+
+    /// <summary>
+    /// Solo el despacho: las leyes que subieron los clientes (no las de la biblioteca) y cuáles hay que actualizar a mano
+    /// (la ley de ingresos de un año pasado, o con más de un año sin revisar). Se actualizan subiendo la versión nueva en
+    /// «Subir ley municipal» del cliente y quitando la vieja.
+    /// </summary>
+    Task<List<LeyPorActualizarDto>> GetPorActualizarAsync();
 }
 
 public class LeyesQueTeAplicanDto
@@ -158,6 +165,23 @@ public class MisLeyesDto
     public bool EnCurso { get; set; }
 }
 
+public class LeyPorActualizarDto
+{
+    public Guid Id { get; set; }
+    public Guid OrganizacionId { get; set; }
+    public string Cliente { get; set; } = "";
+    public string Ambito { get; set; } = "";
+    public string? Estado { get; set; }
+    public string? Municipio { get; set; }
+    public string Nombre { get; set; } = "";
+    public DateTime Subida { get; set; }
+
+    /// <summary>por_actualizar (seguro cambió), revisar (puede haber cambiado) o al_dia.</summary>
+    public string Situacion { get; set; } = "";
+
+    public string Motivo { get; set; } = "";
+}
+
 public class LeyDelClienteDto
 {
     public Guid Id { get; set; }
@@ -189,6 +213,9 @@ public class LeyDelClienteDto
 
     /// <summary>Si salió de las leyes que ya tenemos del estado («MOR/salud») y no la subió el cliente.</summary>
     public string? Biblioteca { get; set; }
+
+    /// <summary>Otro cliente ya había subido esta misma ley (el mismo PDF): ya la teníamos.</summary>
+    public bool YaLaTeniamos { get; set; }
 }
 
 public class HallazgoDeLeyDto

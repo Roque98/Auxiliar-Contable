@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -41,8 +42,10 @@ public class LeyesDelClienteAppService : AuxiliarContableAppService, ILeyesDelCl
 
     public LeyesDelClienteAppService(IRepository<LeyDelCliente, Guid> leyes, IRepository<HallazgoDeLey, Guid> hallazgos,
         IRepository<PreguntaSobreLeyes, Guid> preguntas, IRepository<PerfilFiscal, Guid> perfiles, GestorDeDocumentos gestor,
-        Autorizador autorizador, IMotorFiscal motor, ProcesadorDeLeyesDelCliente procesador)
+        Autorizador autorizador, IMotorFiscal motor, ProcesadorDeLeyesDelCliente procesador,
+        IRepository<Organizaciones.Organizacion, Guid> organizaciones)
     {
+        _organizaciones = organizaciones;
         _leyes = leyes;
         _hallazgos = hallazgos;
         _preguntas = preguntas;
@@ -51,6 +54,58 @@ public class LeyesDelClienteAppService : AuxiliarContableAppService, ILeyesDelCl
         _autorizador = autorizador;
         _motor = motor;
         _procesador = procesador;
+    }
+
+    private readonly IRepository<Organizaciones.Organizacion, Guid> _organizaciones;
+
+    public async Task<List<LeyPorActualizarDto>> GetPorActualizarAsync()
+    {
+        if (!(await _autorizador.QuienMiraAsync()).Equipo)
+        {
+            throw new Volo.Abp.Authorization.AbpAuthorizationException("Las leyes por actualizar son del despacho.");
+        }
+
+        var leyes = await AsyncExecuter.ToListAsync((await _leyes.GetQueryableAsync()).Where(x => x.Biblioteca == null));
+        var ids = leyes.Select(l => l.OrganizacionId).Distinct().ToList();
+        var nombres = (await AsyncExecuter.ToListAsync((await _organizaciones.GetQueryableAsync()).Where(o => ids.Contains(o.Id))))
+            .ToDictionary(o => o.Id, o => o.Nombre);
+        var hoy = Clock.Now.ToUniversalTime();
+        return leyes.Select(l =>
+            {
+                var nombre = l.Titulo ?? l.Materia ?? l.NombreDelArchivo;
+                var (situacion, motivo) = SituacionDeLaLey(nombre, l.CreationTime, hoy);
+                return new LeyPorActualizarDto
+                {
+                    Id = l.Id, OrganizacionId = l.OrganizacionId, Cliente = nombres.GetValueOrDefault(l.OrganizacionId, "—"),
+                    Ambito = l.Ambito == AmbitoDeLey.Municipal ? "municipal" : "estatal", Estado = l.Estado, Municipio = l.Municipio,
+                    Nombre = nombre, Subida = l.CreationTime, Situacion = situacion, Motivo = motivo,
+                };
+            })
+            .OrderBy(x => x.Situacion switch { "por_actualizar" => 0, "revisar" => 1, _ => 2 }).ThenBy(x => x.Cliente).ToList();
+    }
+
+    /// <summary>
+    /// Si una ley subida por el cliente ya pudo cambiar: la de ingresos es de un solo año (si su título dice un año
+    /// pasado, ya hay otra); cualquier otra, si tiene más de un año, puede estar reformada. No se baja sola: no la
+    /// tenemos en la biblioteca por algo, así que se actualiza a mano.
+    /// </summary>
+    public static (string Situacion, string Motivo) SituacionDeLaLey(string nombre, DateTime subida, DateTime hoy)
+    {
+        var texto = nombre.ToUpperInvariant();
+        var anios = System.Text.RegularExpressions.Regex.Matches(texto, @"\b(20\d{2})\b").Select(m => int.Parse(m.Value, CultureInfo.InvariantCulture)).ToList();
+        if (texto.Contains("INGRESOS") && anios.Count > 0 && anios.Max() < hoy.Year)
+        {
+            return ("por_actualizar", $"Es la ley de ingresos de {anios.Max()}: cada año se publica una nueva (la de {hoy.Year}).");
+        }
+
+        if (texto.Contains("INGRESOS") && anios.Count == 0 && subida.Year < hoy.Year)
+        {
+            return ("por_actualizar", $"Es una ley de ingresos subida en {subida.Year}: cada año se publica una nueva.");
+        }
+
+        return (hoy - subida).TotalDays > 365
+            ? ("revisar", $"Se subió hace más de un año ({subida:dd/MM/yyyy}): revisa si la reformaron.")
+            : ("al_dia", "Subida hace menos de un año.");
     }
 
     public async Task<MisLeyesDto> GetMisLeyesAsync(Guid organizacionId)
@@ -64,11 +119,15 @@ public class LeyesDelClienteAppService : AuxiliarContableAppService, ILeyesDelCl
             .Where(x => x.OrganizacionId == organizacionId).OrderByDescending(x => x.CreationTime).Take(30));
         var perfil = await _perfiles.FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId);
         var nombres = leyes.ToDictionary(l => l.Id, l => l.Titulo ?? l.Materia ?? l.NombreDelArchivo);
+        // ¿Otro cliente ya había subido el mismo PDF? (las leyes son públicas: solo se dice que ya la teníamos)
+        var shas = leyes.Where(l => l.Biblioteca == null).Select(l => l.Sha256).ToList();
+        var deOtros = shas.Count == 0 ? [] : (await AsyncExecuter.ToListAsync((await _leyes.GetQueryableAsync())
+            .Where(x => x.OrganizacionId != organizacionId && shas.Contains(x.Sha256)).Select(x => x.Sha256))).ToHashSet();
         return new MisLeyesDto
         {
             EsDelDespacho = (await _autorizador.QuienMiraAsync()).Equipo,
             EstadoDelCliente = IsnPorEstado.Buscar(perfil?.Dato(CamposDelPerfil.DomicilioFiscal)?.Valor)?.Clave,
-            Leyes = [.. leyes.Select(Dto)],
+            Leyes = [.. leyes.Select(l => { var d = Dto(l); d.YaLaTeniamos = deOtros.Contains(l.Sha256); return d; })],
             Hallazgos = [.. hallazgos.Where(h => nombres.ContainsKey(h.LeyId)).Select(h => Dto(h, nombres[h.LeyId]))],
             Preguntas = [.. preguntas.Select(Dto)],
             EnCurso = leyes.Any(l => l.Lectura is LecturaDeLey.Pendiente or LecturaDeLey.Leyendo
