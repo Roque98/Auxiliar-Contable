@@ -134,9 +134,9 @@ export const SECCIONES: Seccion[] = [
         titulo: 'La cartera del despacho',
         icono: 'bi-grid-3x3-gap',
         ruta: '/cartera',
-        permisos: ['AuxiliarContable.Organizaciones'],
+        permisos: ['AuxiliarContable.Organizaciones && AbpIdentity.Roles'],
         texto: [
-          'Cartera muestra a todos los clientes del mes con un semáforo: urgente (sin RFC o sin estado de cuenta del mes), atención o al día.',
+          'Solo la ve el despacho; el auxiliar llega a cada cliente desde la Mesa de trabajo. Cartera muestra a todos los clientes del mes con un semáforo: urgente (sin RFC o sin estado de cuenta del mes), atención o al día.',
           'Cada tarjeta dice qué falta y lleva directo a su conciliación, documentos o perfil.',
           'El Owner ve además las métricas del despacho. Las flechas cambian de mes.',
         ],
