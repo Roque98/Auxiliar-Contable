@@ -73,12 +73,12 @@ export const ORDEN_DEL_EQUIPO = [
   '::Menu:PerfilFiscal',
   '::Menu:Credenciales',
   '::Menu:MisLeyes',
+  '::Menu:LeyesPorActualizar',
   '::Menu:Leyes',
   '::Menu:Sentencias',
-  '::Menu:Ayuda',
-  // No están en la lista del usuario: van al final, en espera de que diga dónde
-  '::Menu:LeyesPorActualizar',
   '::Menu:CoberturaMunicipal',
+  '::Menu:Ayuda',
+  // No está en la lista del usuario: va al final, en espera de que diga qué hacer con ella
   '::Menu:Normativa',
 ];
 
