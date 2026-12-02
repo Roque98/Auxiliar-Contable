@@ -397,30 +397,6 @@
           }
         </section>
       }
-      <div class="mn-secciones">
-        @for (s of b.secciones; track s.clave) {
-          <section class="ig-panel mn-seccion">
-            <button type="button" class="mn-seccion-titulo" (click)="abrirSeccion(s.clave)">
-              <span>{{ s.nombre }}</span><span class="ig-cifra">{{ s.total | currency: 'MXN' : 'symbol-narrow' }}</span>
-              <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-            @for (g of s.grupos; track g.nombre) {
-              <h3 class="mn-subtitulo-chico mn-grupo">{{ g.nombre }} <span class="ig-cifra">{{ g.total | currency: 'MXN' : 'symbol-narrow' }}</span></h3>
-              <ul class="mn-tarjetas">
-                @for (x of g.normas; track x.clave) {
-                  <li><button type="button" class="mn-tarjeta-app" (click)="abrirNorma(x, g.nombre)">
-                    <span class="mn-tarjeta-texto">
-                      @if (x.clave !== 'otras') { <span class="mn-chip-nif">NIF {{ x.clave }}</span> }
-                      <strong>{{ x.nombre }}</strong></span>
-                    <span class="mn-tarjeta-cifra"><span class="ig-cifra">{{ x.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
-                      @if (b.hayAnterior) { <small>antes {{ x.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
-                    <i class="bi bi-chevron-right mn-flecha" aria-hidden="true"></i>
-                  </button></li>
-                }
-              </ul>
-            }
-          </section>
-        }
-      </div>
     }
   } @else if (pestana() === 'notas') {
     @if (notas(); as n) {
@@ -537,40 +513,6 @@
     }
   } @else if (pestana() === 'actividades') {
     @if (actividades(); as a) {
-      <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen del estado de actividades">
-        <div><p class="mn-etiqueta">Patrimonio al inicio</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="a.patrimonioAlInicio < 0">{{ a.patrimonioAlInicio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <div><p class="mn-etiqueta">Cambio neto</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="a.cambioNetoTotal < 0">{{ a.cambioNetoTotal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
-          <small>{{ a.cambioNetoTotal < 0 ? 'disminución' : 'incremento' }} en el patrimonio@if (a.hayAnterior) {; antes {{ a.cambioNetoTotalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}}</small></div>
-        <div><p class="mn-etiqueta">Patrimonio al final</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="a.patrimonioAlFinal < 0">{{ a.patrimonioAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
-          <small>el del balance: {{ a.patrimonioDelBalance | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
-      </section>
-      <p class="mn-nota">De {{ nombreDelMes(+a.desde.slice(5)) }} a {{ nombreDelMes(a.mes) }} {{ a.anio }}. Para asociaciones y fundaciones (personas morales con fines no lucrativos): en lugar del estado de resultados y del de cambios en el capital, la NIF B-16 pide este estado. Muestra los ingresos (los donativos aparte), los gastos y cuánto cambió cada tipo de patrimonio según las restricciones de los donantes. Toca un renglón para ver sus pólizas.@if (a.hayAnterior) { «Antes» es {{ a.anterior }}.}</p>
-      @for (x of a.avisos; track x) {
-        <div class="ig-alerta ig-alerta-aviso" role="status">{{ x }}</div>
-      }
-      <div class="mn-chips">
-        @for (x of ['A', 'B-16', 'E-2']; track x) {
-          @if (a.fichas[x]; as fi) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: fi }"></ng-container> }
-        }
-      </div>
-      @if (!restringiendo()) {
-        <p><button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="restringir()"><i class="bi bi-pencil" aria-hidden="true"></i> Restricciones de los donantes y gastos de programas</button></p>
-      } @else {
-        <section class="ig-panel mn-seccion" aria-label="Restricciones del patrimonio">
-          <p class="mn-nota">El catálogo del SAT no distingue el patrimonio restringido: dime qué cuentas lo son. Puedes poner la cuenta completa o el inicio (302.04 abarca 302.04.01, 302.04.02…), separadas por coma.</p>
-          <label class="mn-campo">Restringido temporalmente (el donante fijó un plazo o un propósito)
-            <input class="ig-control" [(ngModel)]="restr.temporales" placeholder="302.04, 401.31.02" /></label>
-          <label class="mn-campo">Restringido permanentemente (no se puede gastar nunca, p. ej. un fondo)
-            <input class="ig-control" [(ngModel)]="restr.permanentes" placeholder="302.05" /></label>
-          <label class="mn-campo">Gastos de servicios por programas (lo demás se toma como actividades de apoyo)
-            <input class="ig-control" [(ngModel)]="restr.deProgramas" placeholder="601, 604" /></label>
-          <label class="mn-campo">¿Algo más que aclarar?<textarea class="ig-control" rows="2" maxlength="500" [(ngModel)]="restr.nota"></textarea></label>
-          <div class="mn-barra">
-            <button type="button" class="ig-btn ig-btn-principal" [disabled]="guardando()" (click)="guardarRestricciones()">Guardar</button>
-            <button type="button" class="ig-btn ig-btn-texto" (click)="restringiendo.set(false)">Cancelar</button>
-          </div>
-        </section>
-      }
       @for (s of a.secciones; track s.clave) {
         <section class="ig-panel mn-seccion" [attr.aria-label]="s.nombre">
           <h3 class="mn-subtitulo">{{ s.nombre }}</h3>
@@ -606,26 +548,38 @@
           </ul>
         </section>
       }
+      <div class="mn-al-pie">
+      @if (a.hayAnterior) { <p class="mn-nota">«Antes» es {{ a.anterior }}.</p> }
+      @for (x of a.avisos; track x) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ x }}</div>
+      }
+      <div class="mn-chips">
+        @for (x of ['A', 'B-16', 'E-2']; track x) {
+          @if (a.fichas[x]; as fi) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: fi }"></ng-container> }
+        }
+      </div>
+      @if (!restringiendo()) {
+        <p><button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="restringir()"><i class="bi bi-pencil" aria-hidden="true"></i> Restricciones de los donantes y gastos de programas</button></p>
+      } @else {
+        <section class="ig-panel mn-seccion" aria-label="Restricciones del patrimonio">
+          <p class="mn-nota">El catálogo del SAT no distingue el patrimonio restringido: dime qué cuentas lo son. Puedes poner la cuenta completa o el inicio (302.04 abarca 302.04.01, 302.04.02…), separadas por coma.</p>
+          <label class="mn-campo">Restringido temporalmente (el donante fijó un plazo o un propósito)
+            <input class="ig-control" [(ngModel)]="restr.temporales" placeholder="302.04, 401.31.02" /></label>
+          <label class="mn-campo">Restringido permanentemente (no se puede gastar nunca, p. ej. un fondo)
+            <input class="ig-control" [(ngModel)]="restr.permanentes" placeholder="302.05" /></label>
+          <label class="mn-campo">Gastos de servicios por programas (lo demás se toma como actividades de apoyo)
+            <input class="ig-control" [(ngModel)]="restr.deProgramas" placeholder="601, 604" /></label>
+          <label class="mn-campo">¿Algo más que aclarar?<textarea class="ig-control" rows="2" maxlength="500" [(ngModel)]="restr.nota"></textarea></label>
+          <div class="mn-barra">
+            <button type="button" class="ig-btn ig-btn-principal" [disabled]="guardando()" (click)="guardarRestricciones()">Guardar</button>
+            <button type="button" class="ig-btn ig-btn-texto" (click)="restringiendo.set(false)">Cancelar</button>
+          </div>
+        </section>
+      }
+      </div>
     }
   } @else if (pestana() === 'capital') {
     @if (capital(); as k) {
-      <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen de los cambios en el capital">
-        <div><p class="mn-etiqueta">Capital al inicio</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="k.capitalAlInicio < 0">{{ k.capitalAlInicio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <div><p class="mn-etiqueta">Movimientos de los dueños</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="k.movimientosDePropietarios < 0">{{ k.movimientosDePropietarios | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
-          <small>aportaciones, reembolsos y dividendos</small></div>
-        <div><p class="mn-etiqueta">Resultado integral</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="k.resultadoIntegral < 0">{{ k.resultadoIntegral | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <div><p class="mn-etiqueta">Capital al final</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="k.capitalAlFinal < 0">{{ k.capitalAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
-          <small>el del balance: {{ k.capitalDelBalance | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
-      </section>
-      <p class="mn-nota">De {{ nombreDelMes(+k.desde.slice(5)) }} a {{ nombreDelMes(k.mes) }} {{ k.anio }}. Explica, rubro por rubro, cómo pasó tu capital de lo que había al inicio a lo que hay al cierre (NIF B-4): lo que aportaron o se llevaron los dueños, las reservas y el resultado. Toca un renglón para verlo por rubro y sus pólizas.</p>
-      @for (a of k.avisos; track a) {
-        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
-      }
-      <div class="mn-chips">
-        @for (x of ['A', 'B-4', 'C-11']; track x) {
-          @if (k.fichas[x]; as fi) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: fi }"></ng-container> }
-        }
-      </div>
       <section class="ig-panel mn-seccion">
         <ul class="mn-lista">
           @for (r of k.renglones; track r.clave) {
@@ -659,6 +613,16 @@
           }
         </ul>
       </section>
+      <div class="mn-al-pie">
+      @for (a of k.avisos; track a) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+      }
+      <div class="mn-chips">
+        @for (x of ['A', 'B-4', 'C-11']; track x) {
+          @if (k.fichas[x]; as fi) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: fi }"></ng-container> }
+        }
+      </div>
+      </div>
       <section class="ig-panel mn-seccion">
         <h3 class="mn-subtitulo">Por rubro del capital</h3>
         <div class="ig-tabla-caja">
@@ -683,23 +647,6 @@
     }
   } @else if (pestana() === 'flujos') {
     @if (flujos(); as f) {
-      <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen del flujo de efectivo">
-        <div><p class="mn-etiqueta">Efectivo al inicio</p><p class="mn-cifra ig-cifra">{{ f.efectivoAlInicio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <div><p class="mn-etiqueta">Generó la operación</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="f.operacion < 0">{{ f.operacion | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <div><p class="mn-etiqueta">{{ f.incrementoNeto < 0 ? 'Disminución neta' : 'Incremento neto' }}</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="f.incrementoNeto < 0">{{ f.incrementoNeto | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
-          <small>en {{ nombreDelMes(f.mes) }}: {{ f.incrementoDelMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
-        <div><p class="mn-etiqueta">Efectivo al final</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="f.efectivoAlFinal < 0">{{ f.efectivoAlFinal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-      </section>
-      <p class="mn-nota">De {{ nombreDelMes(+f.desde.slice(5)) }} a {{ nombreDelMes(f.mes) }} {{ f.anio }}. Efectivo: caja y bancos (NIF C-1). Sale de tus pólizas por el método directo (NIF B-2): lo que entró y salió, por actividad; abajo, la conciliación del método indirecto desde la utilidad.
-        @if (f.hayAnterior) { En {{ f.anterior }} («antes»): incremento neto {{ f.incrementoNetoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} y efectivo al final {{ f.efectivoAlFinalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}. }</p>
-      @for (a of f.avisos; track a) {
-        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
-      }
-      <div class="mn-chips">
-        @for (k of ['A', 'B-2', 'C-1']; track k) {
-          @if (f.fichas[k]; as fi) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: fi }"></ng-container> }
-        }
-      </div>
       <section class="ig-panel mn-seccion">
         <ul class="mn-lista">
           <li><div class="mn-fila mn-fila-fija mn-nivel"><span class="mn-quien">Efectivo y equivalentes al principio del periodo</span>
@@ -747,6 +694,17 @@
             <span class="ig-cifra" [class.mn-alerta]="f.efectivoAlFinal < 0">{{ f.efectivoAlFinal | currency: 'MXN' : 'symbol-narrow' }}</span></div></li>
         </ul>
       </section>
+      <div class="mn-al-pie">
+      @if (f.hayAnterior) { <p class="mn-nota">«Antes» es {{ f.anterior }}.</p> }
+      @for (a of f.avisos; track a) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+      }
+      <div class="mn-chips">
+        @for (k of ['A', 'B-2', 'C-1']; track k) {
+          @if (f.fichas[k]; as fi) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: fi }"></ng-container> }
+        }
+      </div>
+      </div>
       <section class="ig-panel mn-seccion">
         <h3 class="mn-subtitulo">Método indirecto: de la utilidad al efectivo de operación</h3>
         <p class="mn-nota">Por qué la utilidad no es lo mismo que el dinero: lo que vendiste y no te han pagado, lo que tienes en inventario, lo que debes a proveedores, la depreciación (que no es salida de efectivo) y los intereses (que van en financiamiento).</p>
@@ -762,27 +720,6 @@
     }
   } @else if (pestana() === 'resultados') {
     @if (resultados(); as e) {
-      <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen del estado de resultados">
-        <div><p class="mn-etiqueta">Ventas netas</p><p class="mn-cifra ig-cifra">{{ e.ventasNetas | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <div><p class="mn-etiqueta">Utilidad bruta</p><p class="mn-cifra ig-cifra">{{ e.utilidadBruta | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <div><p class="mn-etiqueta">Utilidad neta</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="e.utilidadNeta < 0">{{ e.utilidadNeta | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
-          @if (e.margenNeto !== null && e.margenNeto !== undefined) { <small>{{ e.margenNeto | number: '1.1-1' }} % de tus ventas</small> }</div>
-        <div><p class="mn-etiqueta">Utilidad neta de {{ nombreDelMes(e.mes) }}</p><p class="mn-cifra ig-cifra" [class.mn-alerta]="e.utilidadNetaDelMes < 0">{{ e.utilidadNetaDelMes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-      </section>
-      <p class="mn-nota">De enero a {{ nombreDelMes(e.mes) }} {{ e.anio }} (acumulado) y solo {{ nombreDelMes(e.mes) }}. La utilidad neta acumulada es el «resultado del ejercicio» del capital en el balance.@if (e.hayAnterior) { «Antes» es {{ e.anterior }}. }</p>
-      @for (a of e.avisos; track a) {
-        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
-      }
-      <p class="mn-nota">Cuentas de {{ e.catalogo === 'propio' ? 'tu catálogo «' + e.catalogoArchivo + '»' : 'el catálogo genérico del SAT (código agrupador)' }}.
-        Estructura de la NIF B-3 vigente, con los costos y gastos por función: cada renglón se abre en las NIF de sus cuentas (D-1 ingresos, C-4 costo, D-3 PTU, C-6 depreciación, D-4 impuestos…).
-        La NIF B-3 nueva, por categorías de operación, inversión y financiamiento, rige desde 2028.</p>
-      <div class="mn-chips">
-        @if (e.fichas['A']; as f) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: f }"></ng-container> }
-        @if (e.fichas['B-3']; as f) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: f }"></ng-container> }
-        @for (k of e.porActividad; track k) {
-          @if (e.fichas[k]; as f) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: f }"></ng-container> }
-        }
-      </div>
       <section class="ig-panel mn-seccion">
         <ul class="mn-lista">
           @for (r of e.renglones; track r.clave) {
@@ -836,6 +773,22 @@
           }
         </ul>
       </section>
+      <div class="mn-al-pie">
+      @if (e.hayAnterior) { <p class="mn-nota">«Antes» es {{ e.anterior }}.</p> }
+      @for (a of e.avisos; track a) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
+      }
+      <p class="mn-nota">Cuentas de {{ e.catalogo === 'propio' ? 'tu catálogo «' + e.catalogoArchivo + '»' : 'el catálogo genérico del SAT (código agrupador)' }}.
+        Estructura de la NIF B-3 vigente, con los costos y gastos por función: cada renglón se abre en las NIF de sus cuentas (D-1 ingresos, C-4 costo, D-3 PTU, C-6 depreciación, D-4 impuestos…).
+        La NIF B-3 nueva, por categorías de operación, inversión y financiamiento, rige desde 2028.</p>
+      <div class="mn-chips">
+        @if (e.fichas['A']; as f) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: f }"></ng-container> }
+        @if (e.fichas['B-3']; as f) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: f }"></ng-container> }
+        @for (k of e.porActividad; track k) {
+          @if (e.fichas[k]; as f) { <ng-container *ngTemplateOutlet="chipNif; context: { $implicit: f }"></ng-container> }
+        }
+      </div>
+      </div>
     }
   } @else if (pestana() === 'platica') {
     <app-acerca-del-negocio [organizacionId]="clienteId()!" />
