@@ -1,6 +1,6 @@
 import { ConfigStateService, PermissionService } from '@abp/ng.core';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CarteraService, SemaforoDeCliente } from '../cartera/cartera.service';
 import { DocumentosService, MESES } from '../documentos/documentos.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
@@ -24,8 +24,8 @@ interface Atajo {
 }
 
 /**
- * La portada. Con el chat encendido, la portada ES el chat (se va a /asistente con los mismos
- * parámetros). Apagado, se trabaja por pantallas: saludo, las cifras del mes (las mismas del chat)
+ * La portada, siempre (ya no salta al chat ni a la hoja concentrado): saludo, las cifras del mes
+ * (las mismas del chat)
  * y atajos a cada pantalla según el rol. Sin guardia a propósito: sin sesión el layout pinta su
  * propia portada y esta ruta no se monta.
  */
@@ -44,7 +44,6 @@ export class InicioComponent implements OnInit {
   private readonly boveda = inject(DocumentosService);
   private readonly cartera = inject(CarteraService);
   private readonly ruta = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly chat = chatEncendido();
 
   readonly esEquipo = this.permisos.getGrantedPolicy('AuxiliarContable.Organizaciones');
@@ -55,9 +54,14 @@ export class InicioComponent implements OnInit {
     const c = this.cliente();
     const deCliente = c ? { cliente: c.id } : undefined;
     const leyes: Atajo = { icono: 'bi-journal-text', titulo: 'Consultar leyes', texto: 'LISR, IVA, CFF, Miscelánea y NIF, con su cita.', ruta: '/leyes' };
+    const asistente: Atajo[] = this.chat()
+      ? [{ icono: 'bi-stars', titulo: 'Asistente', texto: 'Pregúntale lo que sea de tu contabilidad e impuestos.', ruta: '/asistente', params: deCliente }]
+      : [];
     if (this.esEquipo) {
       return [
-        { icono: 'bi-clipboard-data', titulo: 'Vistazo rápido', texto: 'Lo que debe cada cliente de cada impuesto, hasta la factura.', ruta: '/concentrado' },
+        ...asistente,
+        { icono: 'bi-stars', titulo: 'Mesa de trabajo', texto: 'El mes de cada cliente: pólizas, impuestos, DIOT y su respaldo.', ruta: '/mesa' },
+        { icono: 'bi-clipboard-data', titulo: 'Vistazo rápido', texto: 'Lo que tiene y lo que debe cada cliente, resumido.', ruta: '/concentrado' },
         { icono: 'bi-grid-3x3-gap', titulo: 'Cartera', texto: 'Todos los clientes del mes con su semáforo.', ruta: '/cartera' },
         { icono: 'bi-arrow-left-right', titulo: 'Cierre del mes', texto: 'Conciliar, aclarar lo que no tiene factura y cerrar.', ruta: '/conciliacion' },
         { icono: 'bi-folder2-open', titulo: 'Mi información', texto: 'Facturas, dinero y control interno de cada cliente, amarrados por operación.', ruta: '/mi-informacion' },
@@ -66,11 +70,17 @@ export class InicioComponent implements OnInit {
         { icono: 'bi-bank', titulo: 'Sentencias', texto: 'Cómo resuelven el TFJA y la SCJN, y qué hacer.', ruta: '/sentencias' },
       ];
     }
+    // En el orden del menú del cliente
     return [
+      { icono: 'bi-shop', titulo: 'Mi negocio', texto: 'Cuéntanos de tu negocio, tus proveedores y clientes.', ruta: '/mi-negocio', params: deCliente },
+      ...asistente,
       { icono: 'bi-folder2-open', titulo: 'Mi información', texto: 'Sube tus facturas, estados de cuenta y tickets, y amárralos por operación.', ruta: '/mi-informacion', params: deCliente },
+      { icono: 'bi-cash-coin', titulo: 'Impuestos por pagar', texto: 'Cada impuesto del mes con su cálculo, hasta la factura.', ruta: '/impuestos', params: deCliente },
+      { icono: 'bi-diagram-3', titulo: 'Estados financieros', texto: 'Tu situación financiera y resultados, con sus notas.', ruta: '/estados-financieros', params: deCliente },
+      { icono: 'bi-folder2-open', titulo: 'Carpeta del mes', texto: 'Tu carpeta registrador para imprimir.', ruta: '/carpeta', params: deCliente },
+      { icono: 'bi-clipboard-data', titulo: 'Vistazo rápido', texto: 'Lo que tienes y lo que debes, resumido.', ruta: '/concentrado', params: deCliente },
       { icono: 'bi-person-lines-fill', titulo: 'Perfil fiscal', texto: 'Sube tu constancia y revisa tus datos.', ruta: '/perfil-fiscal', params: deCliente },
-      { icono: 'bi-arrow-left-right', titulo: 'Cierre del mes', texto: 'Cómo va tu mes y lo que el despacho te pregunta.', ruta: '/conciliacion', params: deCliente },
-      { icono: 'bi-building', titulo: 'Mi organización', texto: 'Quién de tu empresa tiene acceso.', ruta: '/mi-organizacion' },
+      { icono: 'bi-shield-lock', titulo: 'Contraseñas', texto: 'Tu e.firma, sellos y CIEC, con su caducidad.', ruta: '/credenciales', params: deCliente },
       leyes,
       { icono: 'bi-question-circle', titulo: 'Ayuda', texto: 'Cómo se usa cada pantalla.', ruta: '/ayuda' },
     ];
@@ -85,15 +95,7 @@ export class InicioComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    // El cliente entra directo a su hoja concentrado: lo primero que ve es cuánto debe (pedido 21-nov-2026).
-    if (!this.esEquipo) {
-      void this.router.navigate(['/concentrado'], { queryParams: this.ruta.snapshot.queryParams, replaceUrl: true });
-      return;
-    }
-    if (this.chat()) {
-      void this.router.navigate(['/asistente'], { queryParams: this.ruta.snapshot.queryParams, replaceUrl: true });
-      return;
-    }
+    // «Inicio» es siempre su portada (pedido del 2-dic-2026): antes llevaba al asistente o a la hoja concentrado.
     if (this.esEquipo) {
       this.cifrasDelDespacho();
     } else {
