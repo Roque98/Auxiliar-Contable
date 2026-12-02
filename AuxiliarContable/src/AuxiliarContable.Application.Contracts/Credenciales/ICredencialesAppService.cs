@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Threading.Tasks;
@@ -38,6 +38,52 @@ public interface ICredencialesAppService : IApplicationService
     Task PonerNipAsync(PonerNipDto input);
 
     Task<List<UsoDeCredencialDto>> GetBitacoraAsync(Guid organizacionId);
+
+    /// <summary>Agrega un sello digital (CSD): comprueba que la contraseña abre la llave y que es de ese certificado.</summary>
+    Task<CredencialesDto> GuardarSelloAsync(Guid organizacionId, GuardarSelloDto input);
+
+    Task<CredencialesDto> BorrarSelloAsync(Guid organizacionId, Guid selloId);
+
+    /// <summary>El titular (o el despacho) da o quita el acceso a las contraseñas a una persona invitada del cliente.</summary>
+    Task<CredencialesDto> CambiarAccesoAsync(Guid organizacionId, CambiarAccesoDto input);
+}
+
+public class SelloDto
+{
+    public Guid Id { get; set; }
+    public string Nombre { get; set; } = "";
+    public string? Rfc { get; set; }
+    public string? NumeroDeCertificado { get; set; }
+    public DateTime VigenteDesdeUtc { get; set; }
+    public DateTime VigenteHastaUtc { get; set; }
+
+    /// <summary>Negativo si ya venció.</summary>
+    public int DiasParaVencer { get; set; }
+
+    public bool PorVencer { get; set; }
+    public DateTime ActualizadoUtc { get; set; }
+}
+
+public class GuardarSelloDto : GuardarEfirmaDto
+{
+    [Required]
+    [StringLength(60, MinimumLength = 1)]
+    public string Nombre { get; set; } = "";
+}
+
+/// <summary>Una persona invitada del cliente y si tiene acceso a las contraseñas.</summary>
+public class PersonaConAccesoDto
+{
+    public Guid UsuarioId { get; set; }
+    public string Nombre { get; set; } = "";
+    public bool Titular { get; set; }
+    public bool Acceso { get; set; }
+}
+
+public class CambiarAccesoDto
+{
+    public Guid UsuarioId { get; set; }
+    public bool Acceso { get; set; }
 }
 
 public class CredencialesDto
@@ -54,6 +100,14 @@ public class CredencialesDto
 
     /// <summary>Quien pregunta ya tiene NIP (si no, la pantalla le ofrece ponerlo).</summary>
     public bool TieneNip { get; set; }
+
+    /// <summary>Quien pregunta puede ver contraseñas y bajar llaves (con su NIP): el despacho, el titular o alguien a quien el titular dio acceso.</summary>
+    public bool PuedeAbrir { get; set; }
+
+    public List<SelloDto> Sellos { get; set; } = [];
+
+    /// <summary>Para el titular y el despacho: las personas del cliente y quién tiene acceso.</summary>
+    public List<PersonaConAccesoDto> Personas { get; set; } = [];
 }
 
 public class EfirmaDto
@@ -125,6 +179,9 @@ public class GuardarCiecDto
 public class RevelarCredencialDto : VerificacionDto
 {
     public TipoDeCredencial Tipo { get; set; }
+
+    /// <summary>Con <see cref="TipoDeCredencial.Sello"/>: cuál.</summary>
+    public Guid? SelloId { get; set; }
 }
 
 public class DescargarCredencialDto : VerificacionDto
@@ -133,6 +190,9 @@ public class DescargarCredencialDto : VerificacionDto
     [Required]
     [RegularExpression("^(cer|key)$")]
     public string Archivo { get; set; } = "";
+
+    /// <summary>Si es de un sello digital (si no, de la e.firma).</summary>
+    public Guid? SelloId { get; set; }
 }
 
 public class ContrasenaReveladaDto

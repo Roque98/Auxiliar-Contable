@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -190,22 +190,66 @@ public class CredencialesIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
-    public async Task Quien_solo_ve_al_cliente_ve_la_vigencia_pero_no_las_contrasenas_y_lo_ajeno_no_existe()
+    public async Task Solo_entra_quien_el_titular_autoriza_con_su_propio_NIP_y_lo_ajeno_no_existe()
     {
         await ComoAsync(Usuario, () => _credenciales.GuardarEfirmaAsync(_cliente, Guardar(Efirma())));
         await PonerNipAsync(_lector);
 
-        var vista = await ComoAsync(_lector, () => _credenciales.GetAsync(_cliente));
-        vista.Efirma.ShouldNotBeNull();
-        vista.PuedeAdministrar.ShouldBeFalse();
+        // Invitada sin acceso: ni siquiera ve qué hay
+        await Should.ThrowAsync<UserFriendlyException>(() => ComoAsync(_lector, () => _credenciales.GetAsync(_cliente)));
         await Should.ThrowAsync<UserFriendlyException>(() =>
             ComoAsync(_lector, () => _credenciales.RevelarAsync(_cliente, new RevelarCredencialDto { Tipo = TipoDeCredencial.Efirma, Nip = "4821" })));
+
+        // El titular ve a su gente y le da acceso
+        var delTitular = await ComoAsync(Usuario, () => _credenciales.GetAsync(_cliente));
+        delTitular.Personas.ShouldContain(p => p.UsuarioId == Usuario.Id && p.Titular && p.Acceso);
+        delTitular.Personas.ShouldContain(p => p.UsuarioId == _lector.Id && !p.Acceso);
+        await ComoAsync(Usuario, () => _credenciales.CambiarAccesoAsync(_cliente, new CambiarAccesoDto { UsuarioId = _lector.Id, Acceso = true }));
+
+        // Con acceso: ve, revela con SU NIP y baja la llave; no guarda, no borra ni da acceso
+        var vista = await ComoAsync(_lector, () => _credenciales.GetAsync(_cliente));
+        (vista.PuedeAbrir, vista.PuedeAdministrar, vista.Personas.Count).ShouldBe((true, false, 0));
+        (await ComoAsync(_lector, () => _credenciales.RevelarAsync(_cliente, new RevelarCredencialDto { Tipo = TipoDeCredencial.Efirma, Nip = "4821" })))
+            .Contrasena.ShouldBe(Contrasena);
+        await Should.ThrowAsync<UserFriendlyException>(() => ComoAsync(_lector, () => _credenciales.GuardarEfirmaAsync(_cliente, Guardar(Efirma()))));
         await Should.ThrowAsync<UserFriendlyException>(() =>
-            ComoAsync(_lector, () => _credenciales.DescargarAsync(_cliente, new DescargarCredencialDto { Archivo = "cer" })));
+            ComoAsync(_lector, () => _credenciales.CambiarAccesoAsync(_cliente, new CambiarAccesoDto { UsuarioId = _lector.Id, Acceso = true })));
+
+        // Se lo quitan y vuelve a no entrar; al titular no se le puede quitar
+        await ComoAsync(Usuario, () => _credenciales.CambiarAccesoAsync(_cliente, new CambiarAccesoDto { UsuarioId = _lector.Id, Acceso = false }));
+        await Should.ThrowAsync<UserFriendlyException>(() => ComoAsync(_lector, () => _credenciales.GetAsync(_cliente)));
         await Should.ThrowAsync<UserFriendlyException>(() =>
-            ComoAsync(_lector, () => _credenciales.GuardarEfirmaAsync(_cliente, Guardar(Efirma()))));
+            ComoAsync(Usuario, () => _credenciales.CambiarAccesoAsync(_cliente, new CambiarAccesoDto { UsuarioId = Usuario.Id, Acceso = false })));
 
         await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _credenciales.GetAsync(_otroCliente)));
+    }
+
+    [Fact]
+    public async Task Los_sellos_digitales_se_comprueban_dicen_su_caducidad_y_piden_NIP()
+    {
+        var (cer, key) = Efirma(diasDeVigencia: 20);
+        var dto = new GuardarSelloDto
+        {
+            Nombre = "Matriz", CerBase64 = Convert.ToBase64String(cer), KeyBase64 = Convert.ToBase64String(key), Contrasena = Contrasena, Consentimiento = true,
+        };
+        await Should.ThrowAsync<UserFriendlyException>(() =>
+            ComoAsync(Usuario, () => _credenciales.GuardarSelloAsync(_cliente, new GuardarSelloDto { Nombre = "Mal", CerBase64 = dto.CerBase64, KeyBase64 = dto.KeyBase64, Contrasena = "otra", Consentimiento = true })));
+        var r = await ComoAsync(Usuario, () => _credenciales.GuardarSelloAsync(_cliente, dto));
+        var sello = r.Sellos.ShouldHaveSingleItem();
+        (sello.Nombre, sello.Rfc, sello.PorVencer).ShouldBe(("Matriz", Rfc, true));
+        sello.DiasParaVencer.ShouldBeInRange(18, 19);
+
+        await Should.ThrowAsync<UserFriendlyException>(() =>
+            ComoAsync(Usuario, () => _credenciales.RevelarAsync(_cliente, new RevelarCredencialDto { Tipo = TipoDeCredencial.Sello, SelloId = sello.Id })));
+        await PonerNipAsync(Usuario);
+        (await ComoAsync(Usuario, () => _credenciales.RevelarAsync(_cliente, new RevelarCredencialDto { Tipo = TipoDeCredencial.Sello, SelloId = sello.Id, Nip = "4821" })))
+            .Contrasena.ShouldBe(Contrasena);
+        var llave = await ComoAsync(Usuario, () => _credenciales.DescargarAsync(_cliente, new DescargarCredencialDto { Archivo = "key", SelloId = sello.Id, Nip = "4821" }));
+        Convert.FromBase64String(llave.ContenidoBase64).ShouldBe(key);
+        llave.Nombre.ShouldStartWith("CSD_");
+
+        (await ComoAsync(Usuario, () => _credenciales.BorrarSelloAsync(_cliente, sello.Id))).Sellos.ShouldBeEmpty();
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => _credenciales.BorrarSelloAsync(_otroCliente, sello.Id)));
     }
 
     [Fact]

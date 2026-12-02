@@ -68,7 +68,7 @@
         <div><dt>Número de certificado</dt><dd class="cr-mono">{{ e.numeroDeCertificado ?? '—' }}</dd></div>
         <div><dt>Vigente</dt><dd>del {{ e.vigenteDesdeUtc | date: 'd MMM yyyy' }} al <strong>{{ e.vigenteHastaUtc | date: 'd MMM yyyy' }}</strong></dd></div>
       </dl>
-      @if (d.puedeAdministrar) {
+      @if (d.puedeAbrir) {
         @if (reveladas()[Tipo.Efirma]; as r) {
           <p class="cr-revelada">
             <span class="cr-mono">{{ r }}</span>
@@ -85,7 +85,7 @@
           <button type="button" class="btn btn-outline-secondary" (click)="descargarKey()"><i class="bi bi-download" aria-hidden="true"></i> Bajar .key</button>
         </div>
       } @else {
-        <p class="cr-nota">Ver la contraseña o bajar los archivos lo hace el administrador de tu organización o el despacho.</p>
+        <p class="cr-nota">Ver la contraseña o bajar los archivos lo hace el titular del cliente, quien él autorice o el despacho.</p>
       }
     } @else {
       <p class="cr-nota">Sin e.firma guardada.</p>
@@ -119,6 +119,74 @@
     }
   </section>
 
+  <!-- Sellos digitales (CSD) -->
+  <section class="cr-tarjeta" aria-labelledby="cr-sellos">
+    <header class="cr-tarjeta-cabecera">
+      <h2 id="cr-sellos"><i class="bi bi-patch-check" aria-hidden="true"></i> Sellos digitales (CSD) para facturar</h2>
+    </header>
+    @for (sl of d.sellos; track sl.id) {
+      <div class="cr-sello">
+        <header class="cr-tarjeta-cabecera">
+          <strong>{{ sl.nombre }}</strong>
+          <span [class]="'ig-etiqueta ' + (sl.diasParaVencer < 0 ? 'ig-etiqueta-error' : sl.porVencer ? 'ig-etiqueta-alerta' : 'ig-etiqueta-exito')">
+            {{ sl.diasParaVencer < 0 ? 'Vencido' : sl.porVencer ? 'Vence en ' + sl.diasParaVencer + ' días' : 'Vigente' }}
+          </span>
+        </header>
+        <dl class="cr-datos">
+          <div><dt>RFC</dt><dd>{{ sl.rfc ?? '—' }}</dd></div>
+          <div><dt>Número de certificado</dt><dd class="cr-mono">{{ sl.numeroDeCertificado ?? '—' }}</dd></div>
+          <div><dt>Caduca</dt><dd>del {{ sl.vigenteDesdeUtc | date: 'd MMM yyyy' }} al <strong>{{ sl.vigenteHastaUtc | date: 'd MMM yyyy' }}</strong></dd></div>
+        </dl>
+        @if (reveladas()[clave(Tipo.Sello, sl.id)]; as r) {
+          <p class="cr-revelada">
+            <span class="cr-mono">{{ r }}</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="copiar(r)">Copiar</button>
+            <small>Se oculta en un minuto.</small>
+          </p>
+        }
+        <div class="cr-botones">
+          <button type="button" class="btn btn-outline-secondary" (click)="verContrasena(Tipo.Sello, sl.id)">
+            <i class="bi" [class.bi-eye]="!reveladas()[clave(Tipo.Sello, sl.id)]" [class.bi-eye-slash]="reveladas()[clave(Tipo.Sello, sl.id)]" aria-hidden="true"></i>
+            {{ reveladas()[clave(Tipo.Sello, sl.id)] ? 'Ocultar contraseña' : 'Ver contraseña' }}
+          </button>
+          <button type="button" class="btn btn-outline-secondary" (click)="descargarCer(sl.id)"><i class="bi bi-download" aria-hidden="true"></i> Bajar .cer</button>
+          <button type="button" class="btn btn-outline-secondary" (click)="descargarKey(sl.id)"><i class="bi bi-download" aria-hidden="true"></i> Bajar .key</button>
+          @if (d.puedeAdministrar) {
+            <button type="button" class="btn btn-link cr-peligro" (click)="borrarSello(sl.id)">Borrar</button>
+          }
+        </div>
+      </div>
+    } @empty {
+      <p class="cr-nota">Sin sellos guardados.</p>
+    }
+    @if (d.puedeAdministrar) {
+      <div class="cr-botones">
+        <button type="button" class="btn btn-link" (click)="abrir('sello')">Agregar un sello</button>
+      </div>
+      @if (editando() === 'sello') {
+        <form class="cr-formulario" (ngSubmit)="guardarSello()">
+          <label class="cr-campo"><span>Nombre (Matriz, Sucursal Centro, sistema de facturación…)</span>
+            <input class="ig-control" name="nombreSello" [(ngModel)]="nombreSello" maxlength="60" /></label>
+          <label class="cr-campo"><span>Certificado del sello (.cer)</span>
+            <input class="ig-control" type="file" accept=".cer" (change)="elegirArchivo($event, 'cer')" /></label>
+          <label class="cr-campo"><span>Llave privada del sello (.key)</span>
+            <input class="ig-control" type="file" accept=".key" (change)="elegirArchivo($event, 'key')" /></label>
+          <label class="cr-campo"><span>Contraseña de la llave</span>
+            <input class="ig-control" type="password" name="contrasenaSello" [(ngModel)]="contrasenaEfirma" autocomplete="off" /></label>
+          @if (!d.consentimientoUtc) {
+            <label class="cr-consentimiento">
+              <input type="checkbox" name="consentimientoSello" [(ngModel)]="consentimiento" />
+              El cliente autorizó por escrito (contrato o carta) que el despacho resguarde y use sus credenciales para su contabilidad y trámites.
+            </label>
+          }
+          <button type="submit" class="btn btn-primary" [disabled]="ocupado() || !nombreSello.trim() || !cer || !key || !contrasenaEfirma || (!d.consentimientoUtc && !consentimiento)">
+            Comprobar y guardar
+          </button>
+        </form>
+      }
+    }
+  </section>
+
   <!-- CIEC -->
   <section class="cr-tarjeta" aria-labelledby="cr-ciec">
     <header class="cr-tarjeta-cabecera">
@@ -129,7 +197,7 @@
         <div><dt>RFC</dt><dd>{{ c.rfc }}</dd></div>
         <div><dt>Actualizada</dt><dd>{{ c.actualizadaUtc | date: 'd MMM yyyy' }}</dd></div>
       </dl>
-      @if (d.puedeAdministrar) {
+      @if (d.puedeAbrir) {
         @if (reveladas()[Tipo.Ciec]; as r) {
           <p class="cr-revelada">
             <span class="cr-mono">{{ r }}</span>
@@ -175,7 +243,7 @@
   </section>
 
   <!-- NIP -->
-  @if (d.puedeAdministrar) {
+  @if (d.puedeAbrir) {
     <section class="cr-tarjeta" aria-labelledby="cr-nip">
       <header class="cr-tarjeta-cabecera">
         <h2 id="cr-nip"><i class="bi bi-shield-lock" aria-hidden="true"></i> Tu NIP</h2>
@@ -198,6 +266,29 @@
     </section>
   }
 
+  <!-- Quién tiene acceso -->
+  @if (d.puedeAdministrar && d.personas.length) {
+    <section class="cr-tarjeta" aria-labelledby="cr-acceso">
+      <h2 id="cr-acceso"><i class="bi bi-people" aria-hidden="true"></i> Quién tiene acceso</h2>
+      <p class="cr-nota">Además del despacho, entran el titular y las personas a las que él les dé acceso; cada quien confirma con su propio NIP. Darlo es responsabilidad del titular.</p>
+      <ul class="cr-personas">
+        @for (p of d.personas; track p.usuarioId) {
+          <li>
+            <span>{{ p.nombre }}@if (p.titular) { <small> · titular</small> }</span>
+            @if (p.titular) {
+              <span class="ig-etiqueta ig-etiqueta-exito">Siempre</span>
+            } @else {
+              <label class="cr-interruptor">
+                <input type="checkbox" [checked]="p.acceso" [disabled]="ocupado()" (change)="cambiarAcceso(p.usuarioId, !p.acceso)" />
+                {{ p.acceso ? 'Con acceso' : 'Sin acceso' }}
+              </label>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
   <!-- Bitácora -->
   @if (bitacora(); as b) {
     <section class="cr-tarjeta" aria-labelledby="cr-bitacora">
@@ -208,7 +299,7 @@
             <li>
               <span>{{ u.cuando | date: 'd MMM yyyy, HH:mm' }}</span>
               <span>{{ u.quien }}</span>
-              <span>{{ nombreDeAccion[u.accion] }} {{ u.tipo === Tipo.Efirma ? 'e.firma' : 'CIEC' }}</span>
+              <span>{{ nombreDeAccion[u.accion] }} {{ u.accion === 6 ? 'las contraseñas' : nombreDeTipo[u.tipo] }}</span>
             </li>
           }
         </ul>

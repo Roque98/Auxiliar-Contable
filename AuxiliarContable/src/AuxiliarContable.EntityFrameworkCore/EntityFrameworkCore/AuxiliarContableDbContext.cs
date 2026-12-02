@@ -103,6 +103,8 @@ public class AuxiliarContableDbContext :
 
     public DbSet<Credenciales.CredencialesDelCliente> CredencialesDeClientes { get; set; }
 
+    public DbSet<Credenciales.SelloDigital> SellosDigitales { get; set; }
+
     public DbSet<Credenciales.NipDeUsuario> NipsDeUsuarios { get; set; }
 
     public DbSet<Credenciales.UsoDeCredencial> UsosDeCredenciales { get; set; }
@@ -740,7 +742,19 @@ public class AuxiliarContableDbContext :
             b.Property(x => x.EfirmaRfc).HasMaxLength(Credenciales.CredencialesConsts.RfcLength);
             b.Property(x => x.CiecRfc).HasMaxLength(Credenciales.CredencialesConsts.RfcLength);
             b.Property(x => x.NumeroDeCertificado).HasMaxLength(Credenciales.CredencialesConsts.NumeroDeCertificadoLength);
+            b.Property(x => x.Autorizados).IsRequired().HasMaxLength(Credenciales.CredencialesDelCliente.MaxAutorizadosLength).HasDefaultValue("");
             b.HasIndex(x => x.OrganizacionId).IsUnique();
+        });
+
+        // Los sellos digitales (CSD) de cada cliente, cifrados como la e.firma.
+        builder.Entity<Credenciales.SelloDigital>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "SellosDigitales", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Nombre).IsRequired().HasMaxLength(Credenciales.SelloDigital.MaxNombreLength);
+            b.Property(x => x.Rfc).HasMaxLength(Credenciales.CredencialesConsts.RfcLength);
+            b.Property(x => x.NumeroDeCertificado).HasMaxLength(Credenciales.CredencialesConsts.NumeroDeCertificadoLength);
+            b.HasIndex(x => x.OrganizacionId);
         });
 
         // El NIP de cada persona: solo su huella PBKDF2 y los intentos fallidos.

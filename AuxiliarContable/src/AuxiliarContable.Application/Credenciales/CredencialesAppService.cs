@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -37,6 +37,8 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
     private readonly Autorizador _autorizador;
     private readonly JerarquiaDeUsuarios _jerarquia;
     private readonly IdentityUserManager _cuentas;
+    private readonly IRepository<SelloDigital, Guid> _sellos;
+    private readonly IRepository<Organizacion, Guid> _organizaciones;
 
     public CredencialesAppService(
         IRepository<CredencialesDelCliente, Guid> credenciales,
@@ -46,8 +48,12 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
         CifradorDeCredenciales cifrador,
         Autorizador autorizador,
         JerarquiaDeUsuarios jerarquia,
-        IdentityUserManager cuentas)
+        IdentityUserManager cuentas,
+        IRepository<SelloDigital, Guid> sellos,
+        IRepository<Organizacion, Guid> organizaciones)
     {
+        _sellos = sellos;
+        _organizaciones = organizaciones;
         _credenciales = credenciales;
         _nips = nips;
         _usos = usos;
@@ -60,8 +66,65 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
 
     public async Task<CredencialesDto> GetAsync(Guid organizacionId)
     {
-        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
-        return await DescribirAsync(organizacionId, await _credenciales.FindAsync(c => c.OrganizacionId == organizacionId));
+        var c = await ExigirAbrirAsync(organizacionId);
+        return await DescribirAsync(organizacionId, c);
+    }
+
+    public async Task<CredencialesDto> GuardarSelloAsync(Guid organizacionId, GuardarSelloDto input)
+    {
+        await ExigirAdministrarAsync(organizacionId);
+        var cer = Archivo(input.CerBase64, ".cer");
+        var key = Archivo(input.KeyBase64, ".key");
+        var datos = LectorDeEfirma.LeerCer(cer);
+        LectorDeEfirma.ComprobarLlave(cer, key, input.Contrasena);
+
+        var c = await ObtenerOCrearAsync(organizacionId, input.Consentimiento);
+        if (c.ConsentimientoUtc is null)
+        {
+            throw new BusinessException("AuxiliarContable:CredencialesSinConsentimiento");
+        }
+
+        if (await _sellos.CountAsync(x => x.OrganizacionId == organizacionId) >= CredencialesConsts.MaxSellos)
+        {
+            throw new UserFriendlyException($"Un cliente puede tener hasta {CredencialesConsts.MaxSellos} sellos: borra los vencidos.");
+        }
+
+        var sello = new SelloDigital(GuidGenerator.Create(), organizacionId);
+        sello.Poner(input.Nombre,
+            _cifrador.Cifrar(sello.Id, SelloDigital.CampoCer, cer),
+            _cifrador.Cifrar(sello.Id, SelloDigital.CampoKey, key),
+            _cifrador.CifrarTexto(sello.Id, SelloDigital.CampoContrasena, input.Contrasena),
+            datos);
+        await _sellos.InsertAsync(sello, autoSave: true);
+        await AnotarAsync(organizacionId, TipoDeCredencial.Sello, AccionSobreCredencial.Guardar);
+        return await DescribirAsync(organizacionId, c);
+    }
+
+    public async Task<CredencialesDto> BorrarSelloAsync(Guid organizacionId, Guid selloId)
+    {
+        await ExigirAdministrarAsync(organizacionId);
+        var sello = await _sellos.FindAsync(x => x.Id == selloId && x.OrganizacionId == organizacionId)
+                    ?? throw new EntityNotFoundException(typeof(SelloDigital), selloId);
+        await _sellos.DeleteAsync(sello, autoSave: true);
+        await AnotarAsync(organizacionId, TipoDeCredencial.Sello, AccionSobreCredencial.Borrar);
+        return await DescribirAsync(organizacionId, await _credenciales.FindAsync(x => x.OrganizacionId == organizacionId));
+    }
+
+    public async Task<CredencialesDto> CambiarAccesoAsync(Guid organizacionId, CambiarAccesoDto input)
+    {
+        await ExigirAdministrarAsync(organizacionId);
+        var org = await _organizaciones.GetAsync(organizacionId);
+        var rol = org.RolDe(input.UsuarioId) ?? throw new UserFriendlyException("Esa persona no está invitada a este cliente.");
+        if (rol == RolEnOrganizacion.Administrador)
+        {
+            throw new UserFriendlyException("El titular siempre tiene acceso.");
+        }
+
+        var c = await ObtenerOCrearAsync(organizacionId, consentimiento: false);
+        c.Autorizar(input.UsuarioId, input.Acceso);
+        await _credenciales.UpdateAsync(c, autoSave: true);
+        await AnotarAsync(organizacionId, TipoDeCredencial.Efirma, AccionSobreCredencial.CambiarAcceso);
+        return await DescribirAsync(organizacionId, c);
     }
 
     public async Task<CredencialesDto> GuardarEfirmaAsync(Guid organizacionId, GuardarEfirmaDto input)
@@ -115,8 +178,15 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
 
     public async Task<ContrasenaReveladaDto> RevelarAsync(Guid organizacionId, RevelarCredencialDto input)
     {
-        await ExigirAdministrarAsync(organizacionId);
+        await ExigirAbrirAsync(organizacionId);
         await VerificarAsync(input);
+        if (input.Tipo == TipoDeCredencial.Sello)
+        {
+            var sello = await SelloAsync(organizacionId, input.SelloId);
+            await AnotarAsync(organizacionId, TipoDeCredencial.Sello, AccionSobreCredencial.VerContrasena);
+            return new ContrasenaReveladaDto { Contrasena = _cifrador.DescifrarTexto(sello.Id, SelloDigital.CampoContrasena, sello.ContrasenaCifrada) };
+        }
+
         var c = await ExistentesAsync(organizacionId);
         var contrasena = input.Tipo == TipoDeCredencial.Efirma
             ? Texto(c.Id, CredencialesDelCliente.CampoContrasenaDeEfirma, c.ContrasenaDeEfirmaCifrada, "e.firma")
@@ -127,11 +197,23 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
 
     public async Task<ArchivoDeCredencialDto> DescargarAsync(Guid organizacionId, DescargarCredencialDto input)
     {
-        await ExigirAdministrarAsync(organizacionId);
+        await ExigirAbrirAsync(organizacionId);
         var esKey = input.Archivo == "key";
         if (esKey)
         {
             await VerificarAsync(input);
+        }
+
+        if (input.SelloId is not null)
+        {
+            var sello = await SelloAsync(organizacionId, input.SelloId);
+            var deSello = _cifrador.Descifrar(sello.Id, esKey ? SelloDigital.CampoKey : SelloDigital.CampoCer, esKey ? sello.KeyCifrado : sello.CerCifrado);
+            await AnotarAsync(organizacionId, TipoDeCredencial.Sello, esKey ? AccionSobreCredencial.DescargarKey : AccionSobreCredencial.DescargarCer);
+            return new ArchivoDeCredencialDto
+            {
+                Nombre = $"CSD_{sello.Rfc ?? "sello"}{(sello.NumeroDeCertificado is { } ns ? "_" + ns : "")}.{input.Archivo}",
+                ContenidoBase64 = Convert.ToBase64String(deSello),
+            };
         }
 
         var c = await ExistentesAsync(organizacionId);
@@ -193,8 +275,28 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
     }
 
     /// <summary>
-    /// Ver contraseñas, descargar, guardar y borrar: el equipo del despacho y el administrador de la organización del
-    /// cliente. Quien solo ve o sube documentos del cliente ve la vigencia, no las contraseñas.
+    /// Entrar al apartado (ver qué hay y su vigencia) y ver contraseñas o bajar llaves con su propio NIP: el despacho,
+    /// el titular del cliente y las personas invitadas a las que el titular les dio acceso. Nadie más.
+    /// </summary>
+    private async Task<CredencialesDelCliente?> ExigirAbrirAsync(Guid organizacionId)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        var quien = await _autorizador.QuienMiraAsync();
+        var c = await _credenciales.FindAsync(x => x.OrganizacionId == organizacionId);
+        if (!quien.Puede(organizacionId, AccionEnOrganizacion.GestionarPersonas) && c?.EstaAutorizado(quien.Yo) != true)
+        {
+            throw new UserFriendlyException("No tienes acceso a las contraseñas de este cliente. Pídeselo a su titular.");
+        }
+
+        return c;
+    }
+
+    private async Task<SelloDigital> SelloAsync(Guid organizacionId, Guid? selloId) =>
+        await _sellos.FindAsync(x => x.Id == selloId && x.OrganizacionId == organizacionId)
+        ?? throw new UserFriendlyException("Ese sello no existe.");
+
+    /// <summary>
+    /// Guardar, borrar, dar acceso y ver la bitácora: el equipo del despacho y el titular (administrador) del cliente.
     /// </summary>
     private async Task ExigirAdministrarAsync(Guid organizacionId)
     {
@@ -307,11 +409,42 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
         var quien = await _autorizador.QuienMiraAsync();
         var hoy = Clock.Now.ToUniversalTime().Date;
         var nip = await _nips.FindAsync(n => n.UsuarioId == quien.Yo);
+        var administra = quien.Puede(organizacionId, AccionEnOrganizacion.GestionarPersonas);
+        var sellos = await _sellos.GetListAsync(x => x.OrganizacionId == organizacionId);
+        var personas = new List<PersonaConAccesoDto>();
+        if (administra)
+        {
+            var org = await _organizaciones.GetAsync(organizacionId);
+            var ocultos = (await _jerarquia.DevelopersOcultosAsync()).ToHashSet();
+            var ids = org.Miembros.Select(m => m.UserId).Where(id => !ocultos.Contains(id)).ToList();
+            var usuarios = (await AsyncExecuter.ToListAsync((await _usuarios.GetQueryableAsync()).Where(u => ids.Contains(u.Id)))).ToDictionary(u => u.Id);
+            personas = org.Miembros.Where(m => usuarios.ContainsKey(m.UserId)).Select(m =>
+            {
+                var u = usuarios[m.UserId];
+                var titular = m.Rol == RolEnOrganizacion.Administrador;
+                return new PersonaConAccesoDto
+                {
+                    UsuarioId = m.UserId, Nombre = string.IsNullOrWhiteSpace(u.Name) ? u.UserName : $"{u.Name} {u.Surname}".Trim(),
+                    Titular = titular, Acceso = titular || c?.EstaAutorizado(m.UserId) == true,
+                };
+            }).OrderByDescending(p => p.Titular).ThenBy(p => p.Nombre).ToList();
+        }
+
         return new CredencialesDto
         {
+            PuedeAbrir = true,
+            Personas = personas,
+            Sellos = sellos.OrderBy(x => x.VigenteHastaUtc).Select(x => new SelloDto
+            {
+                Id = x.Id, Nombre = x.Nombre, Rfc = x.Rfc, NumeroDeCertificado = x.NumeroDeCertificado,
+                VigenteDesdeUtc = x.VigenteDesdeUtc, VigenteHastaUtc = x.VigenteHastaUtc,
+                DiasParaVencer = (int)Math.Floor((x.VigenteHastaUtc.Date - hoy).TotalDays),
+                PorVencer = (x.VigenteHastaUtc.Date - hoy).TotalDays <= CredencialesConsts.DiasDeAviso,
+                ActualizadoUtc = x.LastModificationTime ?? x.CreationTime,
+            }).ToList(),
             OrganizacionId = organizacionId,
             ConsentimientoUtc = c?.ConsentimientoUtc,
-            PuedeAdministrar = quien.Puede(organizacionId, AccionEnOrganizacion.GestionarPersonas),
+            PuedeAdministrar = administra,
             TieneNip = nip?.TieneNip == true,
             Efirma = c is { TieneEfirma: true, VigenteHastaUtc: { } hasta }
                 ? new EfirmaDto

@@ -1,4 +1,6 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -33,6 +35,31 @@ public class CredencialesDelCliente : AuditedAggregateRoot<Guid>
     public DateTime? VigenteDesdeUtc { get; protected set; }
     public DateTime? VigenteHastaUtc { get; protected set; }
     public DateTime? EfirmaActualizadaUtc { get; protected set; }
+
+    /// <summary>
+    /// Las personas invitadas por el cliente a las que su titular (administrador) les dio acceso a las contraseñas,
+    /// separadas por coma. El despacho y el titular siempre lo tienen. Darlo es decisión y responsabilidad del titular.
+    /// </summary>
+    public string Autorizados { get; protected set; } = "";
+
+    public const int MaxAutorizadosLength = 2000;
+
+    public bool EstaAutorizado(Guid usuarioId) => Autorizados.Split(',', StringSplitOptions.RemoveEmptyEntries).Contains(usuarioId.ToString());
+
+    public IReadOnlyList<Guid> ListaDeAutorizados() =>
+        Autorizados.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse).ToList();
+
+    public void Autorizar(Guid usuarioId, bool acceso)
+    {
+        var lista = ListaDeAutorizados().Where(x => x != usuarioId).ToList();
+        if (acceso)
+        {
+            lista.Add(usuarioId);
+        }
+
+        var texto = string.Join(',', lista);
+        Autorizados = texto.Length <= MaxAutorizadosLength ? texto : throw new BusinessException("AuxiliarContable:DemasiadosAutorizados");
+    }
 
     public string? CiecRfc { get; protected set; }
     public byte[]? CiecCifrada { get; protected set; }

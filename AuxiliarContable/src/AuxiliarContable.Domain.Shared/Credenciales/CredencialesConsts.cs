@@ -1,10 +1,13 @@
-namespace AuxiliarContable.Credenciales;
+﻿namespace AuxiliarContable.Credenciales;
 
 /// <summary>Qué credencial del cliente: la e.firma (.cer, .key y su contraseña) o la contraseña del portal (CIEC).</summary>
 public enum TipoDeCredencial
 {
     Efirma = 0,
     Ciec = 1,
+
+    /// <summary>Un certificado de sello digital (CSD) para facturar: puede haber varios (uno por sucursal).</summary>
+    Sello = 2,
 }
 
 /// <summary>Lo que se hizo con una credencial: queda en la bitácora con quién y cuándo.</summary>
@@ -18,10 +21,16 @@ public enum AccionSobreCredencial
 
     /// <summary>La plataforma la usó para bajar las facturas del cliente con la Descarga Masiva del SAT.</summary>
     UsarEnDescargaMasiva = 5,
+
+    /// <summary>El titular dio o quitó acceso a una persona.</summary>
+    CambiarAcceso = 6,
 }
 
 public static class CredencialesConsts
 {
+    /// <summary>Sellos digitales por cliente (uno por sucursal o sistema).</summary>
+    public const int MaxSellos = 20;
+
     /// <summary>Un .cer o .key del SAT pesa 1-2 KB; esto deja margen y corta archivos que no son eso.</summary>
     public const int MaxBytesDeArchivo = 16 * 1024;
 

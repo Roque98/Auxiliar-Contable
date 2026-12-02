@@ -7,7 +7,7 @@ import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-
 import {
   CredencialesDto,
   CredencialesService,
-  NOMBRE_DE_ACCION,
+  NOMBRE_DE_ACCION, NOMBRE_DE_TIPO,
   TipoDeCredencial,
   UsoDeCredencialDto,
   Verificacion,
@@ -39,6 +39,7 @@ export class CredencialesComponent implements OnInit {
 
   readonly Tipo = TipoDeCredencial;
   readonly nombreDeAccion = NOMBRE_DE_ACCION;
+  readonly nombreDeTipo = NOMBRE_DE_TIPO;
   readonly clientes = signal<ClienteVisibleDto[] | null>(null);
   readonly clienteId = signal<string | null>(null);
   readonly datos = signal<CredencialesDto | null>(null);
@@ -47,11 +48,12 @@ export class CredencialesComponent implements OnInit {
   readonly aviso = signal<string | null>(null);
   readonly ocupado = signal(false);
 
-  /** Contraseñas mostradas (por tipo), que se ocultan solas. */
-  readonly reveladas = signal<Partial<Record<TipoDeCredencial, string>>>({});
+  /** Contraseñas mostradas (por tipo, o «sello:id»), que se ocultan solas. */
+  readonly reveladas = signal<Partial<Record<string, string>>>({});
   /** Qué acción espera el NIP: la pantalla pide desbloquear y al acertar la ejecuta. */
-  readonly pendiente = signal<{ tipo: 'revelar'; credencial: TipoDeCredencial } | { tipo: 'key' } | null>(null);
-  readonly editando = signal<'efirma' | 'ciec' | 'nip' | null>(null);
+  readonly pendiente = signal<{ tipo: 'revelar'; credencial: TipoDeCredencial; selloId?: string } | { tipo: 'key'; selloId?: string } | null>(null);
+  readonly editando = signal<'efirma' | 'ciec' | 'nip' | 'sello' | null>(null);
+  nombreSello = '';
 
   // formulario de desbloqueo
   nip = '';
@@ -122,24 +124,30 @@ export class CredencialesComponent implements OnInit {
 
   // ---- ver contraseña / bajar el .key (piden NIP)
 
-  verContrasena(tipo: TipoDeCredencial): void {
-    if (this.reveladas()[tipo]) {
-      this.ocultar(tipo);
+  /** La llave de lo revelado: el tipo, o «sello:id» para un sello. */
+  clave(tipo: TipoDeCredencial, selloId?: string): string {
+    return selloId ? `sello:${selloId}` : String(tipo);
+  }
+
+  verContrasena(tipo: TipoDeCredencial, selloId?: string): void {
+    const k = this.clave(tipo, selloId);
+    if (this.reveladas()[k]) {
+      this.ocultar(k);
       return;
     }
-    this.conVerificacion({ tipo: 'revelar', credencial: tipo });
+    this.conVerificacion({ tipo: 'revelar', credencial: tipo, selloId });
   }
 
-  descargarKey(): void {
-    this.conVerificacion({ tipo: 'key' });
+  descargarKey(selloId?: string): void {
+    this.conVerificacion({ tipo: 'key', selloId });
   }
 
-  descargarCer(): void {
+  descargarCer(selloId?: string): void {
     const id = this.clienteId();
     if (!id) {
       return;
     }
-    this.api.descargar(id, 'cer', {}).subscribe({
+    this.api.descargar(id, 'cer', {}, selloId).subscribe({
       next: a => this.guardarArchivo(a.nombre, a.contenidoBase64),
       error: e => this.error.set(mensajeDeError(e, 'No se pudo descargar el .cer.')),
     });
@@ -187,16 +195,17 @@ export class CredencialesComponent implements OnInit {
       this.ocupado.set(false);
     };
     if (accion.tipo === 'revelar') {
-      this.api.revelar(id, accion.credencial, v).subscribe({
+      this.api.revelar(id, accion.credencial, v, accion.selloId).subscribe({
         next: r => {
-          this.reveladas.update(x => ({ ...x, [accion.credencial]: r.contrasena }));
-          this.temporizadores.push(setTimeout(() => this.ocultar(accion.credencial), VIGENCIA_REVELADA_MS));
+          const k = this.clave(accion.credencial, accion.selloId);
+          this.reveladas.update(x => ({ ...x, [k]: r.contrasena }));
+          this.temporizadores.push(setTimeout(() => this.ocultar(k), VIGENCIA_REVELADA_MS));
           listo();
         },
         error: fallo,
       });
     } else {
-      this.api.descargar(id, 'key', v).subscribe({
+      this.api.descargar(id, 'key', v, accion.selloId).subscribe({
         next: a => {
           this.guardarArchivo(a.nombre, a.contenidoBase64);
           listo();
@@ -206,10 +215,10 @@ export class CredencialesComponent implements OnInit {
     }
   }
 
-  ocultar(tipo: TipoDeCredencial): void {
+  ocultar(k: string): void {
     this.reveladas.update(x => {
       const nuevo = { ...x };
-      delete nuevo[tipo];
+      delete nuevo[k];
       return nuevo;
     });
   }
@@ -230,7 +239,8 @@ export class CredencialesComponent implements OnInit {
 
   // ---- alta y cambios
 
-  abrir(que: 'efirma' | 'ciec' | 'nip'): void {
+  abrir(que: 'efirma' | 'ciec' | 'nip' | 'sello'): void {
+    this.nombreSello = '';
     this.editando.set(this.editando() === que ? null : que);
     this.error.set(null);
     this.aviso.set(null);
@@ -259,6 +269,53 @@ export class CredencialesComponent implements OnInit {
       next: d => this.guardado(d, 'La e.firma quedó guardada: la contraseña abre la llave y la llave es de ese certificado.'),
       error: e => {
         this.error.set(mensajeDeError(e, 'No se pudo guardar la e.firma.'));
+        this.ocupado.set(false);
+      },
+    });
+  }
+
+  async guardarSello(): Promise<void> {
+    const id = this.clienteId();
+    if (!id || !this.cer || !this.key || !this.contrasenaEfirma || !this.nombreSello.trim() || this.ocupado()) {
+      return;
+    }
+    this.ocupado.set(true);
+    this.error.set(null);
+    const [cer, key] = await Promise.all([this.base64(this.cer), this.base64(this.key)]);
+    this.api.guardarSello(id, this.nombreSello, cer, key, this.contrasenaEfirma, this.consentimiento).subscribe({
+      next: d => this.guardado(d, 'El sello quedó guardado: la contraseña abre la llave y la llave es de ese certificado.'),
+      error: e => {
+        this.error.set(mensajeDeError(e, 'No se pudo guardar el sello.'));
+        this.ocupado.set(false);
+      },
+    });
+  }
+
+  borrarSello(selloId: string): void {
+    const id = this.clienteId();
+    if (!id || this.ocupado()) {
+      return;
+    }
+    this.ocupado.set(true);
+    this.api.borrarSello(id, selloId).subscribe({
+      next: d => this.guardado(d, 'Se borró el sello.'),
+      error: e => {
+        this.error.set(mensajeDeError(e, 'No se pudo borrar el sello.'));
+        this.ocupado.set(false);
+      },
+    });
+  }
+
+  cambiarAcceso(usuarioId: string, acceso: boolean): void {
+    const id = this.clienteId();
+    if (!id || this.ocupado()) {
+      return;
+    }
+    this.ocupado.set(true);
+    this.api.cambiarAcceso(id, usuarioId, acceso).subscribe({
+      next: d => this.guardado(d, acceso ? 'Le diste acceso a las contraseñas.' : 'Le quitaste el acceso a las contraseñas.'),
+      error: e => {
+        this.error.set(mensajeDeError(e, 'No se pudo cambiar el acceso.'));
         this.ocupado.set(false);
       },
     });
