@@ -266,3 +266,6 @@ button.mn-poliza-fila:hover { background: var(--mn-azul-suave); }
 @media (prefers-reduced-motion: reduce) {
   .mn-pantalla { animation: none; }
 }
+
+/* Debajo del estado: avisos, de qué catálogo salen las cuentas y las NIF que lo rigen. */
+.mn-al-pie { display: flex; flex-direction: column; gap: var(--ig-esp-2); margin-top: var(--ig-esp-3); }
