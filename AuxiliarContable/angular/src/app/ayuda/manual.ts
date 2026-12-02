@@ -374,7 +374,7 @@ export const SECCIONES: Seccion[] = [
           'Si el sistema no calcula de acuerdo a tu ley estatal o municipal, sube las leyes en este apartado y se trabajará a partir de ahí.',
         ],
         pasos: [
-          'En la hoja concentrado abre la pestaña «Mis leyes».',
+          'Abre «Subir ley municipal» en el menú (o mándasela al asistente por el chat con el clip: él la guarda aquí).',
           'Arriba ves «Leyes y reglamentos que te aplican»: por tu domicilio fiscal y lo que haces (giro, trabajadores, local, inmuebles, vehículos, ventas al gobierno) te decimos qué leyes estatales y qué reglamentos de tu municipio te tocan (licencia de funcionamiento, protección civil, anuncios, uso de suelo, construcción, residuos…), por qué y qué te piden. Las que ya tenemos las agregas con «Usar esta ley», sin subirlas.',
           'Si tu municipio aún no está en la plataforma te lo avisamos: de él solo tenemos lo federal y lo estatal. En cada ley o reglamento que nos falte, «Súbela tú» llena el formulario por ti.',
           'Si tu municipio no tiene un reglamento propio de un tema (por ejemplo, de licencias de funcionamiento), te decimos qué otros reglamentos de tu municipio lo tratan y en qué artículos (el Bando, el de mercados, el de comercio en vía pública…).',
@@ -443,11 +443,11 @@ export const SECCIONES: Seccion[] = [
         nota: 'Ante una revisión del SAT, la factura y el registro contable solos no bastan para probar que la operación existió (materialidad).',
       },
       {
-        titulo: 'Mis credenciales',
+        titulo: 'Contraseñas (e.firma y CIEC)',
         icono: 'bi-shield-lock',
         ruta: '/credenciales',
         pasos: [
-          'Abre «Mis credenciales»: ves la e.firma (RFC, número de certificado y hasta cuándo es vigente) y la contraseña del portal (CIEC).',
+          'Abre «Contraseñas»: ves la e.firma (RFC, número de certificado y hasta cuándo es vigente) y la contraseña del portal (CIEC).',
           'La primera vez pon tu NIP de 4 dígitos (te pide la contraseña de tu cuenta). Es tuyo y abre las credenciales de los clientes que puedes ver.',
           '«Ver contraseña» o «Bajar .key» te piden el NIP (o la contraseña de tu cuenta); la contraseña se oculta sola al minuto.',
           'Para agregarlas o cambiarlas: el .cer, el .key y su contraseña. Se comprueba que la contraseña abra la llave y que la llave sea de ese certificado.',

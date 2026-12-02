@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
-import { MisLeyesComponent } from '../mis-leyes/mis-leyes.component';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import {
   ConcentradoService, CuentaContableDto, DeudasFiscalesDto, DetalleDeRenglonDto, FacturaExplicadaDto, ObligacionFiscalDto, RenglonDelPapel,
@@ -27,7 +26,7 @@ type Pestana = 'deudas_fiscales' | 'deudas_contables' | 'activos' | 'ingresos' |
 @Component({
   selector: 'app-concentrado',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, MisLeyesComponent],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe],
   templateUrl: './concentrado.component.html',
   styleUrls: ['./concentrado.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,7 +49,6 @@ export class ConcentradoComponent implements OnInit {
     { clave: 'activos', nombre: 'Activos', icono: 'bi-safe' },
     { clave: 'ingresos', nombre: 'Ingresos', icono: 'bi-graph-up-arrow' },
     { clave: 'capital', nombre: 'Capital', icono: 'bi-pie-chart' },
-    { clave: 'mis_leyes', nombre: 'Mis leyes', icono: 'bi-journal-text' },
   ];
 
   readonly clientes = signal<ClienteVisibleDto[] | null>(null);
