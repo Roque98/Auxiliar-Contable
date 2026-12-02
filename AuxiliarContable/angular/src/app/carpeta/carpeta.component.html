@@ -1,0 +1,108 @@
+<header class="cp-cabecera">
+  <h1>Carpeta del mes</h1>
+  <p class="cp-nota">Tu carpeta registrador como la guarda el contador: primero los estados de cuenta, luego tus ingresos y tus egresos del día 1 al último, cada uno con su factura, su ticket y su transacción. Se arma sola con lo que vas subiendo. Descárgala en tamaño carta para tenerla en físico.</p>
+</header>
+
+<div class="cp-barra">
+  @if (clientes(); as lista) {
+    @if (lista.length > 1) {
+      <label class="cp-campo">
+        <span>Cliente</span>
+        <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
+          <option [ngValue]="null" disabled>Elige un cliente…</option>
+          @for (c of lista; track c.id) {
+            <option [ngValue]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </label>
+    } @else if (!lista.length) {
+      <p class="ig-ayuda">Todavía no perteneces a ningún cliente. Pide al despacho que te invite.</p>
+    }
+  }
+  <label class="cp-campo">
+    <span>Mes</span>
+    <select class="ig-control" [(ngModel)]="mes" (ngModelChange)="cambiarMes()">
+      @for (m of meses; track m; let i = $index) {
+        <option [ngValue]="i + 1">{{ m }}</option>
+      }
+    </select>
+  </label>
+  <label class="cp-campo">
+    <span>Año</span>
+    <select class="ig-control" [(ngModel)]="anio" (ngModelChange)="cambiarMes()">
+      @for (a of anios; track a) {
+        <option [ngValue]="a">{{ a }}</option>
+      }
+    </select>
+  </label>
+</div>
+
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+@if (carpeta(); as c) {
+  <div class="cp-escena">
+    <div class="cp-registrador" [class.cp-abierta]="abierta()">
+      <!-- El lomo: grosor, etiqueta y el agujero para jalarla del estante. -->
+      <div class="cp-lomo" aria-hidden="true">
+        <div class="cp-etiqueta-lomo">
+          <span>{{ c.cliente }}</span>
+          <strong>{{ nombreDelMes(c.mes) }} {{ c.anio }}</strong>
+        </div>
+        <div class="cp-agujero"></div>
+      </div>
+
+      <!-- Adentro: la palanca y las argollas, y la hoja índice con sus separadores de color. -->
+      <div class="cp-interior">
+        <div class="cp-mecanismo" aria-hidden="true">
+          <span class="cp-argolla"></span>
+          <span class="cp-palanca"></span>
+          <span class="cp-argolla"></span>
+        </div>
+        <div class="cp-hoja">
+          <p class="cp-hoja-titulo">Índice</p>
+          <ol class="cp-indice">
+            <li class="cp-sep cp-sep-estados"><span>Estados de cuenta</span><b>{{ c.estadosDeCuenta }}</b></li>
+            <li class="cp-sep cp-sep-ingresos"><span>Ingresos</span><b>{{ c.ingresos }} · {{ c.totalIngresos | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</b></li>
+            <li class="cp-sep cp-sep-egresos"><span>Egresos</span><b>{{ c.egresos }} · {{ c.totalEgresos | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</b></li>
+            <li class="cp-sep cp-sep-pendientes"><span>Pendientes de conciliar</span><b>{{ c.pendientes }}</b></li>
+          </ol>
+          <p class="cp-hoja-pie">{{ c.documentos }} documento(s) · tamaño carta</p>
+        </div>
+        <div class="cp-pestanas" aria-hidden="true">
+          <span class="cp-pestana cp-sep-estados"></span>
+          <span class="cp-pestana cp-sep-ingresos"></span>
+          <span class="cp-pestana cp-sep-egresos"></span>
+          <span class="cp-pestana cp-sep-pendientes"></span>
+        </div>
+      </div>
+
+      <!-- La tapa: se abre como una carpeta de verdad. -->
+      <button type="button" class="cp-tapa" (click)="abierta.set(!abierta())" [attr.aria-expanded]="abierta()"
+        [attr.aria-label]="abierta() ? 'Cerrar la carpeta' : 'Abrir la carpeta'">
+        <span class="cp-tapa-frente">
+          <span class="cp-ventana">
+            <small>Carpeta del mes</small>
+            <strong>{{ c.cliente }}</strong>
+            <span>{{ nombreDelMes(c.mes) }} {{ c.anio }}</span>
+          </span>
+          <span class="cp-tocar">{{ abierta() ? '' : 'Toca para abrir' }}</span>
+        </span>
+        <span class="cp-tapa-dentro"></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="cp-acciones">
+    <button type="button" class="ig-btn ig-btn-principal" [disabled]="bajando()" (click)="descargar()">
+      <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> {{ bajando() ? 'Armando la carpeta…' : 'Descargar carpeta (PDF, carta)' }}
+    </button>
+    <button type="button" class="ig-btn ig-btn-secundario" (click)="abierta.set(!abierta())">
+      <i class="bi bi-folder2-open" aria-hidden="true"></i> {{ abierta() ? 'Cerrar' : 'Abrir' }}
+    </button>
+  </div>
+  <p class="ig-ayuda">Los documentos van tal cual los subiste. Las facturas que solo tienen XML salen en una hoja de consulta; cada transacción lleva una ficha del despacho con la captura original en medio (no es un comprobante bancario). Lo que falta sale al final, en «Pendientes».</p>
+} @else if (clienteId() && !error()) {
+  <div class="ig-esqueleto cp-esqueleto" aria-hidden="true"></div>
+}

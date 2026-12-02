@@ -41,6 +41,12 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
   },
   {
+    // Carpeta del mes: el registrador (estados de cuenta, ingresos y egresos día por día) en pantalla y en PDF carta.
+    path: 'carpeta',
+    loadComponent: () => import('./carpeta/carpeta.component').then(c => c.CarpetaComponent),
+    canActivate: [authGuard],
+  },
+  {
     // Mi negocio: «platícame de tu negocio» (lo lee el asistente), proveedores, clientes, precios, bancos, inventarios y
     // rentas. La misma pantalla que los estados financieros, con sus otras pestañas.
     path: 'mi-negocio',

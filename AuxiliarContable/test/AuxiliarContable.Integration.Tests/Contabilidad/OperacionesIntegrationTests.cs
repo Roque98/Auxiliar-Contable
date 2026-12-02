@@ -65,6 +65,32 @@ public class OperacionesIntegrationTests : ConJerarquiaTestBase
     };
 
     [Fact]
+    public async Task La_carpeta_del_mes_lleva_la_factura_en_egresos_y_lo_ajeno_no_existe()
+    {
+        var xml = await SubirAsync(_cliente, "harina.xml", TipoDeDocumento.Cfdi, Xml(Uuid));
+        await ComoAsync(Usuario, () => _operaciones.DeDocumentoAsync(_cliente, xml));
+        var carpeta = GetRequiredService<Carpeta.ICarpetaAppService>();
+
+        var resumen = await ComoAsync(Usuario, () => carpeta.GetAsync(_cliente, Dia.Year, Dia.Month));
+        resumen.Cliente.ShouldBe("Panadería Lupita");
+        resumen.Egresos.ShouldBe(1);
+        resumen.TotalEgresos.ShouldBe(1160m);
+        resumen.Pendientes.ShouldBe(1);
+
+        var pdf = await ComoAsync(Usuario, () => carpeta.GetPdfAsync(_cliente, Dia.Year, Dia.Month));
+        pdf.ContentType.ShouldBe("application/pdf");
+        using var ms = new MemoryStream();
+        await pdf.GetStream().CopyToAsync(ms);
+        using var doc = UglyToad.PdfPig.PdfDocument.Open(ms.ToArray());
+        var texto = string.Join("|", doc.GetPages().Select(x => x.Text));
+        texto.ShouldContain("EGRESOS");
+        texto.ShouldContain("HARINAS DEL NORTE");
+        texto.ShouldContain(Uuid);
+
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => carpeta.GetAsync(_otroCliente, Dia.Year, Dia.Month)));
+    }
+
+    [Fact]
     public async Task El_xml_abre_su_operacion_y_el_ticket_se_le_amarra_por_uuid()
     {
         var xml = await SubirAsync(_cliente, "harina.xml", TipoDeDocumento.Cfdi, Xml(Uuid));
