@@ -106,6 +106,8 @@ export interface GrupoDeFacturasDto {
   descripcion: string;
   importe: number;
   facturas: FacturaResumenDto[];
+  /** Cómo se reparten (contado/crédito, uso del CFDI, motivo, tasa…). */
+  subgrupos?: GrupoDeFacturasDto[];
 }
 
 export interface DetalleDeRenglonDto {
@@ -308,6 +310,10 @@ export class ConcentradoService {
 
   soporteDePoliza(organizacionId: string, anio: number, mes: number, poliza: string): Observable<SoporteDePolizaDto> {
     return this.rest.request<void, SoporteDePolizaDto>({ method: 'GET', url: `${this.base}/soporte-de-poliza/${organizacionId}`, params: { anio, mes, poliza } }, this.api);
+  }
+
+  soporteDeFactura(organizacionId: string, uuid: string): Observable<SoporteDePolizaDto> {
+    return this.rest.request<void, SoporteDePolizaDto>({ method: 'GET', url: `${this.base}/soporte-de-factura/${organizacionId}`, params: { uuid } }, this.api);
   }
 
   cuenta(organizacionId: string, anio: number, mes: number, cuenta: string): Observable<CuentaContableDto> {

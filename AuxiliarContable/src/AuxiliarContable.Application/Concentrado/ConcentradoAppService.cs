@@ -568,7 +568,8 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
                     ? "Como persona moral, en los pagos provisionales cuentan los ingresos facturados aunque no estén cobrados (art. 14 LISR)."
                     : "Cuentan cuando se cobran: las facturas de contado (PUE) en su fecha y las de crédito (PPD) cuando llega su complemento de pago o el banco muestra el cobro (arts. 102 LISR y 1o-B LIVA).";
                 var cuentan = d.Ingresos.Where(f => Aporta(f, campo) != 0).ToList();
-                dto.Grupos.Add(Grupo("consideradas", nominal ? "Facturadas" : "Cobradas (sí cuentan)", "", cuentan, f => Aporta(f, campo)));
+                dto.Grupos.Add(Grupo("consideradas", nominal ? "Facturadas" : "Cobradas (sí cuentan)", "", cuentan, f => Aporta(f, campo),
+                    campo == "iva" ? PorTasa : f => ComoSeCobro(f, nominal)));
                 if (!nominal && campo is "base" or "iva")
                 {
                     var porCobrar = d.Ingresos.Where(f => f.Estado is "por_cobrar" or "cobro_parcial" && EsDelPeriodo(f) && Aporta(f, campo) == 0).ToList();
@@ -603,16 +604,18 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
                     _ => "Cuentan cuando se pagan y si la factura cumple los requisitos para tu régimen (arts. 27 y 28 LISR para personas morales; 103, 105 y 147 para personas físicas). El IVA de lo no deducible tampoco se acredita (art. 5o-I LIVA).",
                 };
                 var si = d.Deducciones.Where(f => Aporta(f, campo) != 0).ToList();
-                dto.Grupos.Add(Grupo("consideradas", "Consideradas", "", si, f => Aporta(f, campo)));
+                dto.Grupos.Add(Grupo("consideradas", campo is "deducible" or "iva_acreditable" ? "Autorizadas" : "Consideradas", "", si, f => Aporta(f, campo),
+                    campo is "deducible" or "iva_acreditable" ? TipoDeGasto : null));
                 if (campo is "deducible" or "iva_acreditable")
                 {
                     var no = d.Deducciones.Where(f => (f.Estado == "no_considerada" || f.Estado == "parcial") && (EsDelPeriodo(f) || f.Meses.Contains(periodo))).ToList();
-                    dto.Grupos.Add(Grupo("no_consideradas", "No consideradas",
-                        "No se tomaron (o solo en parte): toca una para ver el porqué.", no,
-                        f => campo == "iva_acreditable" ? f.Iva - Aporta(f, campo) : f.Base - Aporta(f, campo)));
+                    dto.Grupos.Add(Grupo("no_consideradas", "No autorizadas",
+                        "No se tomaron (o solo en parte), separadas por el motivo: toca una para ver el porqué y, si se puede, cómo corregirlo.", no,
+                        f => campo == "iva_acreditable" ? f.Iva - Aporta(f, campo) : f.Base - Aporta(f, campo), PorQueNo));
                     var pendientes = d.Deducciones.Where(f => f.Estado is "por_definir" or "pago_parcial" && EsDelPeriodo(f) && Aporta(f, campo) == 0).ToList();
                     dto.Grupos.Add(Grupo("por_definir", "Pendientes por definir",
-                        "Todavía no cuentan: falta el pago, su complemento o una respuesta tuya.", pendientes, f => campo == "iva_acreditable" ? f.Iva : f.Base));
+                        "Todavía no cuentan: falta el pago, su complemento o una respuesta tuya.", pendientes, f => campo == "iva_acreditable" ? f.Iva : f.Base,
+                        QueFalta));
                 }
 
                 break;
@@ -625,16 +628,105 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
         return dto;
     }
 
-    private static GrupoDeFacturasDto Grupo(string clave, string titulo, string descripcion, List<FacturaDelCalculo> facturas, Func<FacturaDelCalculo, decimal> importe)
+    private static GrupoDeFacturasDto Grupo(string clave, string titulo, string descripcion, List<FacturaDelCalculo> facturas, Func<FacturaDelCalculo, decimal> importe,
+        Func<FacturaDelCalculo, Clase>? clasificar = null)
     {
-        var lista = facturas.Select(f => new FacturaResumenDto
+        FacturaResumenDto Resumen(FacturaDelCalculo f) => new()
         {
             Uuid = f.Uuid, Fecha = f.Fecha, Rfc = f.Rfc, Nombre = f.Nombre, Concepto = f.Concepto, Total = f.Total,
             Importe = Math.Round(importe(f), 2), Estado = f.Estado,
             Motivo = f.Motivos.Select(m => m.Hipotesis).FirstOrDefault(),
-        }).OrderByDescending(f => Math.Abs(f.Importe)).ToList();
-        return new GrupoDeFacturasDto { Clave = clave, Titulo = titulo, Descripcion = descripcion, Facturas = lista, Importe = lista.Sum(f => f.Importe) };
+        };
+        var lista = facturas.Select(Resumen).OrderByDescending(f => Math.Abs(f.Importe)).ToList();
+        var grupo = new GrupoDeFacturasDto { Clave = clave, Titulo = titulo, Descripcion = descripcion, Facturas = lista, Importe = lista.Sum(f => f.Importe) };
+        if (clasificar is not null)
+        {
+            grupo.Subgrupos = facturas.GroupBy(clasificar)
+                .OrderBy(g => g.Key.Orden)
+                .Select(g =>
+                {
+                    var fs = g.Select(Resumen).OrderByDescending(f => Math.Abs(f.Importe)).ToList();
+                    return new GrupoDeFacturasDto { Clave = g.Key.Clave, Titulo = g.Key.Titulo, Descripcion = g.Key.Descripcion, Facturas = fs, Importe = fs.Sum(f => f.Importe) };
+                }).ToList();
+        }
+
+        return grupo;
     }
+
+    /// <summary>Una clase de facturas dentro de un grupo (orden en que se enseña).</summary>
+    private sealed record Clase(int Orden, string Clave, string Titulo, string Descripcion);
+
+    /// <summary>Ingresos: de contado, a crédito con complemento, cobros parciales o notas de crédito.</summary>
+    private static Clase ComoSeCobro(FacturaDelCalculo f, bool nominal) => f switch
+    {
+        _ when f.Estado == "nota_de_credito" || f.Tipo.StartsWith("Egreso", StringComparison.OrdinalIgnoreCase) =>
+            new(4, "notas", "Notas de crédito y devoluciones", "Rebajan tus ingresos."),
+        _ when f.Estado == "cobro_parcial" => new(3, "parcial", "Cobros parciales", "Facturas a crédito de las que cobraste una parte: cuenta solo lo cobrado."),
+        _ when f.Metodo == "PPD" => nominal
+            ? new(2, "ppd", "A crédito (PPD)", "Facturas a crédito: en persona moral cuentan al facturarse.")
+            : new(2, "ppd", "A crédito (PPD) cobradas con complemento de pago", "Cuentan cuando se cobran: llegó su complemento de pago o el cobro en el banco."),
+        _ when f.Metodo == "PUE" => new(1, "pue", "De contado (PUE)", "Se pagaron en una sola exhibición al facturarse."),
+        _ => new(5, "otros", "Otros", ""),
+    };
+
+    /// <summary>IVA cobrado: por tasa (la que resulta de IVA ÷ base).</summary>
+    private static Clase PorTasa(FacturaDelCalculo f)
+    {
+        var tasa = f.Base == 0 ? 0 : Math.Abs(f.Iva / f.Base);
+        return tasa switch
+        {
+            > 0.15m => new(1, "16", "Tasa 16 %", ""),
+            > 0.07m and < 0.09m => new(2, "8", "Tasa 8 % (región fronteriza)", ""),
+            0 => new(3, "0", "Tasa 0 % o exentas", "No causan IVA a pagar."),
+            _ => new(4, "otras", "Otras tasas o mixtas", "Facturas con conceptos a distintas tasas."),
+        };
+    }
+
+    /// <summary>Gastos autorizados: por el uso del CFDI (catálogo c_UsoCFDI del SAT) o nómina.</summary>
+    private static Clase TipoDeGasto(FacturaDelCalculo f)
+    {
+        var uso = (f.Uso ?? "").Trim().ToUpperInvariant();
+        return f switch
+        {
+            _ when f.Tipo.StartsWith("N", StringComparison.OrdinalIgnoreCase) => new(3, "nomina", "Nómina", "Lo que pagaste a tus trabajadores (recibos de nómina)."),
+            _ when f.Estado == "nota_de_credito" || f.Tipo.StartsWith("Egreso", StringComparison.OrdinalIgnoreCase) =>
+                new(7, "notas", "Notas de crédito de tus proveedores", "Rebajan tus compras o gastos."),
+            _ when uso == "G01" => new(1, "mercancia", "Compras de mercancía (uso G01)", "Lo que compras para vender o producir."),
+            _ when uso == "G03" => new(2, "gastos", "Gastos en general (uso G03)", "Renta, luz, teléfono, papelería, servicios…"),
+            _ when uso == "G02" => new(6, "devoluciones", "Devoluciones, descuentos o bonificaciones (uso G02)", ""),
+            _ when uso.StartsWith('I') => new(4, "inversiones", "Inversiones (usos I01 a I08)", "Activo fijo: se deducen poco a poco (depreciación)."),
+            _ when uso.StartsWith('D') => new(5, "personales", "Deducciones personales (usos D01 a D10)", "Cuentan en tu declaración anual, no en el pago del mes."),
+            _ => new(8, "otros", uso.Length > 0 ? $"Otros usos del CFDI ({uso})" : "Sin uso del CFDI", ""),
+        };
+    }
+
+    /// <summary>No autorizadas: por el motivo (requisito que se puede corregir, ley, personal…).</summary>
+    private static Clase PorQueNo(FacturaDelCalculo f)
+    {
+        if (f.Estado == "parcial")
+        {
+            return new(1, "parcial", "Deducibles solo en parte", "Una parte sí cuenta; la otra la topa la ley o le falta un requisito.");
+        }
+
+        return f.Motivos.Select(m => m.Clase).FirstOrDefault() switch
+        {
+            "requisito" => new(2, "requisito", "Por un requisito (se puede corregir)", "A la factura o al pago les falta algo; cada una dice cómo corregirlo."),
+            "ley" => new(3, "ley", "No deducibles por ley", "Aunque tengas la factura, la ley no permite deducirlas."),
+            "personal" => new(4, "personal", "Gastos personales", "No son del negocio."),
+            "inversion" => new(5, "inversion", "Inversiones", "Se deducen poco a poco (depreciación), no en el mes."),
+            "indispensable" => new(6, "indispensable", "No indispensables para tu actividad", "No se ve su relación con lo que haces; si sí la tiene, dila."),
+            "revisar" => new(7, "revisar", "Por revisar", "Falta una respuesta tuya o del despacho."),
+            _ => new(8, "otros", "Otros motivos", ""),
+        };
+    }
+
+    /// <summary>Por definir: a crédito sin pagar, pagadas en parte o esperando una respuesta.</summary>
+    private static Clase QueFalta(FacturaDelCalculo f) => f switch
+    {
+        _ when f.Estado == "pago_parcial" => new(2, "pago_parcial", "Pagadas en parte", "Cuenta lo pagado; el resto cuando lo pagues."),
+        _ when f.Metodo == "PPD" => new(1, "ppd", "A crédito (PPD) sin pagar", "Cuentan cuando pagues y llegue su complemento de pago."),
+        _ => new(3, "respuesta", "Esperando una respuesta", "Falta decir para qué fue o cómo se pagó."),
+    };
 
     // ------------------------------------------------------------------------------------------- una factura
 
@@ -786,24 +878,7 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
 
         if (o is not null)
         {
-            dto.Origen = "operacion";
-            dto.Explicacion = $"Sale de la operación del {o.Fecha:dd/MM/yyyy}: lo que se usó para hacer esta póliza.";
-            dto.Fecha = o.Fecha;
-            dto.Sentido = o.Sentido == SentidoDeOperacion.Entrada ? "cobro" : "pago";
-            dto.Importe = o.Importe;
-            dto.Descripcion = o.Descripcion;
-            dto.Contraparte = o.Contraparte;
-            dto.Patas.Add(await PataAsync(organizacionId, "Factura", o.FacturaEstado, o.Uuid ?? o.FacturaMotivo, o.FacturaDocumentoId, conFactura: true));
-            var forma = o.TransaccionForma switch
-            {
-                FormaDeTransaccion.Efectivo => "Efectivo",
-                FormaDeTransaccion.Credito => "A crédito",
-                FormaDeTransaccion.Banco => o.ClaveDeMovimiento != null ? "Banco (conciliada con el estado de cuenta)" : "Banco",
-                _ => null,
-            };
-            dto.Patas.Add(await PataAsync(organizacionId, "Transacción", o.TransaccionEstado,
-                string.Join(" · ", new[] { forma, o.Referencia, o.TransaccionMotivo }.Where(x => !string.IsNullOrWhiteSpace(x))), o.TransaccionDocumentoId));
-            dto.Patas.Add(await PataAsync(organizacionId, "Control interno", o.ControlEstado, o.ControlMotivo, o.ControlDocumentoId));
+            await DeLaOperacionAsync(organizacionId, dto, o);
             return dto;
         }
 
@@ -824,6 +899,49 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
             _ => ("otro", "Póliza que hizo el despacho o el sistema sin un documento amarrado."),
         };
         return dto;
+    }
+
+    public async Task<SoporteDePolizaDto> GetSoporteDeFacturaAsync(Guid organizacionId, string uuid)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        var u = (uuid ?? "").Trim().ToUpperInvariant();
+        var dto = new SoporteDePolizaDto { Poliza = "" };
+        var o = u.Length == 0 ? null : await LazyServiceProvider.LazyGetRequiredService<IRepository<Operacion, Guid>>()
+            .FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId && x.Uuid == u);
+        if (o is not null)
+        {
+            await DeLaOperacionAsync(organizacionId, dto, o);
+            return dto;
+        }
+
+        var doc = await _documentos.FirstOrDefaultAsync(d => d.OrganizacionId == organizacionId && d.Uuid == u);
+        dto.Origen = "factura";
+        dto.Explicacion = "Todavía no tiene amarrados su pago ni su control interno.";
+        dto.Patas.Add(await PataAsync(organizacionId, "Factura", doc is null ? EstadoDePata.Pendiente : EstadoDePata.Ligada, u, doc?.Id, conFactura: true));
+        return dto;
+    }
+
+    /// <summary>La operación con sus tres patas (factura, transacción y control interno) y sus archivos.</summary>
+    private async Task DeLaOperacionAsync(Guid organizacionId, SoporteDePolizaDto dto, Operacion o)
+    {
+        dto.Origen = "operacion";
+        dto.Explicacion = $"Sale de la operación del {o.Fecha:dd/MM/yyyy}: lo que se usó para registrarla.";
+        dto.Fecha = o.Fecha;
+        dto.Sentido = o.Sentido == SentidoDeOperacion.Entrada ? "cobro" : "pago";
+        dto.Importe = o.Importe;
+        dto.Descripcion = o.Descripcion;
+        dto.Contraparte = o.Contraparte;
+        dto.Patas.Add(await PataAsync(organizacionId, "Factura", o.FacturaEstado, o.Uuid ?? o.FacturaMotivo, o.FacturaDocumentoId, conFactura: true));
+        var forma = o.TransaccionForma switch
+        {
+            FormaDeTransaccion.Efectivo => "Efectivo",
+            FormaDeTransaccion.Credito => "A crédito",
+            FormaDeTransaccion.Banco => o.ClaveDeMovimiento != null ? "Banco (conciliada con el estado de cuenta)" : "Banco",
+            _ => null,
+        };
+        dto.Patas.Add(await PataAsync(organizacionId, "Transacción", o.TransaccionEstado,
+            string.Join(" · ", new[] { forma, o.Referencia, o.TransaccionMotivo }.Where(x => !string.IsNullOrWhiteSpace(x))), o.TransaccionDocumentoId));
+        dto.Patas.Add(await PataAsync(organizacionId, "Control interno", o.ControlEstado, o.ControlMotivo, o.ControlDocumentoId));
     }
 
     private async Task<PolizaContable> PolizaAsync(Guid organizacionId, int anio, int mes, string poliza)

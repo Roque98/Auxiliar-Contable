@@ -1,0 +1,134 @@
+/* Impuestos por pagar: misma navegación tipo app que los estados financieros. Primero el teléfono. Azules, nada gris. */
+:host {
+  display: block;
+  --im-azul: color-mix(in srgb, var(--ig-acento) 55%, #2563eb);
+  --im-azul-suave: color-mix(in srgb, var(--im-azul) 12%, var(--ig-fondo));
+}
+
+h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0; }
+.im-cabecera { display: flex; flex-direction: column; gap: var(--ig-esp-1); margin-bottom: var(--ig-esp-3); }
+.im-nota { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); }
+.im-etiqueta { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); text-transform: uppercase; letter-spacing: 0.04em; }
+.im-barra { display: flex; flex-wrap: wrap; gap: var(--ig-esp-3); margin-bottom: var(--ig-esp-3); align-items: flex-end; }
+.im-campo { display: flex; flex-direction: column; gap: var(--ig-esp-1); font-size: var(--ig-texto-sm); min-width: 0; }
+.im-subtitulo { font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); margin: 0; }
+.im-subtitulo-chico { font-size: var(--ig-texto-md); font-weight: var(--ig-peso-semi); margin: var(--ig-esp-4) 0 var(--ig-esp-2); }
+.im-cifra-grande { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); font-weight: var(--ig-peso-fuerte); color: var(--im-azul); }
+.im-fuerte { font-weight: var(--ig-peso-semi); }
+.im-esqueleto { height: 14rem; }
+.im-esqueleto-chico { height: 5rem; }
+
+/* Encabezado formal, como en los estados financieros */
+.im-encabezado-formal {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; margin: var(--ig-esp-2) 0 var(--ig-esp-3);
+  padding: var(--ig-esp-3);
+  border-top: var(--ig-borde);
+  border-bottom: var(--ig-borde);
+}
+.im-entidad { margin: 0; font-weight: var(--ig-peso-fuerte); text-transform: uppercase; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.im-titulo-estado { margin: 0; font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); }
+.im-periodo { margin: 0; }
+.im-moneda { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); }
+
+/* Totales */
+.im-totales { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ig-esp-2); margin-bottom: var(--ig-esp-2); }
+.im-total { display: flex; flex-direction: column; gap: 2px; padding: var(--ig-esp-3); border-radius: var(--ig-radio-lg); background: var(--im-azul-suave); min-width: 0; }
+.im-total span { font-size: var(--ig-texto-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ig-texto-secundario); }
+.im-total strong { font-size: clamp(1.2rem, 4vw, 1.6rem); }
+.im-total-pagar { background: var(--im-azul); color: #fff; }
+.im-total-pagar span { color: rgba(255, 255, 255, 0.85); }
+.im-total-favor { background: var(--ig-exito-suave); }
+.im-grupo { margin-top: var(--ig-esp-4); }
+
+/* Navegación tipo app */
+.im-barra-app { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--ig-esp-2); padding: var(--ig-esp-2) 0; background: var(--ig-fondo); min-width: 0; }
+.im-regresar {
+  display: inline-flex; align-items: center; gap: 2px; flex: none; padding: var(--ig-esp-1) var(--ig-esp-2); border: 0;
+  border-radius: var(--ig-radio-pastilla); background: var(--im-azul-suave); color: var(--im-azul); font-weight: var(--ig-peso-semi); cursor: pointer;
+}
+.im-regresar:hover { background: var(--im-azul); color: #fff; }
+.im-titulo-app { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.im-migas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ig-esp-1); margin-bottom: var(--ig-esp-3); font-size: var(--ig-texto-sm); }
+.im-pantalla { animation: im-entrar 0.28s ease-out both; }
+@keyframes im-entrar { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+.im-cabeza-app { display: flex; flex-direction: column; gap: var(--ig-esp-1); padding: var(--ig-esp-4); margin-bottom: var(--ig-esp-3); border-radius: var(--ig-radio-lg); background: var(--im-azul-suave); }
+.im-cabeza-app p { margin: 0; }
+.im-alcance { align-self: flex-start; margin-top: var(--ig-esp-2); }
+
+/* Tarjetas */
+.im-tarjetas { list-style: none; margin: 0 0 var(--ig-esp-3); padding: 0; display: grid; grid-template-columns: 1fr; gap: var(--ig-esp-2); }
+.im-tarjeta, .im-tarjeta-fija {
+  box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: var(--ig-esp-3); text-align: left; color: inherit;
+  padding: var(--ig-esp-3);
+  border: var(--ig-borde);
+  border-radius: var(--ig-radio-md); background: var(--ig-fondo); min-width: 0;
+}
+.im-tarjeta { cursor: pointer; box-shadow: var(--ig-sombra-sutil); transition: transform 0.15s ease, border-color 0.15s ease; }
+.im-tarjeta:hover:not(:disabled) { border-color: var(--im-azul); transform: translateY(-1px); }
+.im-tarjeta:disabled { cursor: default; opacity: 0.6; }
+.im-tarjeta:focus-visible { outline: none; box-shadow: var(--ig-anillo-foco); }
+.im-texto { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.im-texto small, .im-cifras small { color: var(--ig-texto-secundario); font-size: var(--ig-texto-xs); }
+.im-cifras { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.im-flecha { color: var(--im-azul); flex: none; }
+.im-motivo { font-style: italic; }
+.im-contribucion { border-left-width: 6px; border-left-color: var(--im-azul); }
+.im-e-vencido { border-left-color: var(--ig-error); }
+.im-e-por_pagar { border-left-color: var(--ig-alerta); }
+.im-e-pagado, .im-e-a_favor { border-left-color: var(--ig-exito); }
+.im-g-consideradas { border-left: 6px solid var(--ig-exito); }
+.im-g-no_consideradas { border-left: 6px solid var(--ig-error); }
+.im-g-por_definir { border-left: 6px solid var(--ig-alerta); }
+
+/* La cédula del cálculo */
+.im-cedula { overflow: hidden; margin-bottom: var(--ig-esp-2); border-radius: var(--ig-radio-md);
+  border: var(--ig-borde);
+}
+.im-renglon {
+  box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto 1rem; gap: var(--ig-esp-2); align-items: center;
+  padding: var(--ig-esp-2) var(--ig-esp-3); border: 0; background: var(--ig-fondo); color: inherit; text-align: left; font-size: var(--ig-texto-sm);
+  border-bottom: var(--ig-borde);
+}
+.im-renglon:last-child { border-bottom: 0; }
+.im-renglon-abre { cursor: pointer; }
+.im-renglon-abre:hover { background: var(--im-azul-suave); }
+.im-concepto { min-width: 0; overflow-wrap: anywhere; }
+.im-concepto small { display: block; color: var(--ig-texto-secundario); font-size: var(--ig-texto-xs); }
+.im-subtotal { font-weight: var(--ig-peso-semi); }
+.im-resultado { font-weight: var(--ig-peso-fuerte); background: var(--im-azul-suave); color: var(--im-azul); }
+.im-nota-renglon { font-style: italic; color: var(--ig-texto-secundario); }
+.im-notas { margin-top: var(--ig-esp-3); padding: var(--ig-esp-2) var(--ig-esp-3); border-radius: var(--ig-radio-md);
+  border: var(--ig-borde);
+}
+.im-notas summary { cursor: pointer; font-weight: var(--ig-peso-semi); color: var(--im-azul); }
+.im-notas p { margin: var(--ig-esp-2) 0 0; font-size: var(--ig-texto-sm); }
+
+/* La factura */
+.im-resumen { padding: var(--ig-esp-3); border-radius: var(--ig-radio-md); background: var(--im-azul-suave); margin-bottom: var(--ig-esp-3); }
+.im-cifras-factura { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--ig-esp-2); margin: 0; }
+.im-cifras-factura div { padding: var(--ig-esp-2); border-radius: var(--ig-radio-sm); background: var(--im-azul-suave); }
+.im-cifras-factura dt { font-size: var(--ig-texto-xs); color: var(--ig-texto-secundario); }
+.im-cifras-factura dd { margin: 0; font-weight: var(--ig-peso-semi); }
+.im-motivo-tarjeta { padding: var(--ig-esp-3); border-radius: var(--ig-radio-md); border-left: 6px solid var(--ig-error); background: var(--ig-error-suave); }
+.im-motivo-tarjeta p { margin: 0 0 var(--ig-esp-1); }
+.im-corregible { border-left-color: var(--ig-alerta); background: var(--ig-alerta-suave); }
+.im-solucion { font-weight: var(--ig-peso-semi); }
+.im-pata { display: flex; flex-direction: column; gap: var(--ig-esp-2); padding: var(--ig-esp-3); border-radius: var(--ig-radio-md); min-width: 0;
+  border: var(--ig-borde);
+}
+.im-pata-ok { border-left: 6px solid var(--ig-exito); }
+.im-pata-nohay { border-left: 6px solid var(--ig-alerta); }
+.im-pata-falta { border-left: 6px solid var(--ig-error); }
+.im-pata-cabeza { display: flex; align-items: center; gap: var(--ig-esp-2); }
+.im-pata-cabeza strong { flex: 1; }
+.im-partir { overflow-wrap: anywhere; }
+.im-al-pie { display: flex; flex-direction: column; gap: var(--ig-esp-2); margin-top: var(--ig-esp-3); }
+
+@media (min-width: 720px) {
+  .im-totales { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .im-tarjetas { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); }
+  .im-una-columna { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .im-pantalla { animation: none; }
+}

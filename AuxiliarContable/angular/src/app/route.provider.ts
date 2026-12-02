@@ -65,6 +65,7 @@ function configureRoutes() {
     routes.patch('::Menu:MiNegocio', { invisible: anonimo });
     routes.patch('::Menu:EstadosFinancieros', { invisible: anonimo });
     routes.patch('::Menu:Carpeta', { invisible: anonimo });
+    routes.patch('::Menu:Impuestos', { invisible: anonimo });
     routes.patch('::Menu:Leyes', { invisible: anonimo });
     routes.patch('::Menu:Sentencias', { invisible: anonimo });
     routes.patch('::Menu:Credenciales', { invisible: anonimo });
@@ -122,6 +123,16 @@ function configureRoutes() {
       name: '::Menu:MiNegocio',
       iconClass: 'bi bi-shop',
       order: 1.055,
+      layout: eLayoutType.application,
+      invisible: true,
+    },
+
+    // Impuestos por pagar. Cliente y despacho (patch de arriba).
+    {
+      path: '/impuestos',
+      name: '::Menu:Impuestos',
+      iconClass: 'bi bi-cash-coin',
+      order: 1.04,
       layout: eLayoutType.application,
       invisible: true,
     },

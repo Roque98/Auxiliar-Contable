@@ -46,6 +46,9 @@ public interface IConcentradoAppService : IApplicationService
     /// </summary>
     Task<SoporteDePolizaDto> GetSoporteDePolizaAsync(Guid organizacionId, int anio, int mes, string poliza);
 
+    /// <summary>Lo mismo, desde una factura (su folio fiscal): la operación con su transacción y su control interno.</summary>
+    Task<SoporteDePolizaDto> GetSoporteDeFacturaAsync(Guid organizacionId, string uuid);
+
     Task<PagoDeObligacionDto> RegistrarPagoAsync(Guid organizacionId, RegistrarPagoDto dto);
 
     Task BorrarPagoAsync(Guid organizacionId, Guid pagoId);
@@ -227,6 +230,12 @@ public class GrupoDeFacturasDto
     public string Descripcion { get; set; } = "";
     public decimal Importe { get; set; }
     public List<FacturaResumenDto> Facturas { get; set; } = [];
+
+    /// <summary>
+    /// Cómo se reparten esas facturas (de contado o a crédito, uso del CFDI, motivo de que no se deduzcan, tasa del
+    /// IVA…). Cada subgrupo trae sus facturas; el grupo las trae todas.
+    /// </summary>
+    public List<GrupoDeFacturasDto> Subgrupos { get; set; } = [];
 }
 
 public class FacturaResumenDto

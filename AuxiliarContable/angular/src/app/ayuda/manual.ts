@@ -184,6 +184,20 @@ export const SECCIONES: Seccion[] = [
         nota: 'Si subes el mismo archivo dos veces no se duplica. Todo se guarda cifrado.',
       },
       {
+        titulo: 'Impuestos por pagar: cada contribución con su cálculo',
+        icono: 'bi-cash-coin',
+        ruta: '/impuestos',
+        pasos: [
+          'Abre «Impuestos por pagar» y elige el cliente, el mes y el año. Arriba ves el total a pagar, cuánto es federal, cuánto estatal y si hay saldo a favor.',
+          'Abajo, solo las contribuciones que te aplican, agrupadas: impuestos propios (ISR, IVA, IEPS), retenciones que enteras, seguridad social (IMSS, INFONAVIT) y estatales (impuesto sobre nómina…). Cada una dice si está por pagar, vencida o pagada, y su fecha límite.',
+          'Toca una y sale su cálculo renglón por renglón, con su fundamento; abajo, lo que falta de meses anteriores con actualización y recargos, los pagos registrados y las notas.',
+          'Los renglones con flecha se abren. Por ejemplo, Ingresos se separa en cobrados (de contado PUE, a crédito PPD con complemento de pago, cobros parciales, notas de crédito), por cobrar y los que no cuentan; Deducciones, en autorizadas (por uso del CFDI: mercancía, gastos en general, inversiones, nómina…), no autorizadas por motivo (un requisito que se puede corregir, no deducibles por ley, personales…) y pendientes (a crédito sin pagar, pagadas en parte); el IVA cobrado, por tasa.',
+          'Puedes ver el acumulado del año (como se calcula el pago provisional) o solo el mes. Toca una clase para ver sus facturas y una factura para ver cuánto contó, por qué, cómo corregirlo si se puede, y su soporte: la transacción y el control interno, con sus archivos.',
+          'Se navega como app: «Regresar», el camino de arriba y el «atrás» del celular.',
+        ],
+        nota: 'Se recalcula solo con lo que subes; si dice «Recalculando…», espera un momento y se actualiza.',
+      },
+      {
         titulo: 'Carpeta del mes: tu registrador para imprimir',
         icono: 'bi-folder2-open',
         ruta: '/carpeta',

@@ -152,8 +152,14 @@ public class ConcentradoIntegrationTests : ConJerarquiaTestBase
         var no = ded.Grupos.Single(g => g.Clave == "no_consideradas");
         no.Facturas.ShouldHaveSingleItem().Uuid.ShouldBe(Efectivo);
         no.Importe.ShouldBe(3000);
-        (await ComoAsync(Usuario, () => _concentrado.GetDetalleAsync(_cliente, Dia.Year, Dia.Month, "ingresos", true)))
-            .Grupos.Single(g => g.Clave == "consideradas").Importe.ShouldBe(1000);
+        // Las no autorizadas, por su motivo: un requisito que se puede corregir.
+        no.Subgrupos.ShouldHaveSingleItem().Clave.ShouldBe("requisito");
+        ded.Grupos.Single(g => g.Clave == "consideradas").Subgrupos.Sum(x => x.Facturas.Count).ShouldBe(1);
+        var cobradas = (await ComoAsync(Usuario, () => _concentrado.GetDetalleAsync(_cliente, Dia.Year, Dia.Month, "ingresos", true)))
+            .Grupos.Single(g => g.Clave == "consideradas");
+        cobradas.Importe.ShouldBe(1000);
+        // Y cómo se cobraron (de contado, con complemento…): las clases suman lo mismo.
+        cobradas.Subgrupos.Sum(x => x.Importe).ShouldBe(1000);
 
         // De la factura a su porqué: requisito con solución; y de dónde se tomó la que subió el cliente.
         var e = await ComoAsync(Usuario, () => _concentrado.GetFacturaAsync(_cliente, Dia.Year, Dia.Month, Efectivo.ToLowerInvariant()));

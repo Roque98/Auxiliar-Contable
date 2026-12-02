@@ -41,6 +41,12 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
   },
   {
+    // Impuestos por pagar: cada contribución con su cálculo, que baja hasta la factura (como los estados financieros).
+    path: 'impuestos',
+    loadComponent: () => import('./impuestos/impuestos.component').then(c => c.ImpuestosComponent),
+    canActivate: [authGuard],
+  },
+  {
     // Carpeta del mes: el registrador (estados de cuenta, ingresos y egresos día por día) en pantalla y en PDF carta.
     path: 'carpeta',
     loadComponent: () => import('./carpeta/carpeta.component').then(c => c.CarpetaComponent),
