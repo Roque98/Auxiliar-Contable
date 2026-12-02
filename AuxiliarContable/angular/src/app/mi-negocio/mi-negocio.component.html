@@ -60,6 +60,11 @@
   </div>
 
   @if (niveles().length) {
+    <div class="mn-barra-app">
+      <button type="button" class="mn-regresar" (click)="volverA(niveles().length - 2)" aria-label="Regresar">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i> Regresar</button>
+      <strong class="mn-titulo-app">{{ nivel()?.nombre }}</strong>
+    </div>
     <nav class="mn-migas" aria-label="Dónde estás">
       <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">{{ etiquetaDe(pestana()) }}</button>
       @for (x of niveles(); track $index; let i = $index, last = $last) {
@@ -87,7 +92,169 @@
   }
 
   @if (nivel(); as n) {
+   @for (k of [niveles().length]; track k) {
+   <div class="mn-pantalla">
     @switch (n.tipo) {
+      @case ('seccion') {
+        @if (n.tipo === 'seccion') {
+          <section class="mn-cabeza-app">
+            <p class="mn-etiqueta">{{ n.seccion.nombre }}</p>
+            <p class="mn-cifra-grande ig-cifra">{{ n.seccion.total | currency: 'MXN' : 'symbol-narrow' }}</p>
+            <p class="mn-nota">{{ n.seccion.explicacion }}</p>
+          </section>
+          @for (g of n.seccion.grupos; track g.nombre) {
+            <h3 class="mn-subtitulo-chico mn-grupo">{{ g.nombre }} <span class="ig-cifra">{{ g.total | currency: 'MXN' : 'symbol-narrow' }}</span></h3>
+            <ul class="mn-tarjetas">
+              @for (x of g.normas; track x.clave) {
+                <li><button type="button" class="mn-tarjeta-app" (click)="abrirNorma(x, g.nombre)">
+                  <span class="mn-tarjeta-texto">
+                    @if (x.clave !== 'otras') { <span class="mn-chip-nif">NIF {{ x.clave }}</span> }
+                    <strong>{{ x.nombre }}</strong>
+                    @if (x.tambienAplica.length) { <small>también: {{ x.tambienAplica.join(', ') }}</small> }
+                  </span>
+                  <span class="mn-tarjeta-cifra"><span class="ig-cifra">{{ x.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                    @if (x.saldoAnterior !== null && x.saldoAnterior !== undefined) { <small>antes {{ x.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
+                  <i class="bi bi-chevron-right mn-flecha" aria-hidden="true"></i>
+                </button></li>
+              }
+            </ul>
+          }
+        }
+      }
+      @case ('norma') {
+        @if (n.tipo === 'norma') {
+          <section class="mn-cabeza-app">
+            <p class="mn-etiqueta">{{ n.grupo }}</p>
+            <h2 class="mn-subtitulo">{{ n.norma.clave === 'otras' ? '' : 'NIF ' + n.norma.clave + ' · ' }}{{ n.norma.nombre }}</h2>
+            <p class="mn-cifra-grande ig-cifra">{{ n.norma.saldo | currency: 'MXN' : 'symbol-narrow' }}</p>
+          </section>
+          @if (balance()?.fichas?.[n.norma.clave]; as f) {
+            <details class="mn-que-dice">
+              <summary><i class="bi bi-book" aria-hidden="true"></i> ¿Qué dice la NIF {{ f.clave }}?</summary>
+              <ng-container *ngTemplateOutlet="fichaNif; context: { $implicit: f }"></ng-container>
+            </details>
+          }
+          @for (t of n.norma.tambienAplica; track t) {
+            @if (balance()?.fichas?.[t]; as f) {
+              <details class="mn-que-dice">
+                <summary><i class="bi bi-book" aria-hidden="true"></i> También aplica la NIF {{ f.clave }}</summary>
+                <ng-container *ngTemplateOutlet="fichaNif; context: { $implicit: f }"></ng-container>
+              </details>
+            }
+          }
+          <h3 class="mn-subtitulo-chico mn-grupo">Qué la forma</h3>
+          <ul class="mn-tarjetas">
+            @for (r of n.norma.rubros; track r.clave) {
+              <li>
+                @if (r.virtual) {
+                  <div class="mn-tarjeta-app mn-tarjeta-fija">
+                    <span class="mn-tarjeta-texto"><strong>{{ r.nombre }}</strong><small>NIF {{ r.nif }}</small></span>
+                    <span class="mn-tarjeta-cifra"><span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></span>
+                  </div>
+                } @else {
+                  <button type="button" class="mn-tarjeta-app" (click)="abrirRubro(r)">
+                    <span class="mn-tarjeta-texto"><strong>{{ r.nombre }}</strong><small>{{ r.clave }} · {{ r.cuentas.length }} cuenta(s)</small></span>
+                    <span class="mn-tarjeta-cifra"><span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                      @if (r.saldoAnterior !== null && r.saldoAnterior !== undefined) { <small>antes {{ r.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
+                    <i class="bi bi-chevron-right mn-flecha" aria-hidden="true"></i>
+                  </button>
+                }
+              </li>
+            } @empty {
+              <li><p class="ig-vacio">Sin saldos en esta NIF.</p></li>
+            }
+          </ul>
+        }
+      }
+      @case ('rubro') {
+        @if (n.tipo === 'rubro') {
+          <section class="mn-cabeza-app">
+            <p class="mn-etiqueta">{{ n.rubro.clave }}@if (n.rubro.nif) { · NIF {{ n.rubro.nif }} }</p>
+            <h2 class="mn-subtitulo">{{ n.rubro.nombre }}</h2>
+            <p class="mn-cifra-grande ig-cifra">{{ n.rubro.saldo | currency: 'MXN' : 'symbol-narrow' }}</p>
+          </section>
+          <h3 class="mn-subtitulo-chico mn-grupo">Sus cuentas</h3>
+          <ul class="mn-tarjetas">
+            @for (c of n.rubro.cuentas; track c.clave) {
+              <li><button type="button" class="mn-tarjeta-app" (click)="abrirCuenta(c.clave)">
+                <span class="mn-tarjeta-texto"><strong>{{ c.nombrePropio || c.nombre }}</strong>
+                  <small>@if (c.cuentaPropia) { {{ c.cuentaPropia }} · agrupador {{ c.clave }} } @else { {{ c.clave }} } · ver su auxiliar</small></span>
+                <span class="mn-tarjeta-cifra"><span class="ig-cifra">{{ c.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></span>
+                <i class="bi bi-chevron-right mn-flecha" aria-hidden="true"></i>
+              </button></li>
+            }
+          </ul>
+        }
+      }
+      @case ('poliza') {
+        @if (n.tipo === 'poliza') {
+          <section class="mn-cabeza-app">
+            <p class="mn-etiqueta">Póliza de {{ n.poliza.tipo }} · núm. {{ n.poliza.numero }} · {{ n.poliza.fecha }}</p>
+            <h2 class="mn-subtitulo">{{ n.poliza.concepto }}</h2>
+            <p class="mn-nota">@if (n.poliza.rfc) { RFC {{ n.poliza.rfc }} · }@if (n.poliza.uuid) { UUID {{ n.poliza.uuid }} · }@if (n.poliza.forma) { forma {{ n.poliza.forma }} }</p>
+          </section>
+          <div class="mn-poliza" role="table" aria-label="Renglones de la póliza">
+            <div class="mn-poliza-fila mn-poliza-cabeza" role="row">
+              <span role="columnheader">Cuenta</span><span role="columnheader">Cargo</span><span role="columnheader">Abono</span>
+            </div>
+            @for (r of n.poliza.renglones; track $index) {
+              <button type="button" class="mn-poliza-fila" role="row" [class.mn-resaltada]="r.cuenta === n.resaltada" (click)="abrirCuenta(r.cuenta)"
+                [attr.aria-label]="'Ver el auxiliar de ' + r.cuenta + ' ' + r.nombre">
+                <span role="cell" class="mn-poliza-cuenta"><strong>{{ r.cuenta }}</strong> {{ r.nombre }}@if (r.texto) { <small>{{ r.texto }}</small> }</span>
+                <span role="cell" class="ig-cifra">{{ r.debe ? (r.debe | currency: 'MXN' : 'symbol-narrow') : '' }}</span>
+                <span role="cell" class="ig-cifra">{{ r.haber ? (r.haber | currency: 'MXN' : 'symbol-narrow') : '' }}</span>
+              </button>
+            }
+            <div class="mn-poliza-fila mn-poliza-total" role="row">
+              <span role="cell">Sumas iguales @if (n.poliza.cuadra) { <i class="bi bi-check-circle mn-exito" aria-label="cuadra"></i> } @else { <span class="ig-etiqueta ig-etiqueta-error">no cuadra</span> }</span>
+              <span role="cell" class="ig-cifra">{{ n.poliza.totalDebe | currency: 'MXN' : 'symbol-narrow' }}</span>
+              <span role="cell" class="ig-cifra">{{ n.poliza.totalHaber | currency: 'MXN' : 'symbol-narrow' }}</span>
+            </div>
+          </div>
+          <p class="mn-nota">Toca un renglón para ver el auxiliar de esa cuenta.</p>
+          <button type="button" class="ig-btn ig-btn-principal mn-boton-grande" (click)="verSoporte(n.poliza, n.anio, n.mes)">
+            <i class="bi bi-paperclip" aria-hidden="true"></i> Ver con qué se hizo esta póliza</button>
+        }
+      }
+      @case ('soporte') {
+        @if (n.tipo === 'soporte') {
+          <section class="mn-cabeza-app">
+            <p class="mn-etiqueta">Soporte de la póliza {{ n.soporte.poliza }}</p>
+            <p>{{ n.soporte.explicacion }}</p>
+            @if (n.soporte.origen === 'operacion') {
+              <p class="mn-nota">{{ n.soporte.sentido === 'cobro' ? 'Cobro' : 'Pago' }} del {{ n.soporte.fecha | date: 'dd/MM/yyyy' }}
+                @if (n.soporte.contraparte) { · {{ n.soporte.contraparte }} } · {{ n.soporte.descripcion }}
+                · <strong class="ig-cifra">{{ n.soporte.importe | currency: 'MXN' : 'symbol-narrow' }}</strong></p>
+            }
+          </section>
+          <ul class="mn-tarjetas">
+            @for (p of n.soporte.patas; track p.que) {
+              <li class="mn-pata" [class.mn-pata-ok]="p.estado === 'ligada'" [class.mn-pata-nohay]="p.estado === 'no_hay'" [class.mn-pata-falta]="p.estado === 'pendiente'">
+                <div class="mn-pata-cabeza">
+                  <i class="bi" [class.bi-receipt]="p.que === 'Factura'" [class.bi-bank]="p.que === 'Transacción'" [class.bi-clipboard-check]="p.que === 'Control interno'" aria-hidden="true"></i>
+                  <strong>{{ p.que }}</strong>
+                  <span class="ig-etiqueta" [class.ig-etiqueta-exito]="p.estado === 'ligada'" [class.ig-etiqueta-alerta]="p.estado === 'no_hay'" [class.ig-etiqueta-error]="p.estado === 'pendiente'">
+                    {{ p.estado === 'ligada' ? 'Amarrada' : p.estado === 'no_hay' ? 'No hay' : 'Falta' }}</span>
+                </div>
+                @if (p.detalle) { <p class="mn-nota mn-detalle-pata">{{ p.detalle }}</p> }
+                @if (p.factura; as f) {
+                  <div class="mn-factura-mini">
+                    <p><strong>{{ f.emisorNombre || f.emisorRfc }}</strong> → {{ f.receptorNombre || f.receptorRfc }}</p>
+                    <p class="mn-nota">{{ f.tipo }} {{ f.serie }}{{ f.folio }} · {{ f.fecha }} · forma {{ f.formaPago }} · {{ f.metodoPago }} · total <strong>{{ f.total }}</strong></p>
+                    @if (f.conceptos.length) { <ul class="mn-puntos">@for (c of f.conceptos; track $index) { <li>{{ c }}</li> }</ul> }
+                  </div>
+                }
+                @if (p.documentoId) {
+                  <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="verArchivo(p)">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver {{ p.archivo }}</button>
+                }
+              </li>
+            } @empty {
+              <li><p class="ig-vacio">Esta póliza no tiene documentos amarrados.</p></li>
+            }
+          </ul>
+        }
+      }
       @case ('cuenta') {
         @if (n.tipo === 'cuenta') {
           <section class="ig-panel">
@@ -137,13 +304,14 @@
               </ul>
             }
 
-            <h3 class="mn-subtitulo-chico">Pólizas{{ n.cuenta.movimientosRecortados ? ' (las más recientes)' : '' }}</h3>
+            <h3 class="mn-subtitulo-chico">Auxiliar: movimientos{{ n.cuenta.movimientosRecortados ? ' (los más recientes)' : '' }}</h3>
+            <p class="mn-nota">Toca un movimiento para ver su póliza completa.</p>
             @if (n.cuenta.movimientos.length) {
               <ul class="mn-lista">
                 @for (m of n.cuenta.movimientos; track $index) {
                   <li>
-                    <button type="button" class="mn-fila" [disabled]="!m.uuid" (click)="abrirFactura(m.uuid, m.fecha)">
-                      <span class="mn-quien">{{ m.concepto }}<small>{{ m.fecha }} · {{ m.poliza }} · {{ m.cuenta }}@if (m.archivo) { · {{ m.archivo }} }</small></span>
+                    <button type="button" class="mn-fila" (click)="abrirPoliza(m)" [attr.aria-label]="'Abrir la póliza ' + m.poliza + ' del ' + m.fecha">
+                      <span class="mn-quien">{{ m.concepto }}<small>{{ m.fecha }} · póliza {{ m.poliza }} · {{ m.cuenta }}@if (m.archivo) { · {{ m.archivo }} }</small></span>
                       <span class="ig-cifra mn-cargo-abono">
                         @if (m.debe) { <span>Cargo {{ m.debe | currency: 'MXN' : 'symbol-narrow' }}</span> }
                         @if (m.haber) { <span>Abono {{ m.haber | currency: 'MXN' : 'symbol-narrow' }}</span> }
@@ -187,20 +355,28 @@
         }
       }
     }
+   </div>
+   }
   } @else if (pestana() === 'balance') {
     @if (balance(); as b) {
-      <section class="ig-panel mn-ecuacion" aria-label="Ecuación contable">
-        <div class="mn-termino"><p class="mn-etiqueta">Activo</p><p class="mn-cifra-grande ig-cifra">{{ b.activo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <span class="mn-signo" aria-hidden="true">=</span>
-        <div class="mn-termino"><p class="mn-etiqueta">Pasivo</p><p class="mn-cifra-grande ig-cifra">{{ b.pasivo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <span class="mn-signo" aria-hidden="true">+</span>
-        <div class="mn-termino"><p class="mn-etiqueta">Capital</p><p class="mn-cifra-grande ig-cifra">{{ b.capital | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
-        <p class="mn-nota mn-ecuacion-pie">
-          Al cierre de {{ nombreDelMes(b.mes) }} {{ b.anio }}@if (b.hayContabilidad) {; sale de {{ b.desde }} y {{ b.mesesConPolizas }} mes(es) con pólizas}.
-          @if (b.diferencia === 0 && b.hayContabilidad) { <span class="mn-exito"><i class="bi bi-check-circle" aria-hidden="true"></i> Cuadra.</span> }
-          @if (b.hayAnterior) { Comparado con {{ b.anterior }}: activo {{ b.activoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}, pasivo {{ b.pasivoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}, capital {{ b.capitalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}. }
-        </p>
+      <section class="mn-ecuacion-app" aria-label="Activo = Pasivo + Capital. Toca uno para abrirlo.">
+        @for (t of [['activo', 'Activo', 'Lo que tienes', b.activo, b.activoAnterior], ['pasivo', 'Pasivo', 'Lo que debes', b.pasivo, b.pasivoAnterior], ['capital', 'Capital', 'Lo que es tuyo', b.capital, b.capitalAnterior]]; track t[0]; let i = $index) {
+          @if (i === 1) { <span class="mn-signo-app" aria-hidden="true">=</span> }
+          @if (i === 2) { <span class="mn-signo-app" aria-hidden="true">+</span> }
+          <button type="button" class="mn-termino-app mn-termino-{{ t[0] }}" (click)="abrirSeccion($any(t[0]))" [disabled]="!seccionDe($any(t[0]))">
+            <span class="mn-termino-nombre">{{ t[1] }}</span>
+            <span class="mn-termino-que">{{ t[2] }}</span>
+            <span class="mn-termino-cifra ig-cifra">{{ $any(t[3]) | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span>
+            @if (b.hayAnterior) { <small class="mn-termino-antes">antes {{ $any(t[4]) | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }
+            <span class="mn-termino-ir">Ver <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+          </button>
+        }
       </section>
+      <p class="mn-nota mn-ecuacion-pie">
+        Al cierre de {{ nombreDelMes(b.mes) }} {{ b.anio }}@if (b.hayContabilidad) {; sale de {{ b.desde }} y {{ b.mesesConPolizas }} mes(es) con pólizas}.
+        @if (b.diferencia === 0 && b.hayContabilidad) { <span class="mn-exito"><i class="bi bi-check-circle" aria-hidden="true"></i> Cuadra.</span> }
+        @if (b.hayAnterior) { «Antes» es {{ b.anterior }}. }
+        Toca Activo, Pasivo o Capital para bajar: NIF → cuentas → auxiliar → póliza → la factura, el pago y el ticket.</p>
       @for (a of b.avisos; track a) {
         <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
       }
@@ -224,58 +400,21 @@
       <div class="mn-secciones">
         @for (s of b.secciones; track s.clave) {
           <section class="ig-panel mn-seccion">
-            <h2 class="mn-subtitulo">{{ s.nombre }} <span class="ig-cifra">{{ s.total | currency: 'MXN' : 'symbol-narrow' }}</span>
-              @if (b.hayAnterior) { <small class="mn-antes">antes {{ s.totalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</h2>
-            <p class="mn-nota">{{ s.explicacion }}</p>
+            <button type="button" class="mn-seccion-titulo" (click)="abrirSeccion(s.clave)">
+              <span>{{ s.nombre }}</span><span class="ig-cifra">{{ s.total | currency: 'MXN' : 'symbol-narrow' }}</span>
+              <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
             @for (g of s.grupos; track g.nombre) {
-              <h3 class="mn-subtitulo-chico">{{ g.nombre }} <span class="ig-cifra">{{ g.total | currency: 'MXN' : 'symbol-narrow' }}</span>
-                @if (b.hayAnterior) { <small class="mn-antes">antes {{ g.totalAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</h3>
-              <ul class="mn-lista">
-                @for (n of g.normas; track n.clave) {
-                  <li>
-                    <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has(s.clave + g.nombre + n.clave)" (click)="alternar(s.clave + g.nombre + n.clave)">
-                      <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has(s.clave + g.nombre + n.clave)" [class.bi-chevron-right]="!abiertos().has(s.clave + g.nombre + n.clave)" aria-hidden="true"></i>
-                        {{ n.clave === 'otras' ? '' : 'NIF ' + n.clave + ' · ' }}{{ n.nombre }}</span>
-                        @if (n.tambienAplica.length) { <small>también: {{ n.tambienAplica.join(', ') }}</small> }</span>
-                      <span class="mn-cifras"><span class="ig-cifra">{{ n.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
-                        @if (b.hayAnterior) { <small>antes {{ n.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
-                    </button>
-                    @if (abiertos().has(s.clave + g.nombre + n.clave)) {
-                      <div class="mn-detalle">
-                        @if (b.fichas[n.clave]; as f) { <ng-container *ngTemplateOutlet="fichaNif; context: { $implicit: f }"></ng-container> }
-                        @for (t of n.tambienAplica; track t) {
-                          @if (b.fichas[t]; as f) { <ng-container *ngTemplateOutlet="fichaNif; context: { $implicit: f }"></ng-container> }
-                        }
-                        <ul class="mn-lista">
-                          @for (r of n.rubros; track r.clave) {
-                            <li>
-                              @if (r.virtual) {
-                                <div class="mn-fila mn-fila-fija"><span class="mn-quien">{{ r.nombre }}<small>NIF {{ r.nif }}</small></span>
-                                  <span class="mn-cifras"><span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
-                                    @if (b.hayAnterior) { <small>antes {{ r.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span></div>
-                              } @else {
-                                <button type="button" class="mn-fila" [attr.aria-expanded]="abiertos().has(r.clave)" (click)="alternar(r.clave)">
-                                  <span class="mn-quien"><span><i class="bi" [class.bi-chevron-down]="abiertos().has(r.clave)" [class.bi-chevron-right]="!abiertos().has(r.clave)" aria-hidden="true"></i>
-                                    {{ r.nombre }}</span><small>{{ r.clave }}@if (r.nif) { · NIF {{ r.nif }} }</small></span>
-                                  <span class="mn-cifras"><span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
-                                    @if (b.hayAnterior) { <small>antes {{ r.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
-                                </button>
-                                @if (abiertos().has(r.clave)) {
-                                  <ul class="mn-lista mn-sublista">
-                                    @for (c of r.cuentas; track c.clave) {
-                                      <li><button type="button" class="mn-fila" (click)="abrirCuenta(c.clave)">
-                                        <span class="mn-quien">{{ c.nombrePropio || c.nombre }}<small>@if (c.cuentaPropia) { {{ c.cuentaPropia }} · agrupador {{ c.clave }} } @else { {{ c.clave }} }</small></span>
-                                        <span class="ig-cifra">{{ c.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></button></li>
-                                    }
-                                  </ul>
-                                }
-                              }
-                            </li>
-                          }
-                        </ul>
-                      </div>
-                    }
-                  </li>
+              <h3 class="mn-subtitulo-chico mn-grupo">{{ g.nombre }} <span class="ig-cifra">{{ g.total | currency: 'MXN' : 'symbol-narrow' }}</span></h3>
+              <ul class="mn-tarjetas">
+                @for (x of g.normas; track x.clave) {
+                  <li><button type="button" class="mn-tarjeta-app" (click)="abrirNorma(x, g.nombre)">
+                    <span class="mn-tarjeta-texto">
+                      @if (x.clave !== 'otras') { <span class="mn-chip-nif">NIF {{ x.clave }}</span> }
+                      <strong>{{ x.nombre }}</strong></span>
+                    <span class="mn-tarjeta-cifra"><span class="ig-cifra">{{ x.saldo | currency: 'MXN' : 'symbol-narrow' }}</span>
+                      @if (b.hayAnterior) { <small>antes {{ x.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
+                    <i class="bi bi-chevron-right mn-flecha" aria-hidden="true"></i>
+                  </button></li>
                 }
               </ul>
             }

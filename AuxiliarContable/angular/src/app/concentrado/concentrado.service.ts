@@ -220,6 +220,50 @@ export interface MovimientoDeCuentaDto {
   entroUtc?: string | null;
 }
 
+/** Una póliza completa: todos sus renglones y si cuadra. */
+export interface PolizaDetalladaDto {
+  poliza: string;
+  tipo: string;
+  numero: number;
+  fecha: string;
+  concepto: string;
+  uuid?: string | null;
+  rfc?: string | null;
+  total?: number | null;
+  forma?: string | null;
+  renglones: { cuenta: string; nombre: string; texto: string; debe: number; haber: number }[];
+  totalDebe: number;
+  totalHaber: number;
+  cuadra: boolean;
+}
+
+export interface PataDelSoporteDto {
+  que: string;
+  estado: 'ligada' | 'no_hay' | 'pendiente';
+  detalle?: string | null;
+  documentoId?: string | null;
+  archivo?: string | null;
+  tipoMime?: string | null;
+  factura?: {
+    serie?: string | null; folio?: string | null; fecha?: string | null; tipo?: string | null;
+    emisorRfc?: string | null; emisorNombre?: string | null; receptorRfc?: string | null; receptorNombre?: string | null;
+    subTotal?: string | null; total?: string | null; formaPago?: string | null; metodoPago?: string | null; conceptos: string[];
+  } | null;
+}
+
+/** Con qué se hizo una póliza: la operación y sus tres patas, o qué es (nómina, cierre…). */
+export interface SoporteDePolizaDto {
+  poliza: string;
+  origen: 'operacion' | 'factura' | 'nomina' | 'cierre' | 'otro';
+  explicacion: string;
+  fecha?: string | null;
+  sentido?: string | null;
+  importe?: number | null;
+  descripcion?: string | null;
+  contraparte?: string | null;
+  patas: PataDelSoporteDto[];
+}
+
 export interface CuentaContableDto {
   clave: string;
   nombre: string;
@@ -256,6 +300,14 @@ export class ConcentradoService {
 
   rubros(organizacionId: string, anio: number, mes: number, seccion: string): Observable<RubrosContablesDto> {
     return this.rest.request<void, RubrosContablesDto>({ method: 'GET', url: `${this.base}/rubros/${organizacionId}`, params: { anio, mes, seccion } }, this.api);
+  }
+
+  poliza(organizacionId: string, anio: number, mes: number, poliza: string): Observable<PolizaDetalladaDto> {
+    return this.rest.request<void, PolizaDetalladaDto>({ method: 'GET', url: `${this.base}/poliza/${organizacionId}`, params: { anio, mes, poliza } }, this.api);
+  }
+
+  soporteDePoliza(organizacionId: string, anio: number, mes: number, poliza: string): Observable<SoporteDePolizaDto> {
+    return this.rest.request<void, SoporteDePolizaDto>({ method: 'GET', url: `${this.base}/soporte-de-poliza/${organizacionId}`, params: { anio, mes, poliza } }, this.api);
   }
 
   cuenta(organizacionId: string, anio: number, mes: number, cuenta: string): Observable<CuentaContableDto> {
