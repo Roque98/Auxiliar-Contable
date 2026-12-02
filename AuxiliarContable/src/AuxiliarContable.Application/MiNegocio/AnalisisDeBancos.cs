@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -48,6 +48,7 @@ public static class AnalisisDeBancos
         return (r, salida) switch
         {
             ("201" or "202", true) => "Proveedores",
+            ("205", true) => "Acreedores diversos",
             ("120", true) => "Anticipos a proveedores",
             ("105", false) => "Cobros a clientes",
             ("206", false) => "Anticipos de clientes",

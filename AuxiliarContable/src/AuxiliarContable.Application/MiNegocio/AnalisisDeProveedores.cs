@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -81,7 +81,10 @@ public static class AnalisisDeProveedores
         };
     }
 
-    private static bool EsProveedores(string cuenta) => cuenta.StartsWith("201", StringComparison.Ordinal);
+    /// <summary>Lo que se le debe al tercero: proveedores (mercancía e insumos) o acreedores diversos (gastos, servicios e
+    /// inversiones; el motor separa por la sustancia de cada compra).</summary>
+    private static bool EsProveedores(string cuenta) =>
+        cuenta.StartsWith("201", StringComparison.Ordinal) || cuenta.StartsWith("205", StringComparison.Ordinal);
 
     private static bool EsDinero(string cuenta) => cuenta.StartsWith("101", StringComparison.Ordinal) || cuenta.StartsWith("102", StringComparison.Ordinal);
 
