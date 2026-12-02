@@ -39,6 +39,8 @@
 @if (clienteId()) {
   <section aria-labelledby="cm-paso1">
     <h2 id="cm-paso1"><span class="cm-numero">1</span> Carga la información de {{ meses[mes - 1] }} {{ anio }}</h2>
+    <p class="cm-nota">Hasta 100 archivos por casilla en cada subida. Si el cliente solo entrega por semana o quincena, también se puede en «Mi información › Subir varios días»;
+      recuérdale que el día a día es más efectivo (se revisa y corrige al momento).</p>
     <div class="cm-zonas">
       @for (z of zonas; track z.clave) {
         <div class="cm-zona" [attr.data-testid]="'zona-' + z.clave">

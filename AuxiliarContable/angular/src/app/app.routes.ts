@@ -90,6 +90,8 @@ export const APP_ROUTES: Routes = [
         loadComponent: () => import('./control-interno/control-interno.component').then(c => c.ControlInternoComponent),
       },
       { path: 'todo', loadComponent: () => import('./mi-informacion/todo.component').then(c => c.TodoComponent) },
+      // La semana, quincena o mes de una vez, en tres casillas (menos efectivo que el día a día).
+      { path: 'periodo', loadComponent: () => import('./mi-informacion/subir-periodo.component').then(c => c.SubirPeriodoComponent) },
     ],
   },
   {

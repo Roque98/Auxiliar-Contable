@@ -50,6 +50,7 @@ export class MiInformacionComponent {
       ],
     },
     { ruta: 'todo', nombre: 'Todo', icono: 'bi-diagram-3', formas: [] },
+    { ruta: 'periodo', nombre: 'Subir varios días', icono: 'bi-calendar-week', formas: [] },
   ];
 
   /** La pestaña en la que se está (primer tramo después de /mi-informacion). */

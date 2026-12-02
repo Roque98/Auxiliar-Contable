@@ -1,0 +1,75 @@
+<section class="sp-aviso" role="note">
+  <i class="bi bi-lightbulb" aria-hidden="true"></i>
+  <p><strong>Subir por semana, quincena o mes funciona, pero es menos efectivo que el día a día.</strong>
+    Lo de cada día se revisa y se corrige al momento; lo que llega junto se revisa después. Úsalo solo si hace falta.</p>
+</section>
+
+<div class="sp-barra">
+  @if (clientes(); as lista) {
+    @if (lista.length > 1) {
+      <label class="sp-campo">
+        <span>Cliente</span>
+        <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
+          <option [ngValue]="null" disabled>Elige un cliente…</option>
+          @for (c of lista; track c.id) {
+            <option [ngValue]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </label>
+    }
+  }
+  <label class="sp-campo">
+    <span>Qué subes</span>
+    <select class="ig-control" [ngModel]="periodo()" (ngModelChange)="periodo.set($event)">
+      <option value="semana">Una semana</option>
+      <option value="quincena">Una quincena</option>
+      <option value="mes">Un mes</option>
+    </select>
+  </label>
+  <label class="sp-campo">
+    <span>{{ periodo() === 'mes' ? 'Cualquier día del mes' : 'Desde el día' }}</span>
+    <input class="ig-control" type="date" [ngModel]="fecha()" (ngModelChange)="fecha.set($event)" />
+  </label>
+</div>
+
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+@if (clienteId()) {
+  <p class="sp-nota">Subes {{ texto() }}. Lo que no trae fecha (tickets, capturas) se acomoda en ese mes; las facturas y los estados de cuenta, en el de su fecha.
+    Hasta {{ maximo }} archivos por casilla en cada subida.</p>
+  <div class="sp-zonas">
+    @for (z of zonas; track z.clave) {
+      <div class="ig-panel sp-zona">
+        <h3><i [class]="'bi ' + z.icono" aria-hidden="true"></i> {{ z.titulo }}</h3>
+        <p class="sp-nota">{{ z.ayuda }}</p>
+        <label class="ig-btn ig-btn-secundario sp-boton">
+          <i class="bi bi-upload" aria-hidden="true"></i> Subir {{ z.titulo.toLowerCase() }}
+          <input type="file" multiple [accept]="z.acepta" (change)="subir($event, z.clave)" hidden />
+        </label>
+        @if (avances()[z.clave]; as a) {
+          <p class="sp-avance" role="status">
+            @if (a.hechos < a.total) {
+              <span class="ig-girando" aria-hidden="true"></span> Subiendo {{ a.hechos }} de {{ a.total }}…
+            } @else {
+              <i class="bi bi-check2-circle" aria-hidden="true"></i>
+              {{ a.total - a.errores.length }} subido(s)
+              @if (a.duplicados) { · {{ a.duplicados }} ya estaban }
+              @if (a.errores.length) { · {{ a.errores.length }} con problema }
+            }
+          </p>
+          @if (a.errores.length) {
+            <ul class="sp-errores">
+              @for (e of a.errores; track $index) {
+                <li><strong>{{ e.nombre }}</strong>: {{ e.motivo }}</li>
+              }
+            </ul>
+          }
+        }
+      </div>
+    }
+  </div>
+} @else if (clientes()?.length) {
+  <p class="ig-ayuda">Elige un cliente.</p>
+}

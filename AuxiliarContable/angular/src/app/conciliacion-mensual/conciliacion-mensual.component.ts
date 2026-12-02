@@ -9,6 +9,7 @@ import { TipoDeDocumento } from '../documentos/tipos';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { MesaService, SaldosDeAperturaDto } from '../mesa/mesa.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
+import { MAX_POR_TIPO } from '../mi-informacion/periodo';
 import { Apertura, CuentaDelCatalogo, aApertura, catalogoAXml, leerBalanzaTabla, leerBalanzaXml, leerCatalogo, leerCatalogoTabla, mesSiguiente, partirCsv } from './balanza';
 import { ES_EXCEL, filasDeExcel } from './excel';
 
@@ -260,6 +261,10 @@ export class ConciliacionMensualComponent implements OnInit {
     entrada.value = '';
     const id = this.clienteId();
     if (!id || !archivos.length) {
+      return;
+    }
+    if (archivos.length > MAX_POR_TIPO) {
+      this.error.set(`Son ${archivos.length} archivos: por ahora caben hasta ${MAX_POR_TIPO} por casilla en cada subida. Súbelos en tandas.`);
       return;
     }
     const avance: Avance = { total: archivos.length, hechos: 0, duplicados: 0, errores: [] };
