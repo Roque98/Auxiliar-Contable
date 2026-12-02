@@ -105,6 +105,8 @@ public class AuxiliarContableDbContext :
 
     public DbSet<Credenciales.SelloDigital> SellosDigitales { get; set; }
 
+    public DbSet<Concentrado.VistazoElegido> VistazosElegidos { get; set; }
+
     public DbSet<Credenciales.NipDeUsuario> NipsDeUsuarios { get; set; }
 
     public DbSet<Credenciales.UsoDeCredencial> UsosDeCredenciales { get; set; }
@@ -744,6 +746,15 @@ public class AuxiliarContableDbContext :
             b.Property(x => x.NumeroDeCertificado).HasMaxLength(Credenciales.CredencialesConsts.NumeroDeCertificadoLength);
             b.Property(x => x.Autorizados).IsRequired().HasMaxLength(Credenciales.CredencialesDelCliente.MaxAutorizadosLength).HasDefaultValue("");
             b.HasIndex(x => x.OrganizacionId).IsUnique();
+        });
+
+        // Los vistazos que eligió cada cliente para su «Vistazo rápido» (solo del catálogo).
+        builder.Entity<Concentrado.VistazoElegido>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "VistazosElegidos", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Clave).IsRequired().HasMaxLength(Concentrado.VistazoElegido.MaxClaveLength);
+            b.HasIndex(x => x.OrganizacionId);
         });
 
         // Los sellos digitales (CSD) de cada cliente, cifrados como la e.firma.

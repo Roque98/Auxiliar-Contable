@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -54,6 +54,18 @@ public class LeyesDelClienteIntegrationTests : ConJerarquiaTestBase
         new RemoteStreamContent(new MemoryStream(Encoding.UTF8.GetBytes("%PDF-1.7 " + texto)), nombre, "application/pdf");
 
     private Task<int> ProcesarAsync() => WithUnitOfWorkAsync(() => GetRequiredService<ProcesadorDeLeyesDelCliente>().ProcesarAsync());
+
+    [Fact]
+    public async Task El_despacho_ve_las_leyes_que_subieron_los_clientes_y_cuales_actualizar()
+    {
+        await ComoAsync(Usuario, () => _leyes.SubirAsync(_cliente, Pdf("ley de ingresos 2025"), "municipal", "JAL", "Zapopan",
+            "Ley de Ingresos del Municipio de Zapopan para el ejercicio 2025"));
+        await Should.ThrowAsync<Volo.Abp.Authorization.AbpAuthorizationException>(() => ComoAsync(Usuario, () => _leyes.GetPorActualizarAsync()));
+
+        var lista = await ComoAsync(Administrador, () => _leyes.GetPorActualizarAsync());
+        var ley = lista.ShouldHaveSingleItem();
+        (ley.Cliente, ley.Municipio, ley.Situacion).ShouldBe(("Panadería de prueba", "Zapopan", DateTime.Now.Year > 2025 ? "por_actualizar" : "al_dia"));
+    }
 
     [Fact]
     public async Task El_cliente_sube_el_despacho_decide_y_lo_aceptado_reemplaza_al_sistema()

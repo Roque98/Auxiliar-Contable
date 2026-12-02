@@ -367,14 +367,39 @@ export const SECCIONES: Seccion[] = [
         nota: 'Es el texto de la ley tal cual, sin interpretación: lo que hay que hacer en tu caso lo decide tu contador.',
       },
       {
+        titulo: 'Leyes por actualizar (despacho)',
+        icono: 'bi-journal-arrow-up',
+        ruta: '/leyes-por-actualizar',
+        permisos: ['AuxiliarContable.Organizaciones'],
+        pasos: [
+          'Abre «Leyes por actualizar»: están las leyes y reglamentos que subieron los clientes (las de nuestra biblioteca no, esas se actualizan solas).',
+          '«Por actualizar»: la ley de ingresos de un año pasado (cada año sale una nueva). «Por revisar»: tiene más de un año; puede estar reformada.',
+          'Consigue la versión nueva, pulsa «Subir la versión nueva» (abre «Subir ley municipal» de ese cliente), súbela y quita la vieja.',
+        ],
+        nota: 'No se bajan solas porque no las encontramos en línea; por eso las subió el cliente.',
+      },
+      {
+        titulo: 'Vistazo rápido',
+        icono: 'bi-clipboard-data',
+        ruta: '/concentrado',
+        pasos: [
+          'Abre «Vistazo rápido» y elige el mes. En «Resumen» ves lo que tienes y lo que debes al cierre del mes, y cuánto cambió contra el mes pasado.',
+          'Debajo están «Mis vistazos»: tarjetas con el saldo de lo que te interesa (dinero en caja y bancos, clientes que te deben, proveedores por pagar, impuestos retenidos, ventas y gastos del año…), lo que entró y salió en el mes y cuánto había antes.',
+          '«Agregar un vistazo» abre el catálogo, por grupos (lo que tienes, lo que debes, capital, resultados del año) y con buscador. Abre «Una cuenta en específico» para cualquier cuenta o subcuenta del catálogo del SAT (por ejemplo 102.01 o 205). Solo se pueden elegir los del catálogo. Con la «x» quitas uno.',
+          'Las pestañas «Lo que debo», «Lo que tengo», «Deudas fiscales», «Ingresos» y «Capital» bajan al detalle de cada cifra hasta la póliza y la factura.',
+        ],
+        nota: 'Los vistazos que elijas son del cliente: los ve también el despacho.',
+      },
+      {
         titulo: 'Mis leyes estatales y municipales',
         icono: 'bi-journal-text',
-        ruta: '/concentrado',
+        ruta: '/mis-leyes',
         texto: [
           'Si el sistema no calcula de acuerdo a tu ley estatal o municipal, sube las leyes en este apartado y se trabajará a partir de ahí.',
         ],
         pasos: [
           'Abre «Subir ley municipal» en el menú (o mándasela al asistente por el chat con el clip: él la guarda aquí).',
+          'Cuando el motor termina de leerla, queda guardada para el asistente y el PDF se quita de tus documentos. Si otro cliente ya había subido el mismo documento, te dice que ya la teníamos.',
           'Arriba ves «Leyes y reglamentos que te aplican»: por tu domicilio fiscal y lo que haces (giro, trabajadores, local, inmuebles, vehículos, ventas al gobierno) te decimos qué leyes estatales y qué reglamentos de tu municipio te tocan (licencia de funcionamiento, protección civil, anuncios, uso de suelo, construcción, residuos…), por qué y qué te piden. Las que ya tenemos las agregas con «Usar esta ley», sin subirlas.',
           'Si tu municipio aún no está en la plataforma te lo avisamos: de él solo tenemos lo federal y lo estatal. En cada ley o reglamento que nos falte, «Súbela tú» llena el formulario por ti.',
           'Si tu municipio no tiene un reglamento propio de un tema (por ejemplo, de licencias de funcionamiento), te decimos qué otros reglamentos de tu municipio lo tratan y en qué artículos (el Bando, el de mercados, el de comercio en vía pública…).',

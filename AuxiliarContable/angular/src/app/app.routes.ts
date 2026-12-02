@@ -125,6 +125,13 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
   },
   {
+    // Solo el despacho: las leyes que subieron los clientes y cuáles actualizar a mano.
+    path: 'leyes-por-actualizar',
+    loadComponent: () => import('./mis-leyes/leyes-por-actualizar.component').then(c => c.LeyesPorActualizarComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { requiredPolicy: 'AuxiliarContable.Organizaciones' },
+  },
+  {
     // «Subir ley municipal»: «Mis leyes» del cliente en su propio apartado. El servidor decide qué clientes ve cada quien.
     path: 'mis-leyes',
     loadComponent: () => import('./mis-leyes/pagina-mis-leyes.component').then(c => c.PaginaMisLeyesComponent),

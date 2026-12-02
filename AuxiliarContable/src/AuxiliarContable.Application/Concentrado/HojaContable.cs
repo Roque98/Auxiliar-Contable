@@ -55,6 +55,10 @@ public class HojaContable : ITransientDependency
     public static CuentaDelCatalogo? DelCatalogo(string codigo) => Catalogo.Value.GetValueOrDefault(codigo);
 
     /// <summary>Las cuentas de primer nivel (rubros) del código agrupador, en orden.</summary>
+    /// <summary>Todas las cuentas del código agrupador (rubros y subcuentas), en orden.</summary>
+    public static IEnumerable<CuentaDelCatalogo> CuentasDelCatalogo() =>
+        Catalogo.Value.Values.OrderBy(c => c.Codigo, StringComparer.Ordinal);
+
     public static IEnumerable<CuentaDelCatalogo> RubrosDelCatalogo() =>
         Catalogo.Value.Values.Where(c => !c.Codigo.Contains('.')).OrderBy(c => c.Codigo, StringComparer.Ordinal);
 

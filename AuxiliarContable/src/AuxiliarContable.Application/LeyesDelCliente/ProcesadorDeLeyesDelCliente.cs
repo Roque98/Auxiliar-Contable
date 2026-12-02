@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -37,6 +37,7 @@ public class ProcesadorDeLeyesDelCliente : ITransientDependency
     private readonly IRepository<PreguntaSobreLeyes, Guid> _preguntas;
     private readonly IRepository<Documento, Guid> _documentos;
     private readonly AlmacenDeDocumentos _almacen;
+    private readonly IDataFilter _filtros;
     private readonly AnalizadorNormativo _normativa;
     private readonly IRepository<PerfilFiscal, Guid> _perfiles;
     private readonly IMotorFiscal _motor;
@@ -48,8 +49,9 @@ public class ProcesadorDeLeyesDelCliente : ITransientDependency
     public ProcesadorDeLeyesDelCliente(IRepository<LeyDelCliente, Guid> leyes, IRepository<HallazgoDeLey, Guid> hallazgos,
         IRepository<PreguntaSobreLeyes, Guid> preguntas, IRepository<Documento, Guid> documentos, AlmacenDeDocumentos almacen,
         AnalizadorNormativo normativa, IRepository<PerfilFiscal, Guid> perfiles, IMotorFiscal motor, IUnitOfWorkManager unidades, IGuidGenerator guids, IClock reloj,
-        ILogger<ProcesadorDeLeyesDelCliente> log)
+        ILogger<ProcesadorDeLeyesDelCliente> log, IDataFilter filtros)
     {
+        _filtros = filtros;
         _leyes = leyes;
         _hallazgos = hallazgos;
         _preguntas = preguntas;
@@ -147,6 +149,24 @@ public class ProcesadorDeLeyesDelCliente : ITransientDependency
         }
     }
 
+    /// <summary>
+    /// Ya leída (con artículos), la ley vive en el índice del motor: el PDF sale de la bóveda del cliente (borrado lógico:
+    /// los bytes se quedan para releerla si el motor perdiera su índice; nunca para las de la biblioteca, que no tienen PDF).
+    /// </summary>
+    private async Task QuitarElPdfAsync(LeyDelCliente ley, int? articulos)
+    {
+        if (ley.Biblioteca != null || ley.DocumentoId == Guid.Empty || articulos is not > 0)
+        {
+            return;
+        }
+
+        var doc = await _documentos.FindAsync(ley.DocumentoId);
+        if (doc != null)
+        {
+            await _documentos.DeleteAsync(doc, autoSave: true);
+        }
+    }
+
     private async Task<int> LeerAsync(LeyDelCliente ley)
     {
         try
@@ -166,7 +186,13 @@ public class ProcesadorDeLeyesDelCliente : ITransientDependency
             }
             else if (r == null)
             {
-                var doc = await _documentos.GetAsync(ley.DocumentoId);
+                // El PDF se quita de la vista al quedar leído, pero se conserva para volver a leerlo si el motor lo pierde
+                Documento doc;
+                using (_filtros.Disable<ISoftDelete>())
+                {
+                    doc = await _documentos.GetAsync(ley.DocumentoId);
+                }
+
                 r = await _motor.IndexarLeyAsync(new ArchivoParaElMotor(ley.NombreDelArchivo, await _almacen.LeerAsync(doc)));
             }
 
@@ -174,6 +200,7 @@ public class ProcesadorDeLeyesDelCliente : ITransientDependency
             {
                 case "lista":
                     ley.Leida(r.Paginas, r.PaginasOcr, r.ArticulosTotal, r.Titulo, Ahora);
+                    await QuitarElPdfAsync(ley, r.ArticulosTotal);
                     break;
                 case "error":
                     ley.NoSePudoLeer(r.Error ?? "El motor no pudo leer el PDF.");

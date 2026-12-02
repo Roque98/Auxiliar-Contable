@@ -128,6 +128,44 @@ public class ContabilidadAlDiaIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task El_vistazo_rapido_resume_lo_que_tiene_y_debe_y_solo_deja_elegir_del_catalogo()
+    {
+        _motor.Contabilidad = (_, ops, _) => new ResultadoContable
+        {
+            Polizas =
+            [
+                .. ops.Select((o, i) => new PolizaContable
+                {
+                    Operacion = o.Id, Tipo = "Diario", Numero = i + 1, Fecha = Dia.AddDays(4).ToString("yyyy-MM-dd"), Concepto = "Mortero a crédito",
+                    Movimientos =
+                    [
+                        new MovimientoContable { Cuenta = "115.01", Nombre = "Inventario", Debe = 1000m },
+                        new MovimientoContable { Cuenta = "119.01", Nombre = "IVA pendiente de pago", Debe = 160m },
+                        new MovimientoContable { Cuenta = "201.01", Nombre = "Proveedores nacionales", Haber = 1160m },
+                    ],
+                }),
+            ],
+        };
+        await SubirAsync("mortero.xml", TipoDeDocumento.Cfdi, Xml(Uuid, 1160m));
+        await ComoAsync(Administrador, () => _mesa.GenerarPolizasAsync(_cliente, Dia.Year, Dia.Month, new DatosDeCierre()));
+
+        var vistazos = GetRequiredService<Concentrado.IVistazosAppService>();
+        var v = await ComoAsync(Usuario, () => vistazos.GetAsync(_cliente, Dia.Year, Dia.Month));
+        (v.PorOmision, v.LoQueTienes, v.LoQueDebes).ShouldBe((true, 1160m, 1160m));
+        var proveedores = v.Vistazos.Single(x => x.Clave == "proveedores");
+        (proveedores.Saldo, proveedores.SaldoAnterior, proveedores.Aumentos).ShouldBe((1160m, 0m, 1160m));
+
+        // Elige del catálogo (un tema o una cuenta), quita, y lo que no está en el catálogo no se puede
+        v = await ComoAsync(Usuario, () => vistazos.AgregarAsync(_cliente, Dia.Year, Dia.Month, "cuenta:115.01"));
+        v.PorOmision.ShouldBeFalse();
+        v.Vistazos.Single(x => x.Clave == "cuenta:115.01").Saldo.ShouldBe(1000m);
+        v = await ComoAsync(Usuario, () => vistazos.QuitarAsync(_cliente, Dia.Year, Dia.Month, "dinero"));
+        v.Vistazos.ShouldNotContain(x => x.Clave == "dinero");
+        await Should.ThrowAsync<Volo.Abp.UserFriendlyException>(() => ComoAsync(Usuario, () => vistazos.AgregarAsync(_cliente, Dia.Year, Dia.Month, "mi-tema-inventado")));
+        (await ComoAsync(Usuario, () => vistazos.GetCatalogoAsync())).ShouldContain(g => g.Grupo == "Lo que debes" && g.Vistazos.Any(x => x.Clave == "acreedores"));
+    }
+
+    [Fact]
     public async Task El_respaldo_del_mes_sale_en_excel_formulado_y_solo_para_el_despacho()
     {
         _motor.Contabilidad = (_, ops, _) => new ResultadoContable

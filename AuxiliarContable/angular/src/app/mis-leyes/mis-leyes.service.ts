@@ -2,6 +2,20 @@ import { RestService } from '@abp/ng.core';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
+export interface LeyPorActualizarDto {
+  id: string;
+  organizacionId: string;
+  cliente: string;
+  ambito: string;
+  estado?: string | null;
+  municipio?: string | null;
+  nombre: string;
+  subida: string;
+  /** por_actualizar, revisar o al_dia. */
+  situacion: string;
+  motivo: string;
+}
+
 export interface LeyDelClienteDto {
   id: string;
   documentoId: string;
@@ -25,6 +39,8 @@ export interface LeyDelClienteDto {
   creationTime: string;
   /** «MOR/salud» si es una ley que ya teníamos del estado (no la subió el cliente). */
   biblioteca?: string | null;
+  /** Otro cliente ya había subido el mismo PDF. */
+  yaLaTeniamos?: boolean;
 }
 
 export interface HallazgoDeLeyDto {
@@ -157,6 +173,11 @@ export class MisLeyesService {
   private readonly rest = inject(RestService);
   private readonly base = '/api/app/leyes-del-cliente';
   private readonly opciones = { apiName: 'Default', skipHandleError: true };
+
+  /** Solo el despacho: las leyes que subieron los clientes y cuáles hay que actualizar a mano. */
+  porActualizar(): Observable<LeyPorActualizarDto[]> {
+    return this.rest.request<void, LeyPorActualizarDto[]>({ method: 'GET', url: `${this.base}/por-actualizar` }, this.opciones);
+  }
 
   misLeyes(organizacionId: string): Observable<MisLeyesDto> {
     return this.rest.request<void, MisLeyesDto>({ method: 'GET', url: `${this.base}/mis-leyes/${organizacionId}` }, this.opciones);

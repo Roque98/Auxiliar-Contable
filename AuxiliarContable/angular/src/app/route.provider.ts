@@ -205,6 +205,15 @@ function configureRoutes() {
       layout: eLayoutType.application,
       invisible: true,
     },
+    // Las leyes que subieron los clientes y cuáles actualizar a mano: solo el equipo.
+    {
+      path: '/leyes-por-actualizar',
+      name: '::Menu:LeyesPorActualizar',
+      iconClass: 'bi bi-journal-arrow-up',
+      order: 1.48,
+      layout: eLayoutType.application,
+      requiredPolicy: 'AuxiliarContable.Organizaciones',
+    },
     // Leyes, reglamentos, RMF y NIF del motor fiscal, sin IA. Para todos con sesión (patch de arriba).
     {
       path: '/leyes',
