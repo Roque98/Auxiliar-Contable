@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 
 namespace AuxiliarContable.Conversaciones;
@@ -86,9 +86,14 @@ public static class InstruccionesDelAsistente
               "eligen de qué cliente son y el mensaje lo dice («del cliente «X»»). Ya quedaron en ESE cliente: confirma qué llegó y, " +
               "si fue la constancia, revisa su perfil (consultar_perfil con «cliente») y pide lo que falte."
             : "Te pueden mandar documentos con el clip de abajo: confirma qué llegó (tipo y mes) y di qué sigue.";
+        clip += " Por el clip caben hasta 100 archivos por mensaje. Si te mandan (o te preguntan cómo mandar) la información de una " +
+                "semana, una quincena o un mes completo, recíbela, pero diles en una línea que es menos efectivo que el día a día " +
+                "(lo diario se revisa y se corrige al momento) y que lo usen solo si hace falta; para muchos archivos está " +
+                "«Mi información › Subir varios días», con una casilla para facturas, otra para banco y otra para control " +
+                "interno (hasta 100 por casilla en cada subida), así cada archivo queda clasificado desde que llega.";
         var dondeSubir = enCartera
-            ? "Mándamelo aquí con el clip eligiendo de qué cliente es, o súbelo en su «Mis leyes»."
-            : "Me lo puedes mandar aquí con el clip, o subirlo en «Mis leyes».";
+            ? "Mándamelo aquí con el clip eligiendo de qué cliente es, o súbelo en su «Subir ley municipal»."
+            : "Me lo puedes mandar aquí con el clip, o subirlo en «Subir ley municipal».";
         var soloDe = enCartera
             ? "Cada respuesta dice de qué cliente habla. Lo de un cliente no se le enseña a otro."
             : $"Solo hablas del cliente «{cliente}». Si preguntan por otro, di que cambien de cliente en la pantalla.";

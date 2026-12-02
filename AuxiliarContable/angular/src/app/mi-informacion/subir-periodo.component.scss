@@ -1,0 +1,15 @@
+/* Subir varios días: primero el teléfono; las casillas se apilan. */
+:host { display: flex; flex-direction: column; gap: var(--ig-esp-3); }
+.sp-aviso { display: flex; gap: var(--ig-esp-2); align-items: flex-start; padding: var(--ig-esp-3); border-radius: var(--ig-radio-md);
+  background: var(--ig-alerta-suave); color: var(--ig-alerta-texto); }
+.sp-aviso p { margin: 0; font-size: var(--ig-texto-md); }
+.sp-aviso i { font-size: 1.2rem; }
+.sp-barra { display: flex; flex-wrap: wrap; gap: var(--ig-esp-3); align-items: flex-end; }
+.sp-campo { display: flex; flex-direction: column; gap: var(--ig-esp-1); font-size: var(--ig-texto-sm); min-width: 0; }
+.sp-nota { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); max-width: 75ch; }
+.sp-zonas { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--ig-esp-3); }
+.sp-zona { display: flex; flex-direction: column; gap: var(--ig-esp-2); }
+.sp-zona h3 { margin: 0; font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); }
+.sp-boton { align-self: flex-start; cursor: pointer; }
+.sp-avance { margin: 0; font-size: var(--ig-texto-sm); }
+.sp-errores { margin: 0; padding-left: var(--ig-esp-4); font-size: var(--ig-texto-sm); color: var(--ig-error-texto); }

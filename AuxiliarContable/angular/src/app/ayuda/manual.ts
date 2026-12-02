@@ -377,6 +377,18 @@ export const SECCIONES: Seccion[] = [
         nota: 'No se bajan solas porque no las encontramos en línea; por eso las subió el cliente.',
       },
       {
+        titulo: 'Subir la semana, la quincena o el mes de una vez',
+        icono: 'bi-calendar-week',
+        ruta: '/mi-informacion/periodo',
+        pasos: [
+          'Lo mejor es subir cada cosa el día que pasa: se revisa y se corrige al momento. Si no se puede, abre «Mi información › Subir varios días».',
+          'Elige si es una semana, una quincena o un mes, y el día con que empieza (en el mes, cualquier día del mes).',
+          'Usa las tres casillas: «Facturas» (XML, sus PDF o un .zip con los XML), «Banco» (estados de cuenta en PDF y capturas de transferencias) y «Control interno» (tickets, notas, fotos, contratos). La casilla dice qué es cada archivo, así no hay que buscarlo después.',
+          'Caben hasta 100 archivos por casilla en cada subida; si son más, súbelos en tandas. Lo que no trae fecha se acomoda en el mes del periodo; las facturas y los estados de cuenta, en el de su fecha.',
+          'El despacho y el auxiliar pueden hacer lo mismo eligiendo al cliente, o en «Conciliación mensual». Por el chat del asistente caben hasta 100 archivos por mensaje.',
+        ],
+      },
+      {
         titulo: 'Vistazo rápido',
         icono: 'bi-clipboard-data',
         ruta: '/concentrado',
