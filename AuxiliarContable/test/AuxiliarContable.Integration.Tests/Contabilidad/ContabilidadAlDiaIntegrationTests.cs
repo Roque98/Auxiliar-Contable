@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -125,6 +125,48 @@ public class ContabilidadAlDiaIntegrationTests : ConJerarquiaTestBase
         _motor.EstadosRecibidos.Count.ShouldBe(2);
         _motor.Contabilizadas.Count.ShouldBe(2);
         (await VerAsync()).Resumen.ShouldBe("Se concilió el banco · 2 pólizas.");
+    }
+
+    [Fact]
+    public async Task El_respaldo_del_mes_sale_en_excel_formulado_y_solo_para_el_despacho()
+    {
+        _motor.Contabilidad = (_, ops, _) => new ResultadoContable
+        {
+            Polizas =
+            [
+                .. ops.Select((o, i) => new PolizaContable
+                {
+                    Operacion = o.Id, Tipo = "Egresos", Numero = i + 1, Fecha = Dia.AddDays(4).ToString("yyyy-MM-dd"), Concepto = "Mortero",
+                    Movimientos =
+                    [
+                        new MovimientoContable { Cuenta = "115.01", Nombre = "Inventario", Debe = 1000m },
+                        new MovimientoContable { Cuenta = "118.01", Nombre = "IVA acreditable pagado", Debe = 160m },
+                        new MovimientoContable { Cuenta = "102.01", Nombre = "Bancos nacionales", Haber = 1160m },
+                    ],
+                }),
+            ],
+        };
+        await SubirAsync("mortero.xml", TipoDeDocumento.Cfdi, Xml(Uuid, 1160m));
+        await ComoAsync(Administrador, () => _mesa.GenerarPolizasAsync(_cliente, Dia.Year, Dia.Month, new DatosDeCierre()));
+
+        var respaldo = GetRequiredService<IRespaldoDelMesAppService>();
+        await Should.ThrowAsync<AbpAuthorizationException>(() => ComoAsync(Usuario, () => respaldo.GetExcelAsync(_cliente, Dia.Year, Dia.Month)));
+        var archivo = await ComoAsync(Administrador, () => respaldo.GetExcelAsync(_cliente, Dia.Year, Dia.Month));
+        archivo.FileName.ShouldEndWith(".xlsx");
+        using var libro = new ClosedXML.Excel.XLWorkbook(archivo.GetStream());
+        libro.Worksheets.Select(h => h.Name).ShouldContain("Estados financieros");
+        libro.RecalculateAllFormulas();
+        var balanza = libro.Worksheet("Balanza");
+        balanza.RowsUsed().First(r => r.Cell(1).GetString() == "115.01").Cell(7).GetDouble().ShouldBe(1000);
+        libro.Worksheets.SelectMany(h => h.CellsUsed(c => c.GetString() == "NO CUADRA")).ShouldBeEmpty();
+
+        // Todo junto en un .zip, con su LEEME
+        var paquete = await ComoAsync(Administrador, () => respaldo.GetPaqueteAsync(_cliente, Dia.Year, Dia.Month));
+        paquete.FileName.ShouldEndWith(".zip");
+        using var zip = new System.IO.Compression.ZipArchive(paquete.GetStream());
+        zip.Entries.Select(e => e.FullName).ShouldContain("LEEME.txt");
+        zip.Entries.ShouldContain(e => e.FullName.EndsWith(".xlsx"));
+        await Should.ThrowAsync<AbpAuthorizationException>(() => ComoAsync(Usuario, () => respaldo.GetPaqueteAsync(_cliente, Dia.Year, Dia.Month)));
     }
 
     [Fact]
