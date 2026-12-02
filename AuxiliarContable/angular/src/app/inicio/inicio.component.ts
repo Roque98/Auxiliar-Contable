@@ -81,8 +81,10 @@ export class InicioComponent implements OnInit {
         { icono: 'bi-person-lines-fill', titulo: 'Perfil fiscal', texto: 'RFC, régimen y datos de cada cliente.', ruta: '/perfil-fiscal' },
         { icono: 'bi-shield-lock', titulo: 'Contraseñas', texto: 'e.firma, sellos y CIEC de cada cliente, con tu NIP.', ruta: '/credenciales' },
         { icono: 'bi-journal-arrow-up', titulo: 'Subir ley municipal', texto: 'Las leyes estatales y municipales de cada cliente.', ruta: '/mis-leyes' },
+        { icono: 'bi-journal-arrow-up', titulo: 'Leyes por actualizar', texto: 'Las leyes que subieron los clientes y ya pueden estar viejas.', ruta: '/leyes-por-actualizar' },
         leyes,
         { icono: 'bi-bank', titulo: 'Sentencias', texto: 'Cómo resuelven el TFJA y la SCJN, y qué hacer.', ruta: '/sentencias' },
+        { icono: 'bi-map', titulo: 'Cobertura municipal', texto: 'Qué municipios cubre la biblioteca y qué clientes quedan fuera.', ruta: '/cobertura-municipal' },
         { icono: 'bi-question-circle', titulo: 'Ayuda', texto: 'Cómo se usa cada pantalla.', ruta: '/ayuda' },
       ];
     }
