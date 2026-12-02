@@ -10,7 +10,7 @@ import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-
 import { AcercaDelNegocioComponent } from '../acerca-del-negocio/acerca-del-negocio.component';
 import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto } from './mi-negocio.service';
 
-import { DE_LOS_ESTADOS, DEL_NEGOCIO, Modo, Pestana, pestanasDe } from './pestanas';
+import { DE_LOS_ESTADOS, DEL_NEGOCIO, Modo, Pestana, encabezadoDe, pestanasDe } from './pestanas';
 
 /** Un paso de la bajada: una cuenta, un proveedor o una factura. */
 type Nivel =
@@ -51,6 +51,15 @@ export class MiNegocioComponent implements OnInit {
   /** Si es no lucrativa (decide qué estados se enseñan); null mientras se pregunta. */
   readonly tipo = signal<TipoDeEntidadDto | null>(null);
   readonly pestanas = computed(() => pestanasDe(this.modo, this.tipo()?.esNoLucrativa ?? null));
+  /** Para el encabezado formal: el nombre del cliente elegido. */
+  readonly nombreDelCliente = computed(() => this.clientes()?.find(c => c.id === this.clienteId())?.nombre ?? '');
+
+  /** El encabezado formal del estado que se ve (quién, qué estado, fecha o periodo). */
+  encabezado(): { titulo: string; periodo: string } | null {
+    const p = this.pestana();
+    const desde = p === 'flujos' ? this.flujos()?.desde : p === 'capital' ? this.capital()?.desde : p === 'actividades' ? this.actividades()?.desde : null;
+    return encabezadoDe(p, this.anio, this.mes, desde);
+  }
   readonly balance = signal<BalanceGeneralDto | null>(null);
   readonly resultados = signal<EstadoDeResultadosDto | null>(null);
   readonly flujos = signal<FlujosDeEfectivoDto | null>(null);
@@ -178,7 +187,7 @@ export class MiNegocioComponent implements OnInit {
       listo();
     } else if (this.pestana() === 'balance') {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
-    } else if (this.pestana() === 'notas') {
+    } else if (this.pestana() === 'notas' || this.pestana() === 'paquete') {
       this.api.notas(id, this.anio, this.mes).subscribe({ next: n => { this.notas.set(n); listo(); }, error: fallo });
     } else if (this.pestana() === 'actividades') {
       this.api.actividades(id, this.anio, this.mes).subscribe({ next: a => { this.actividades.set(a); listo(); }, error: fallo });

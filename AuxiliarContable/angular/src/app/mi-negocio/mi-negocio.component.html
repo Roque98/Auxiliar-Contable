@@ -77,6 +77,15 @@
     <div class="ig-esqueleto mn-esqueleto" aria-busy="true"></div>
   }
 
+  @if (modo === 'estados' && !nivel() && encabezado(); as e) {
+    <header class="mn-encabezado-formal" aria-label="Encabezado del estado">
+      <p class="mn-entidad">{{ nombreDelCliente() }}</p>
+      <h2 class="mn-titulo-estado">{{ e.titulo }}</h2>
+      <p class="mn-periodo">{{ e.periodo }}</p>
+      <p class="mn-moneda">(Cifras en pesos mexicanos)</p>
+    </header>
+  }
+
   @if (nivel(); as n) {
     @switch (n.tipo) {
       @case ('cuenta') {
@@ -279,13 +288,8 @@
       <p class="mn-nota">Notas a los estados financieros al cierre de {{ nombreDelMes(n.mes) }} {{ n.anio }}@if (n.anteriorDelBalance) {, con el comparativo contra {{ n.anteriorDelBalance }}}@if (n.anteriorDelPeriodo) { y {{ n.anteriorDelPeriodo }}}.
         Salen de tus cuatro estados. Lo marcado «Por completar» lo escribe el despacho, porque la contabilidad no lo sabe; queda guardado y lo que no cambia de un año a otro pasa al siguiente ejercicio.
         @if (n.faltan) { <strong>Faltan {{ n.faltan }} por completar.</strong> } @else { <strong>No falta nada por completar.</strong> }</p>
-      <div class="mn-barra">
-        <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" [disabled]="!!bajando()" (click)="descargarPaquete('pdf')">
-          <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> {{ bajando() === 'pdf' ? 'Armando…' : 'Descargar PDF' }}</button>
-        <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" [disabled]="!!bajando()" (click)="descargarPaquete('word')">
-          <i class="bi bi-file-earmark-word" aria-hidden="true"></i> {{ bajando() === 'word' ? 'Armando…' : 'Descargar Word' }}</button>
-      </div>
-      <p class="mn-nota">Los cuatro estados (cada uno en su hoja, con su comparativo) y estas notas, listos para entregar o para firmar. Lo que falte sale marcado «POR COMPLETAR»: complétalo antes de entregar.</p>
+      <p class="mn-nota">Para bajar los estados con estas notas en PDF o Word, ve a
+        <button type="button" class="ig-btn ig-btn-texto" (click)="cambiarPestana('paquete')">Paquete para entregar</button>.</p>
       @if (n.porRevisar.length) {
         <section class="ig-panel mn-seccion">
           <h3 class="mn-subtitulo">Antes de entregar, revisa</h3>
@@ -352,6 +356,46 @@
         </div>
       </div>
     </ng-template>
+  } @else if (pestana() === 'paquete') {
+    @if (notas(); as n) {
+      <section class="ig-panel mn-seccion">
+        <h3 class="mn-subtitulo">Qué lleva</h3>
+        <ol class="mn-puntos">
+          <li>Portada con el nombre, la fecha y el periodo.</li>
+          <li>Estado de situación financiera, comparado con {{ n.anteriorDelBalance || 'el cierre del año anterior' }}.</li>
+          @if (tipo()?.esNoLucrativa) {
+            <li>Estado de actividades (NIF B-16).</li>
+          } @else {
+            <li>Estado de resultado integral.</li>
+            <li>Estado de cambios en el capital contable.</li>
+          }
+          <li>Estado de flujos de efectivo.</li>
+          <li>Notas a los estados financieros, con lo que se escribió en «Notas».</li>
+          <li>Espacio para la firma del representante legal y de quien los elaboró.</li>
+        </ol>
+        <p class="mn-nota">Cada estado va en su hoja con su comparativo{{ n.anteriorDelPeriodo ? ' (' + n.anteriorDelPeriodo + ')' : '' }}. El Word sirve para darle el formato del despacho.</p>
+        <div class="mn-barra">
+          <button type="button" class="ig-btn ig-btn-principal" [disabled]="!!bajando()" (click)="descargarPaquete('pdf')">
+            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> {{ bajando() === 'pdf' ? 'Armando…' : 'Descargar PDF' }}</button>
+          <button type="button" class="ig-btn ig-btn-secundario" [disabled]="!!bajando()" (click)="descargarPaquete('word')">
+            <i class="bi bi-file-earmark-word" aria-hidden="true"></i> {{ bajando() === 'word' ? 'Armando…' : 'Descargar Word' }}</button>
+        </div>
+      </section>
+      @if (n.faltan) {
+        <div class="ig-alerta ig-alerta-aviso" role="status">
+          Faltan {{ n.faltan }} punto(s) por completar en las notas: saldrán marcados «POR COMPLETAR».
+          <button type="button" class="ig-btn ig-btn-texto" (click)="cambiarPestana('notas')">Completarlos en «Notas»</button>
+        </div>
+      } @else {
+        <p class="mn-nota"><span class="mn-exito"><i class="bi bi-check-circle" aria-hidden="true"></i> No falta nada por completar en las notas.</span></p>
+      }
+      @if (n.porRevisar.length) {
+        <section class="ig-panel mn-seccion">
+          <h3 class="mn-subtitulo">Antes de entregar, revisa</h3>
+          <ul class="mn-puntos">@for (a of n.porRevisar; track a) { <li>{{ a }}</li> }</ul>
+        </section>
+      }
+    }
   } @else if (pestana() === 'actividades') {
     @if (actividades(); as a) {
       <section class="ig-panel mn-indicadores mn-resumen-er" aria-label="Resumen del estado de actividades">
