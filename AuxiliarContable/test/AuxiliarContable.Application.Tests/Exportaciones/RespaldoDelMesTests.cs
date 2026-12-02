@@ -35,7 +35,7 @@ public class RespaldoDelMesTests
     public void Las_hojas_cuadran_y_la_balanza_sale_de_los_auxiliares()
     {
         using var libro = Abrir(RespaldoDelMes.Armar(Datos()));
-        libro.Worksheets.Select(h => h.Name).ShouldBe(["Índice", "Pólizas", "Auxiliares", "Balanza"]);
+        libro.Worksheets.Select(h => h.Name).ShouldBe(["Índice", "Pólizas", "Auxiliares", "Balanza", "Estados financieros"]);
         libro.RecalculateAllFormulas();
 
         var pol = libro.Worksheet("Pólizas");
@@ -58,7 +58,53 @@ public class RespaldoDelMesTests
         finalDeVentas.Cell(3).GetString().ShouldBe("Totales del mes y saldo final");
         finalDeVentas.Cell(6).GetDouble().ShouldBe(1000);
 
-        libro.Worksheet("Índice").CellsUsed(c => c.GetString() == "Cuadra").Count().ShouldBe(2);
+        libro.Worksheet("Índice").CellsUsed(c => c.GetString() == "Cuadra").Count().ShouldBe(3);
+
+        // Estados: utilidad = 1000 − 100 de gastos (la mercancía está en inventario); Activo = Pasivo + Capital
+        var ef = libro.Worksheet("Estados financieros");
+        double Valor(string concepto, int col = 3) => ef.RowsUsed().First(r => r.Cell(1).GetString().Trim() == concepto).Cell(col).GetDouble();
+        Valor("Ventas o ingresos, netos").ShouldBe(1000);
+        Valor("Gastos generales").ShouldBe(100);
+        Valor("Utilidad (pérdida) neta").ShouldBe(900);
+        Valor("Utilidad (pérdida) neta", 2).ShouldBe(900);
+        Valor("Total activo", 2).ShouldBe(2000 + 1160 - 580 + 500 + 80 + 16);
+        Valor("Total pasivo", 2).ShouldBe(160 + 116);
+        Valor("Total capital", 2).ShouldBe(2000 + 900);
+        ef.CellsUsed(c => c.GetString() == "Cuadra").ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public void Lleva_notas_y_conciliacion_bancaria_sin_el_numero_completo_de_la_cuenta()
+    {
+        var conciliacion = new ResultadoDeConciliacion
+        {
+            Cuentas =
+            [
+                new CuentaLeida
+                {
+                    Banco = "BANCO X", Tipo = "Cheques", Cuenta = "0123456789",
+                    Cuadre = [new RenglonDeCuadre { Concepto = "Saldo inicial", Declarado = 2000 }, new RenglonDeCuadre { Concepto = "Saldo final", Declarado = 2580 }],
+                    Movimientos =
+                    [
+                        new MovimientoLeido { Fecha = "2026-11-03", Concepto = "DEPOSITO", Naturaleza = "abono", Importe = 1160 },
+                        new MovimientoLeido { Fecha = "2026-11-05", Concepto = "SPEI", Naturaleza = "cargo", Importe = 580,
+                            Conciliacion = new ConciliacionDeMovimiento { Estado = "con_factura", Motivo = "UUID" } },
+                    ],
+                },
+            ],
+        };
+        var notas = new[] { new MiNegocio.NotaDto { Numero = 1, Titulo = "Efectivo", Parrafos = ["Lo que hay en bancos."],
+            Tabla = [new MiNegocio.RenglonDeNotaDto { Concepto = "Bancos", Actual = 2580 }] } };
+        using var libro = Abrir(RespaldoDelMes.Armar(Datos() with { Conciliacion = conciliacion, Notas = notas }));
+        libro.RecalculateAllFormulas();
+        libro.Worksheets.Select(h => h.Name).ShouldContain("Notas");
+        var b = libro.Worksheet("Conciliación bancaria");
+        b.CellsUsed(c => c.GetString().Contains("0123456789")).ShouldBeEmpty();
+        b.CellsUsed(c => c.GetString().Contains("****6789")).ShouldNotBeEmpty();
+        b.CellsUsed(c => c.GetString() == "NO CUADRA").ShouldBeEmpty();
+        b.CellsUsed(c => c.GetString() == "Cuadra").Count().ShouldBe(2);
+        var diferencia = b.RowsUsed().First(r => r.Cell(2).GetString().StartsWith("Diferencia"));
+        diferencia.Cell(6).GetDouble().ShouldBe(0);      // estado de cuenta 2580 = bancos en la balanza 2580
     }
 
     [Fact]

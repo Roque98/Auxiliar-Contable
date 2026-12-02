@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using AuxiliarContable.Concentrado;
+using AuxiliarContable.MiNegocio;
 using AuxiliarContable.MotorFiscal;
 using ClosedXML.Excel;
 
@@ -26,8 +28,11 @@ public static class RespaldoDelMes
     /// <param name="Naturaleza">«D» deudora o «A» acreedora (del código agrupador).</param>
     public sealed record CuentaInicial(string Cuenta, string Nombre, decimal SaldoInicial, string Naturaleza);
 
+    /// <param name="Notas">Las notas a los estados financieros (texto y sus tablas), si las hay.</param>
+    /// <param name="Conciliacion">La conciliación bancaria guardada del mes, si la hay.</param>
     public sealed record Datos(string Cliente, string? Rfc, int Anio, int Mes, IReadOnlyList<PolizaContable> Polizas,
-        IReadOnlyList<CuentaInicial> Cuentas, IReadOnlyList<string> Avisos);
+        IReadOnlyList<CuentaInicial> Cuentas, IReadOnlyList<string> Avisos, IReadOnlyList<NotaDto>? Notas = null,
+        ResultadoDeConciliacion? Conciliacion = null);
 
     /// <summary>El .xlsx. Lanza <see cref="InvalidOperationException"/> si alguna fórmula da error al calcular.</summary>
     public static byte[] Armar(Datos d)
@@ -37,11 +42,21 @@ public static class RespaldoDelMes
         var polizas = libro.Worksheets.Add("Pólizas");
         var auxiliares = libro.Worksheets.Add("Auxiliares");
         var balanza = libro.Worksheets.Add("Balanza");
+        var estados = libro.Worksheets.Add("Estados financieros");
+        var notas = d.Notas is { Count: > 0 } ? libro.Worksheets.Add("Notas") : null;
+        var bancos = d.Conciliacion is { Cuentas.Count: > 0 } ? libro.Worksheets.Add("Conciliación bancaria") : null;
 
         var (movimientos, cuadreDePolizas) = HojaDePolizas(polizas, d);
         var totales = HojaDeAuxiliares(auxiliares, d, movimientos);
-        var cuadreDeBalanza = HojaDeBalanza(balanza, d, totales);
-        Indice(indice, d, cuadreDePolizas, cuadreDeBalanza);
+        var (cuadreDeBalanza, filasDeBalanza) = HojaDeBalanza(balanza, d, totales);
+        var cuadreDeEstados = HojaDeEstados(estados, d, filasDeBalanza);
+        if (notas is not null)
+        {
+            HojaDeNotas(notas, d);
+        }
+
+        var cuadreDeBancos = bancos is null ? null : HojaDeBancos(bancos, d, filasDeBalanza);
+        Indice(indice, d, cuadreDePolizas, cuadreDeBalanza, cuadreDeEstados, notas is not null, cuadreDeBancos);
 
         libro.RecalculateAllFormulas();
         var errores = libro.Worksheets.SelectMany(h => h.CellsUsed(c => c.HasFormula))
@@ -188,13 +203,18 @@ public static class RespaldoDelMes
 
     // ------------------------------------------------------------------------------------------------ balanza
 
-    /// <returns>La celda que dice si la balanza cuadra.</returns>
-    private static string HojaDeBalanza(IXLWorksheet h, Datos d, List<TotalesDeCuenta> totales)
+    /// <summary>Una cuenta en la balanza: su fila y el renglón de los estados financieros donde va.</summary>
+    private sealed record FilaDeBalanza(string Cuenta, int Fila, string VaEn);
+
+    /// <returns>La celda que dice si la balanza cuadra y la fila de cada cuenta.</returns>
+    private static (string Cuadre, List<FilaDeBalanza> Filas) HojaDeBalanza(IXLWorksheet h, Datos d, List<TotalesDeCuenta> totales)
     {
-        Encabezado(h, "Balanza de comprobación", d, 8);
-        h.Cell(4, 1).Value = "Saldos iniciales, cargos y abonos del mes (de los auxiliares) y saldos finales. Las sumas deben ser iguales.";
-        Titulos(h, 6, ["Cuenta", "Nombre", "Saldo inicial deudor", "Saldo inicial acreedor", "Cargos", "Abonos", "Saldo final deudor", "Saldo final acreedor"]);
+        Encabezado(h, "Balanza de comprobación", d, 9);
+        h.Cell(4, 1).Value = "Saldos iniciales, cargos y abonos del mes (de los auxiliares) y saldos finales. Las sumas deben ser iguales. "
+                             + "Las cuentas de resultados traen lo del ejercicio; lo de años anteriores está en 304.";
+        Titulos(h, 6, ["Cuenta", "Nombre", "Saldo inicial deudor", "Saldo inicial acreedor", "Cargos", "Abonos", "Saldo final deudor", "Saldo final acreedor", "Va en el estado"]);
         var fila = 7;
+        var filas = new List<FilaDeBalanza>();
         foreach (var t in totales)
         {
             var c = t.Cuenta;
@@ -206,6 +226,9 @@ public static class RespaldoDelMes
             h.Cell(fila, 6).FormulaA1 = $"Auxiliares!E{t.Fila}";
             h.Cell(fila, 7).FormulaA1 = $"MAX(C{fila}-D{fila}+E{fila}-F{fila},0)";
             h.Cell(fila, 8).FormulaA1 = $"MAX(-(C{fila}-D{fila}+E{fila}-F{fila}),0)";
+            var vaEn = VaEn(c.Cuenta);
+            h.Cell(fila, 9).Value = vaEn;
+            filas.Add(new FilaDeBalanza(c.Cuenta, fila, vaEn));
             fila++;
         }
 
@@ -224,14 +247,15 @@ public static class RespaldoDelMes
             $"IF(AND(ROUND(C{fila}-D{fila},2)=0,ROUND(E{fila}-F{fila},2)=0,ROUND(G{fila}-H{fila},2)=0),\"Cuadra\",\"NO CUADRA\")";
         h.Cell(cuadre, 3).Style.Font.Bold = true;
         h.Range(7, 3, fila, 8).Style.NumberFormat.Format = Moneda;
-        Anchos(h, [12, 40, 16, 16, 15, 15, 16, 16]);
+        Anchos(h, [12, 40, 16, 16, 15, 15, 16, 16, 48]);
         h.SheetView.FreezeRows(6);
-        return $"Balanza!C{cuadre}";
+        return ($"Balanza!C{cuadre}", filas);
     }
 
     // ------------------------------------------------------------------------------------------------ índice
 
-    private static void Indice(IXLWorksheet h, Datos d, string cuadreDePolizas, string cuadreDeBalanza)
+    private static void Indice(IXLWorksheet h, Datos d, string cuadreDePolizas, string cuadreDeBalanza, string cuadreDeEstados, bool hayNotas,
+        string? cuadreDeBancos)
     {
         Encabezado(h, "Respaldo del mes", d, 3);
         h.Cell(4, 1).Value = "Todo está ligado con fórmulas: si corriges una cifra de una póliza, se recalculan su auxiliar y la balanza.";
@@ -241,7 +265,20 @@ public static class RespaldoDelMes
             ("Pólizas", $"{d.Polizas.Count} póliza(s) del mes, cada una con sus sumas iguales", cuadreDePolizas),
             ("Auxiliares", "Cada cuenta: saldo inicial, movimientos y saldo final", null),
             ("Balanza", "Balanza de comprobación del mes", cuadreDeBalanza),
+            ("Estados financieros", "Situación financiera y resultado integral, calculados desde la balanza", cuadreDeEstados),
         ];
+        var lista = hojas.ToList();
+        if (hayNotas)
+        {
+            lista.Add(("Notas", "Notas a los estados financieros (texto y sus tablas)", null));
+        }
+
+        if (cuadreDeBancos is not null)
+        {
+            lista.Add(("Conciliación bancaria", "Cada estado de cuenta: su cuadre, sus movimientos y contra los bancos de la balanza", cuadreDeBancos));
+        }
+
+        hojas = [.. lista];
         var fila = 7;
         foreach (var (hoja, que, formula) in hojas)
         {
@@ -270,6 +307,308 @@ public static class RespaldoDelMes
         }
 
         Anchos(h, [16, 60, 16]);
+    }
+
+    // ------------------------------------------------------------------------------------------------ estados financieros
+
+    /// <summary>
+    /// El renglón de los estados financieros donde va una cuenta: en el balance, «sección · rubro» del código agrupador
+    /// (Activo a corto plazo · Efectivo y equivalentes de efectivo); en resultados, el renglón del estado de resultado
+    /// integral (Costo de ventas…).
+    /// </summary>
+    public static string VaEn(string cuenta)
+    {
+        var rubro = HojaContable.Rubro(cuenta);
+        if (EstadoDeResultados.EsDeResultados(cuenta))
+        {
+            return "Resultados · " + EstadoDeResultados.DelRenglon(EstadoDeResultados.RenglonDe(rubro)).Nombre;
+        }
+
+        var cat = HojaContable.DelCatalogo(rubro) ?? HojaContable.DelCatalogo(cuenta);
+        if (cat is null)
+        {
+            return cuenta.Length > 0 && cuenta[0] == '1' ? "Activo a corto plazo · Otros activos"
+                : cuenta.Length > 0 && cuenta[0] == '2' ? "Pasivo a corto plazo · Otros pasivos" : "Capital contable · Otras cuentas de capital";
+        }
+
+        return $"{cat.Seccion} · {(cat.Rubro.Length > 0 ? cat.Rubro : cat.Nombre)}";
+    }
+
+    private static readonly string[] SeccionesDeActivo = ["Activo a corto plazo", "Activo a largo plazo"];
+    private static readonly string[] SeccionesDePasivo = ["Pasivo a corto plazo", "Pasivo a largo plazo"];
+
+    /// <returns>La celda que dice si Activo = Pasivo + Capital.</returns>
+    private static string HojaDeEstados(IXLWorksheet h, Datos d, List<FilaDeBalanza> balanza)
+    {
+        Encabezado(h, "Estados financieros", d, 4);
+        h.Cell(4, 1).Value = "Calculados con fórmulas desde la balanza (columna «Va en el estado»). Cifras en pesos mexicanos.";
+        var fila = 6;
+
+        // Estado de resultado integral (primero: el capital toma su utilidad)
+        h.Cell(fila, 1).Value = "Estado de resultado integral";
+        h.Cell(fila, 1).Style.Font.Bold = true;
+        h.Cell(fila, 1).Style.Font.FontSize = 12;
+        fila++;
+        Titulos(h, fila, ["Concepto", $"{Meses[d.Mes - 1][..1].ToUpperInvariant()}{Meses[d.Mes - 1][1..]}", "Acumulado del ejercicio", ""]);
+        fila++;
+        var celda = new Dictionary<string, int>();
+        foreach (var r in EstadoDeResultados.Renglones)
+        {
+            var etiqueta = "Resultados · " + r.Nombre;
+            h.Cell(fila, 1).Value = r.Nombre;
+            var signo = r.Acreedor ? "" : "-";
+            // efecto en la utilidad: abonos − cargos del mes; acumulado: saldo final acreedor − deudor
+            h.Cell(fila, 2).FormulaA1 = $"{signo}(SUMIF(Balanza!$I:$I,\"{Criterio(etiqueta)}\",Balanza!$F:$F)-SUMIF(Balanza!$I:$I,\"{Criterio(etiqueta)}\",Balanza!$E:$E))";
+            h.Cell(fila, 3).FormulaA1 = $"{signo}(SUMIF(Balanza!$I:$I,\"{Criterio(etiqueta)}\",Balanza!$H:$H)-SUMIF(Balanza!$I:$I,\"{Criterio(etiqueta)}\",Balanza!$G:$G))";
+            celda[r.Clave] = fila;
+            fila++;
+            if (r.Clave == "costo")
+            {
+                fila = Utilidad(h, fila, "Utilidad bruta", c => $"{c}{celda["ingresos"]}-{c}{celda["costo"]}", celda, "bruta");
+            }
+            else if (r.Clave == "otros")
+            {
+                fila = Utilidad(h, fila, "Utilidad de operación", c => $"{c}{celda["bruta"]}-{c}{celda["gastos"]}+{c}{celda["otros"]}", celda, "operacion");
+            }
+            else if (r.Clave == "participacion")
+            {
+                fila = Utilidad(h, fila, "Utilidad antes de impuestos a la utilidad",
+                    c => $"{c}{celda["operacion"]}+{c}{celda["rif"]}+{c}{celda["participacion"]}", celda, "antes");
+            }
+        }
+
+        fila = Utilidad(h, fila, "Utilidad (pérdida) neta", c => $"{c}{celda["antes"]}-{c}{celda["impuestos"]}", celda, "neta");
+        h.Range(fila - 1, 1, fila - 1, 3).Style.Fill.BackgroundColor = XLColor.FromHtml("#EEF3FA");
+        var neta = $"C{celda["neta"]}";
+        fila += 2;
+
+        // Estado de situación financiera
+        h.Cell(fila, 1).Value = $"Estado de situación financiera al cierre de {Periodo(d.Anio, d.Mes)}";
+        h.Cell(fila, 1).Style.Font.Bold = true;
+        h.Cell(fila, 1).Style.Font.FontSize = 12;
+        fila++;
+        Titulos(h, fila, ["Concepto", "Importe", "", ""]);
+        fila++;
+        string Linea(string etiqueta, bool deudora) => deudora
+            ? $"SUMIF(Balanza!$I:$I,\"{Criterio(etiqueta)}\",Balanza!$G:$G)-SUMIF(Balanza!$I:$I,\"{Criterio(etiqueta)}\",Balanza!$H:$H)"
+            : $"SUMIF(Balanza!$I:$I,\"{Criterio(etiqueta)}\",Balanza!$H:$H)-SUMIF(Balanza!$I:$I,\"{Criterio(etiqueta)}\",Balanza!$G:$G)";
+
+        (int Fila, int Total) Seccion(string titulo, IEnumerable<string> secciones, bool deudora, string? extra = null, string? extraFormula = null)
+        {
+            h.Cell(fila, 1).Value = titulo;
+            h.Cell(fila, 1).Style.Font.Bold = true;
+            fila++;
+            var subtotales = new List<int>();
+            foreach (var sec in secciones)
+            {
+                var etiquetas = balanza.Select(b => b.VaEn).Where(v => v.StartsWith(sec + " · ", StringComparison.Ordinal)).Distinct().OrderBy(v => v, StringComparer.Ordinal).ToList();
+                if (etiquetas.Count == 0)
+                {
+                    continue;
+                }
+
+                h.Cell(fila, 1).Value = "  " + sec;
+                h.Cell(fila, 1).Style.Font.Italic = true;
+                fila++;
+                var primera = fila;
+                foreach (var e in etiquetas)
+                {
+                    h.Cell(fila, 1).Value = "    " + e[(sec.Length + 3)..];
+                    h.Cell(fila, 2).FormulaA1 = Linea(e, deudora);
+                    fila++;
+                }
+
+                h.Cell(fila, 1).Value = "  Total " + sec.ToLowerInvariant();
+                h.Cell(fila, 2).FormulaA1 = $"SUM(B{primera}:B{fila - 1})";
+                h.Cell(fila, 2).Style.Border.TopBorder = XLBorderStyleValues.Thin;
+                subtotales.Add(fila);
+                fila++;
+            }
+
+            if (extra is not null)
+            {
+                h.Cell(fila, 1).Value = "  " + extra;
+                h.Cell(fila, 2).FormulaA1 = extraFormula!;
+                subtotales.Add(fila);
+                fila++;
+            }
+
+            h.Cell(fila, 1).Value = "Total " + titulo.ToLowerInvariant();
+            h.Cell(fila, 2).FormulaA1 = subtotales.Count == 0 ? "0" : "SUM(" + string.Join(",", subtotales.Select(f => $"B{f}")) + ")";
+            h.Range(fila, 1, fila, 2).Style.Font.Bold = true;
+            var total = fila;
+            fila += 2;
+            return (fila, total);
+        }
+
+        var activo = Seccion("Activo", SeccionesDeActivo, true).Total;
+        var pasivo = Seccion("Pasivo", SeccionesDePasivo, false).Total;
+        var capitales = balanza.Select(b => b.VaEn.Split(" · ")[0]).Where(s => !s.StartsWith("Activo", StringComparison.Ordinal)
+            && !s.StartsWith("Pasivo", StringComparison.Ordinal) && s != "Resultados").Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
+        if (capitales.Count == 0)
+        {
+            capitales.Add("Capital contable");
+        }
+
+        var capital = Seccion("Capital", capitales, false, "Resultado del ejercicio (del estado de resultado integral)", neta).Total;
+        h.Cell(fila, 1).Value = "Total pasivo y capital";
+        h.Cell(fila, 2).FormulaA1 = $"B{pasivo}+B{capital}";
+        h.Range(fila, 1, fila, 2).Style.Font.Bold = true;
+        fila++;
+        h.Cell(fila, 1).Value = "¿Activo = Pasivo + Capital?";
+        h.Cell(fila, 2).FormulaA1 = $"IF(ROUND(B{activo}-B{fila - 1},2)=0,\"Cuadra\",\"NO CUADRA\")";
+        h.Range(fila, 1, fila, 2).Style.Font.Bold = true;
+        h.Range(7, 2, fila - 1, 3).Style.NumberFormat.Format = Moneda;
+        Anchos(h, [62, 18, 20, 4]);
+        return $"'Estados financieros'!B{fila}";
+    }
+
+    /// <summary>El texto como criterio de SUMIF: sin comodines ni comillas sueltas.</summary>
+    private static string Criterio(string e) => e.Replace("~", "~~").Replace("*", "~*").Replace("?", "~?").Replace("\"", "\"\"");
+
+    private static int Utilidad(IXLWorksheet h, int fila, string nombre, Func<string, string> formula, Dictionary<string, int> celda, string clave)
+    {
+        h.Cell(fila, 1).Value = nombre;
+        h.Cell(fila, 2).FormulaA1 = formula("B");
+        h.Cell(fila, 3).FormulaA1 = formula("C");
+        h.Range(fila, 1, fila, 3).Style.Font.Bold = true;
+        h.Range(fila, 2, fila, 3).Style.Border.TopBorder = XLBorderStyleValues.Thin;
+        celda[clave] = fila;
+        return fila + 1;
+    }
+
+    // ------------------------------------------------------------------------------------------------ notas
+
+    private static void HojaDeNotas(IXLWorksheet h, Datos d)
+    {
+        Encabezado(h, "Notas a los estados financieros", d, 3);
+        h.Cell(4, 1).Value = "Las notas como salen en «Estados financieros › Notas». Sus tablas van con cifras (son la integración de los estados).";
+        var fila = 6;
+        foreach (var n in d.Notas!)
+        {
+            h.Cell(fila, 1).Value = $"{n.Numero}. {n.Titulo}" + (n.Normas.Length > 0 ? $" ({n.Normas})" : "");
+            h.Cell(fila, 1).Style.Font.Bold = true;
+            h.Cell(fila, 1).Style.Font.FontColor = XLColor.FromHtml("#1E3A5F");
+            fila++;
+            foreach (var p in n.Parrafos)
+            {
+                h.Cell(fila, 1).Value = p;
+                h.Range(fila, 1, fila, 3).Merge().Style.Alignment.WrapText = true;
+                h.Row(fila).Height = Math.Min(409, 15 * Math.Max(1, Math.Ceiling(p.Length / 110.0)));
+                fila++;
+            }
+
+            if (n.Tabla.Count > 0)
+            {
+                Titulos(h, fila, ["Concepto", "Actual", "Anterior"]);
+                fila++;
+                foreach (var r in n.Tabla)
+                {
+                    h.Cell(fila, 1).Value = r.Concepto;
+                    h.Cell(fila, 2).Value = r.Actual;
+                    if (r.Anterior is { } a)
+                    {
+                        h.Cell(fila, 3).Value = a;
+                    }
+
+                    if (r.Total)
+                    {
+                        h.Range(fila, 1, fila, 3).Style.Font.Bold = true;
+                    }
+
+                    h.Range(fila, 2, fila, 3).Style.NumberFormat.Format = Moneda;
+                    fila++;
+                }
+            }
+
+            foreach (var f in n.PorCompletar.Where(f => string.IsNullOrWhiteSpace(f.Texto)))
+            {
+                h.Cell(fila, 1).Value = "Por completar: " + f.Pregunta;
+                h.Cell(fila, 1).Style.Font.FontColor = XLColor.FromHtml("#B45309");
+                fila++;
+            }
+
+            fila++;
+        }
+
+        Anchos(h, [70, 18, 18]);
+    }
+
+    // ------------------------------------------------------------------------------------------------ conciliación bancaria
+
+    /// <returns>La celda que dice si los estados de cuenta cuadran.</returns>
+    private static string HojaDeBancos(IXLWorksheet h, Datos d, List<FilaDeBalanza> balanza)
+    {
+        Encabezado(h, "Conciliación bancaria", d, 7);
+        h.Cell(4, 1).Value = "Cada estado de cuenta: saldo inicial + abonos − cargos = saldo final (fórmulas), sus movimientos y cómo se concilió cada uno.";
+        var fila = 6;
+        var checks = new List<string>();
+        var finales = new List<string>();
+        foreach (var c in d.Conciliacion!.Cuentas)
+        {
+            var numero = c.Cuenta.Length > 4 ? "****" + c.Cuenta[^4..] : c.Cuenta;      // el número completo no va
+            h.Cell(fila, 1).Value = $"{c.Banco} · {c.Tipo} {numero}".Trim();
+            h.Range(fila, 1, fila, 7).Style.Font.Bold = true;
+            h.Range(fila, 1, fila, 7).Style.Fill.BackgroundColor = XLColor.FromHtml("#EEF3FA");
+            fila++;
+            Titulos(h, fila, ["Fecha", "Concepto", "Contraparte", "Cargos (sale)", "Abonos (entra)", "Saldo del banco", "Conciliación"]);
+            fila++;
+            decimal? Declarado(params string[] palabras) => c.Cuadre.FirstOrDefault(r => palabras.Any(p => r.Concepto.Contains(p, StringComparison.OrdinalIgnoreCase)))?.Declarado;
+            var filaInicial = fila;
+            h.Cell(fila, 2).Value = "Saldo inicial (estado de cuenta)";
+            h.Cell(fila, 6).Value = Declarado("inicial", "anterior") ?? 0;
+            fila++;
+            var primera = fila;
+            foreach (var m in c.Movimientos)
+            {
+                h.Cell(fila, 1).Value = m.Fecha ?? "";
+                h.Cell(fila, 2).Value = m.Concepto;
+                h.Cell(fila, 3).Value = m.Contraparte;
+                var cargo = m.Naturaleza == "cargo";
+                h.Cell(fila, cargo ? 4 : 5).Value = m.Importe;
+                h.Cell(fila, 6).FormulaA1 = $"F{fila - 1}-D{fila}+E{fila}";
+                h.Cell(fila, 7).Value = m.Conciliacion is { } k ? $"{k.Estado}{(k.Motivo.Length > 0 ? " · " + k.Motivo : "")}" : "";
+                fila++;
+            }
+
+            var ultima = fila - 1;
+            h.Cell(fila, 2).Value = "Totales y saldo final calculado";
+            h.Cell(fila, 4).FormulaA1 = ultima >= primera ? $"SUM(D{primera}:D{ultima})" : "0";
+            h.Cell(fila, 5).FormulaA1 = ultima >= primera ? $"SUM(E{primera}:E{ultima})" : "0";
+            h.Cell(fila, 6).FormulaA1 = $"F{filaInicial}-D{fila}+E{fila}";
+            h.Range(fila, 2, fila, 6).Style.Font.Bold = true;
+            var calculado = fila;
+            fila++;
+            h.Cell(fila, 2).Value = "Saldo final según el estado de cuenta";
+            h.Cell(fila, 6).Value = Declarado("final", "actual") ?? 0;
+            fila++;
+            h.Cell(fila, 2).Value = "¿Cuadra?";
+            h.Cell(fila, 6).FormulaA1 = $"IF(ROUND(F{calculado}-F{fila - 1},2)=0,\"Cuadra\",\"NO CUADRA\")";
+            h.Cell(fila, 6).Style.Font.Bold = true;
+            checks.Add($"F{fila}");
+            finales.Add($"F{fila - 1}");
+            h.Range(filaInicial, 4, fila - 1, 6).Style.NumberFormat.Format = Moneda;
+            fila += 2;
+        }
+
+        // Contra los libros: los bancos (102) de la balanza
+        var deBancos = balanza.Where(b => b.Cuenta.StartsWith("102", StringComparison.Ordinal)).ToList();
+        h.Cell(fila, 2).Value = "Saldo final de los estados de cuenta";
+        h.Cell(fila, 6).FormulaA1 = finales.Count == 0 ? "0" : string.Join("+", finales);
+        fila++;
+        h.Cell(fila, 2).Value = "Bancos en la balanza (102)";
+        h.Cell(fila, 6).FormulaA1 = deBancos.Count == 0 ? "0" : string.Join("+", deBancos.Select(b => $"Balanza!G{b.Fila}-Balanza!H{b.Fila}"));
+        fila++;
+        h.Cell(fila, 2).Value = "Diferencia (partidas en conciliación: movimientos sin registrar, cheques en tránsito…)";
+        h.Cell(fila, 6).FormulaA1 = $"F{fila - 2}-F{fila - 1}";
+        h.Range(fila - 2, 6, fila, 6).Style.NumberFormat.Format = Moneda;
+        h.Range(fila, 2, fila, 6).Style.Font.Bold = true;
+        fila += 2;
+        h.Cell(fila, 2).Value = "¿Todos los estados de cuenta cuadran?";
+        h.Cell(fila, 6).FormulaA1 = checks.Count == 0 ? "\"\"" : $"IF(AND({string.Join(",", checks.Select(x => $"{x}=\"Cuadra\""))}),\"Cuadra\",\"NO CUADRA\")";
+        h.Cell(fila, 6).Style.Font.Bold = true;
+        Anchos(h, [11, 46, 26, 15, 15, 16, 40]);
+        return $"'Conciliación bancaria'!F{fila}";
     }
 
     // ------------------------------------------------------------------------------------------------ ayudas

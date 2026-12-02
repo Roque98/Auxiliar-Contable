@@ -24,10 +24,14 @@ public class RespaldoDelMesAppService : AuxiliarContableAppService, IRespaldoDel
     private readonly HojaContable _hoja;
     private readonly IRepository<Organizacion, Guid> _organizaciones;
     private readonly IRepository<PerfilFiscal, Guid> _perfiles;
+    private readonly IRepository<ConciliacionBancaria, Guid> _conciliaciones;
+    private readonly MiNegocio.IMiNegocioAppService _negocio;
 
     public RespaldoDelMesAppService(Autorizador autorizador, HojaContable hoja, IRepository<Organizacion, Guid> organizaciones,
-        IRepository<PerfilFiscal, Guid> perfiles)
+        IRepository<PerfilFiscal, Guid> perfiles, IRepository<ConciliacionBancaria, Guid> conciliaciones, MiNegocio.IMiNegocioAppService negocio)
     {
+        _conciliaciones = conciliaciones;
+        _negocio = negocio;
         _autorizador = autorizador;
         _hoja = hoja;
         _organizaciones = organizaciones;
@@ -63,16 +67,24 @@ public class RespaldoDelMesAppService : AuxiliarContableAppService, IRespaldoDel
 
         var saldos = new Dictionary<string, decimal>(StringComparer.Ordinal);
         var nombres = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Las cuentas de resultados empiezan cada ejercicio en cero: lo de años anteriores va a resultados de ejercicios
+        // anteriores (304), así la balanza sigue cuadrando y sus saldos son los del ejercicio.
+        void Suma(string cuenta, decimal importe, int anioDelImporte)
+        {
+            var c = MiNegocio.EstadoDeResultados.EsDeResultados(cuenta) && anioDelImporte < anio ? CuentaDeAnteriores : cuenta;
+            saldos[c] = saldos.GetValueOrDefault(c) + importe;
+        }
+
         foreach (var a in libro.Apertura.Where(a => a.Cuenta.Length > 0))
         {
-            saldos[a.Cuenta] = saldos.GetValueOrDefault(a.Cuenta) + a.Deudor - a.Acreedor;
+            Suma(a.Cuenta, a.Deudor - a.Acreedor, (libro.ClaveApertura ?? clave) / 100);
         }
 
         foreach (var m in libro.Movimientos)
         {
             if (m.Clave < clave)
             {
-                saldos[m.M.Cuenta] = saldos.GetValueOrDefault(m.M.Cuenta) + m.M.Debe - m.M.Haber;
+                Suma(m.M.Cuenta, m.M.Debe - m.M.Haber, m.Clave / 100);
             }
 
             if (m.M.Nombre.Length > 0)
@@ -102,6 +114,27 @@ public class RespaldoDelMesAppService : AuxiliarContableAppService, IRespaldoDel
             avisos.Add("No hay saldos de apertura: los saldos iniciales solo traen lo registrado en la plataforma.");
         }
 
-        return new RespaldoDelMes.Datos(org.Nombre, perfil?.Dato(CamposDelPerfil.Rfc)?.Valor, anio, mes, polizas, cuentas, avisos);
+        List<MiNegocio.NotaDto>? notas = null;
+        try
+        {
+            notas = (await _negocio.GetNotasAsync(organizacionId, anio, mes)).Notas;
+        }
+        catch (Exception ex) when (ex is not AbpAuthorizationException)
+        {
+            avisos.Add("Las notas no se pudieron armar: " + ex.Message);
+        }
+
+        var guardada = await _conciliaciones.FirstOrDefaultAsync(c => c.OrganizacionId == organizacionId && c.Anio == anio && c.Mes == mes);
+        var conciliacion = guardada is null || string.IsNullOrWhiteSpace(guardada.Resultado) ? null
+            : System.Text.Json.JsonSerializer.Deserialize<MotorFiscal.ResultadoDeConciliacion>(guardada.Resultado);
+        if (conciliacion is null)
+        {
+            avisos.Add("Este mes no tiene conciliación bancaria guardada: concílialo en «Conciliación mensual» o «Cierre del mes».");
+        }
+
+        return new RespaldoDelMes.Datos(org.Nombre, perfil?.Dato(CamposDelPerfil.Rfc)?.Valor, anio, mes, polizas, cuentas, avisos, notas, conciliacion);
     }
+
+    /// <summary>Resultado de ejercicios anteriores: donde quedan las cuentas de resultados de años pasados.</summary>
+    public const string CuentaDeAnteriores = "304.01";
 }
