@@ -96,7 +96,7 @@ public static class TemasDelNegocio
     /// Lo que el cliente contó, como texto para el asistente: por tema, cada cosa con su título y lo que dijo, y en lo
     /// nuevo la revisión. Se corta en <paramref name="max"/> caracteres.
     /// </summary>
-    public static string Memoria(IEnumerable<LoQueCuenta> cosas, int max = 12000)
+    public static string Memoria(IEnumerable<LoQueCuenta> cosas, int max = 12000, IReadOnlyDictionary<Guid, string>? enFacturas = null)
     {
         var sb = new StringBuilder();
         foreach (var g in cosas.GroupBy(c => c.Tema).OrderBy(g => g.Key == LoQueCuenta.TemaNuevo).ThenBy(g => g.Key, StringComparer.Ordinal))
@@ -105,7 +105,11 @@ public static class TemasDelNegocio
             foreach (var c in g.OrderBy(c => c.Titulo, StringComparer.CurrentCulture))
             {
                 sb.Append("- ").Append(c.Titulo);
-                if (c.Rfc is { Length: > 0 })
+                if (enFacturas?.GetValueOrDefault(c.Id) is { } ef)
+                {
+                    sb.Append(" (en sus facturas: ").Append(ef).Append(')');
+                }
+                else if (c.Rfc is { Length: > 0 })
                 {
                     sb.Append(" (RFC ").Append(c.Rfc).Append(')');
                 }

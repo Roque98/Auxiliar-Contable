@@ -49,6 +49,23 @@
   </div>
 </header>
 
+@if (contado().length) {
+  <details class="cc-contado" data-testid="lo-contado">
+    <summary><i class="bi bi-chat-quote" aria-hidden="true"></i> Lo que el cliente nos contó ({{ contado().length }})</summary>
+    <ul>
+      @for (c of contado(); track c.id) {
+        <li>
+          <span class="cc-chip">{{ c.nombreDelTema }}</span> <strong>{{ c.titulo }}</strong>
+          @if (c.rfc || c.identificado) { <small> · {{ c.identificado?.nombre || '' }} {{ c.rfc || c.identificado?.rfc }}</small> }
+          @if (c.texto) { <p class="cc-nota">{{ c.texto }}</p> }
+          @if (c.clasificacion || c.revision) { <p class="cc-contado-revision">{{ c.clasificacion }}@if (c.revision) { — {{ c.revision }} }</p> }
+        </li>
+      }
+    </ul>
+    <p class="cc-nota">Es lo que el cliente escribió en «Mi negocio»: sirve de pista, no decide la conciliación.</p>
+  </details>
+}
+
 @if (integral(); as v) {
   <section class="cc-cierre" aria-labelledby="cc-integral" data-testid="integral">
     <header class="cc-cierre-cabecera">
@@ -265,6 +282,9 @@
               <span class="cc-concepto">{{ p.descripcion }}</span>
               <span class="cc-chip" [class.cc-chip-ok]="!p.pendiente">{{ nombreDeResolucion[p.resolucion] }}</span>
             </div>
+            @if (pistaDe(p.descripcion); as k) {
+              <p class="cc-pista"><i class="bi bi-chat-quote" aria-hidden="true"></i> ¿Es «{{ k.titulo }}» ({{ k.nombreDelTema }})? El cliente contó: {{ k.texto || '—' }}@if (k.clasificacion) { · {{ k.clasificacion }} }</p>
+            }
             @if (p.resolucion === Resolucion.PreguntarAlCliente && p.nota) {
               <p class="cc-pregunta"><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ p.nota }}</p>
             } @else if (p.nota) {
@@ -430,6 +450,9 @@
               <small class="cc-dudoso">· lectura sin comprobar con el saldo</small>
             }
           </div>
+          @if (pistaDe(m.concepto, rfcsDe(m)); as k) {
+            <p class="cc-pista"><i class="bi bi-chat-quote" aria-hidden="true"></i> {{ k.nombreDelTema }} «{{ k.titulo }}»: {{ k.texto || 'el cliente lo registró en Mi negocio' }}@if (k.clasificacion) { · {{ k.clasificacion }} }</p>
+          }
         </li>
       } @empty {
         <li class="cc-vacio">Nada en esta vista.</li>

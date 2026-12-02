@@ -370,6 +370,7 @@ public class HerramientasDelAsistente : ITransientDependency
     private readonly IRepository<Organizacion, Guid> _organizacionesRepo;
     private readonly IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> _acercaDelNegocio;
     private readonly IRepository<AuxiliarContable.MiNegocio.LoQueCuenta, Guid> _loQueCuenta;
+    private readonly AuxiliarContable.MiNegocio.IdentificadorDeTerceros _identificador;
     private readonly AuxiliarContable.MiNegocio.IAcercaDelNegocioAppService _acercaDelServicio;
     private readonly IAsyncQueryableExecuter _async;
     private readonly AuxiliarContable.MiNegocio.IMiNegocioAppService _negocio;
@@ -391,8 +392,10 @@ public class HerramientasDelAsistente : ITransientDependency
         AuxiliarContable.MiNegocio.IMiNegocioAppService negocio,
         IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> acercaDelNegocio,
         AuxiliarContable.MiNegocio.IAcercaDelNegocioAppService acercaDelServicio,
-        IRepository<AuxiliarContable.MiNegocio.LoQueCuenta, Guid> loQueCuenta)
+        IRepository<AuxiliarContable.MiNegocio.LoQueCuenta, Guid> loQueCuenta,
+        AuxiliarContable.MiNegocio.IdentificadorDeTerceros identificador)
     {
+        _identificador = identificador;
         _loQueCuenta = loQueCuenta;
         _acercaDelServicio = acercaDelServicio;
         _acercaDelNegocio = acercaDelNegocio;
@@ -1410,7 +1413,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 CrearCliente => await CrearClienteAsync(uso.Entrada),
                 InvitarPersona => await InvitarAsync(organizacionId, uso.Entrada),
                 ConsultarPerfil => Perfil(await _perfiles.GetAsync(organizacionId),
-                    await MiNegocio.MemoriaDelNegocio.TextoAsync(_acercaDelNegocio, _loQueCuenta, organizacionId)),
+                    await MiNegocio.MemoriaDelNegocio.TextoAsync(_acercaDelNegocio, _loQueCuenta, organizacionId, _identificador)),
                 ResumenDeDocumentos => await ResumenAsync(organizacionId),
                 BuscarDocumentos => await BuscarAsync(organizacionId, uso.Entrada),
                 GuardarDato => await GuardarAsync(organizacionId, uso.Entrada),

@@ -7,6 +7,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MESES } from '../documentos/documentos.service';
 import { ConciliacionIntegralDto, ICONO_DE_PASO, agrupar, avance, enCurso } from './integral';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
+import { CosaQueCuentaDto, LoQueCuentaService } from '../lo-que-cuenta/lo-que-cuenta.service';
+import { enElConcepto, porRfc } from '../lo-que-cuenta/pistas';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import {
   CierreDelMesDto,
@@ -149,15 +151,55 @@ export class ConciliacionComponent implements OnInit {
         this.clientes.set(lista);
         const elegido = lista.find(c => c.id === q.get('cliente')) ?? (lista.length === 1 ? lista[0] : null);
         this.clienteId.set(elegido?.id ?? null);
+        this.cargarLoContado(this.clienteId());
         this.cargar();
       },
       error: e => this.error.set(mensajeDeError(e, 'No se pudo cargar la lista de clientes.')),
     });
   }
 
+  /** Lo que el cliente contó en «Mi negocio» (proveedores, clientes, lo nuevo con su revisión): pistas para conciliar. */
+  readonly contado = signal<CosaQueCuentaDto[]>([]);
+  private readonly loQueCuenta = inject(LoQueCuentaService);
+
+  private cargarLoContado(id: string | null): void {
+    this.contado.set([]);
+    if (!id) {
+      return;
+    }
+    this.loQueCuenta.get(id).subscribe({
+      next: d => {
+        if (this.clienteId() === id) {
+          this.contado.set(d.cosas);
+        }
+      },
+      error: () => undefined,      // sin permiso o sin nada: la conciliación sigue igual
+    });
+  }
+
+  /** Lo que contó el cliente de quien está en una factura del movimiento o se reconoce en su concepto. */
+  pistaDe(concepto: string | null | undefined, rfcs: (string | null | undefined)[] = []): CosaQueCuentaDto | undefined {
+    const cosas = this.contado();
+    if (!cosas.length) {
+      return undefined;
+    }
+    for (const r of rfcs) {
+      const c = porRfc(cosas, r);
+      if (c) {
+        return c;
+      }
+    }
+    return enElConcepto(cosas, concepto);
+  }
+
+  rfcsDe(m: MovimientoLeido): (string | null)[] {
+    return this.facturas(m).map(f => f.rfcTercero);
+  }
+
   elegir(id: string | null): void {
     this.clienteId.set(id);
     this.integral.set(null);
+    this.cargarLoContado(id);
     this.cargar();
   }
 

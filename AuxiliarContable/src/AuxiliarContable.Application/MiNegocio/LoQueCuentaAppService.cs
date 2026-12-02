@@ -22,20 +22,24 @@ public class LoQueCuentaAppService : AuxiliarContableAppService, ILoQueCuentaApp
 
     private readonly Autorizador _autorizador;
     private readonly IRepository<LoQueCuenta, Guid> _cosas;
+    private readonly IdentificadorDeTerceros _identificador;
 
-    public LoQueCuentaAppService(Autorizador autorizador, IRepository<LoQueCuenta, Guid> cosas)
+    public LoQueCuentaAppService(Autorizador autorizador, IRepository<LoQueCuenta, Guid> cosas, IdentificadorDeTerceros identificador)
     {
         _autorizador = autorizador;
         _cosas = cosas;
+        _identificador = identificador;
     }
 
     public async Task<LoQueCuentaDto> GetAsync(Guid organizacionId)
     {
         await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         var cosas = await _cosas.GetListAsync(c => c.OrganizacionId == organizacionId);
+        var identificados = await _identificador.IdentificarAsync(organizacionId, cosas);
         return new LoQueCuentaDto
         {
-            Cosas = cosas.OrderBy(c => c.Tema, StringComparer.Ordinal).ThenBy(c => c.Titulo, StringComparer.CurrentCulture).Select(Describir).ToList(),
+            Cosas = cosas.OrderBy(c => c.Tema, StringComparer.Ordinal).ThenBy(c => c.Titulo, StringComparer.CurrentCulture)
+                .Select(c => Describir(c, identificados.GetValueOrDefault(c.Id))).ToList(),
             PuedeEditar = (await _autorizador.QuienMiraAsync()).Puede(organizacionId, AccionEnOrganizacion.Subir),
             Maximo = LoQueCuenta.MaxPorCliente,
             MaxTexto = LoQueCuenta.MaxTextoLength,
@@ -105,7 +109,7 @@ public class LoQueCuentaAppService : AuxiliarContableAppService, ILoQueCuentaApp
             await _cosas.InsertAsync(cosa, autoSave: true);
         }
 
-        return Describir(cosa);
+        return Describir(cosa, (await _identificador.IdentificarAsync(organizacionId, [cosa])).GetValueOrDefault(cosa.Id));
     }
 
     public async Task QuitarAsync(Guid organizacionId, Guid id)
@@ -116,8 +120,35 @@ public class LoQueCuentaAppService : AuxiliarContableAppService, ILoQueCuentaApp
         await _cosas.DeleteAsync(cosa, autoSave: true);
     }
 
-    private static CosaQueCuentaDto Describir(LoQueCuenta c) => new()
+    public async Task<ConstanciaLeidaDto> LeerConstanciaAsync(Guid organizacionId, Volo.Abp.Content.IRemoteStreamContent archivo)
     {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Subir);
+        if (archivo.ContentLength is > ConstanciaDeTercero.MaxBytes)
+        {
+            throw new UserFriendlyException("La constancia pesa demasiado (máximo 5 MB).");
+        }
+
+        await using var flujo = archivo.GetStream();
+        using var memoria = new System.IO.MemoryStream();
+        await flujo.CopyToAsync(memoria);
+        if (memoria.Length > ConstanciaDeTercero.MaxBytes)
+        {
+            throw new UserFriendlyException("La constancia pesa demasiado (máximo 5 MB).");
+        }
+
+        var datos = ConstanciaDeTercero.Leer(memoria.ToArray())
+                    ?? throw new UserFriendlyException("No pudimos leer esa constancia. Sube el PDF que da el SAT (no una foto ni un escaneo).");
+        return new ConstanciaLeidaDto { Rfc = datos.Rfc, Nombre = datos.Nombre, Regimen = datos.Regimen, CodigoPostal = datos.CodigoPostal };
+    }
+
+    private static TerceroDeLasFacturasDto Tercero(IdentificadorDeTerceros.Tercero t, double parecido) =>
+        new() { Rfc = t.Rfc, Nombre = t.Nombre, Parecido = parecido, Facturas = t.Facturas, Total = t.Total };
+
+    private static CosaQueCuentaDto Describir(LoQueCuenta c, IdentificadorDeTerceros.Resultado? id) => new()
+    {
+        Lado = IdentificadorDeTerceros.LadoDe(c.Tema),
+        Identificado = id?.Identificado is { } t ? Tercero(t, id.Parecido) : null,
+        Candidatos = id?.Candidatos.Select(x => Tercero(x.Tercero, x.Parecido)).ToList() ?? [],
         Id = c.Id, Tema = c.Tema, NombreDelTema = TemasDelNegocio.NombreDe(c.Tema), Titulo = c.Titulo, Rfc = c.Rfc, Texto = c.Texto,
         EsNueva = c.Tema == LoQueCuenta.TemaNuevo,
         EstadoDeRevision = c.Tema != LoQueCuenta.TemaNuevo ? "no_aplica" : c.RevisionPedida ? "pendiente" : c.RevisadaUtc is null ? "sin_revisar" : "revisada",

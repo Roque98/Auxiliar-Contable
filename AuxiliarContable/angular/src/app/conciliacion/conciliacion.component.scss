@@ -285,3 +285,11 @@ h2 { font-size: var(--ig-texto-lg); font-weight: var(--ig-peso-semi); margin: va
 .cc-aviso { margin: 0; color: var(--ig-alerta-texto); overflow-wrap: anywhere; }
 .cc-diferencia { margin: 0; font-weight: var(--ig-peso-semi); }
 .cc-cfdis { margin: 0; padding-left: var(--ig-esp-4); font-size: var(--ig-texto-sm); overflow-wrap: anywhere; }
+
+/* Lo que el cliente contó en «Mi negocio»: pistas, no decisiones */
+.cc-contado { margin-bottom: var(--ig-esp-4); padding: var(--ig-esp-2) var(--ig-esp-3); border-radius: var(--ig-radio-md);
+  background: color-mix(in srgb, var(--ig-acento) 5%, transparent); }
+.cc-contado summary { cursor: pointer; font-weight: var(--ig-peso-semi); }
+.cc-contado ul { list-style: none; margin: var(--ig-esp-2) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--ig-esp-2); }
+.cc-contado-revision { margin: 0; font-size: var(--ig-texto-sm); color: var(--ig-exito-texto); }
+.cc-pista { margin: var(--ig-esp-1) 0 0; font-size: var(--ig-texto-sm); color: var(--ig-acento-texto); overflow-wrap: anywhere; }

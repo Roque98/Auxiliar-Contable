@@ -22,6 +22,27 @@
               <strong>{{ c.titulo }}</strong>
               @if (c.rfc) { <small class="lq-rfc">{{ c.rfc }}</small> }
               @if (c.texto) { <p class="lq-dijo">{{ c.texto }}</p> }
+              @if (c.lado) {
+                @if (c.identificado; as t) {
+                  <p class="lq-facturas"><i class="bi bi-receipt" aria-hidden="true"></i>
+                    En tus facturas: <b>{{ t.nombre }}</b> · {{ t.rfc }} · {{ t.facturas }} factura(s)@if (t.total) { · {{ t.total | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} }
+                    @if (!c.rfc && datos()?.puedeEditar) {
+                      <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="esEste(c, t)">Sí, es él</button>
+                    }
+                  </p>
+                } @else if (c.candidatos.length) {
+                  <div class="lq-facturas">
+                    <p><i class="bi bi-question-circle" aria-hidden="true"></i> En tus facturas hay quien se parece. ¿Es alguno de estos?</p>
+                    <div class="lq-temas">
+                      @for (t of c.candidatos; track t.rfc) {
+                        <button type="button" class="lq-tema" [disabled]="!datos()?.puedeEditar" (click)="esEste(c, t)">{{ t.nombre }} · {{ t.rfc }} ({{ t.facturas }})</button>
+                      }
+                    </div>
+                  </div>
+                } @else {
+                  <p class="lq-facturas lq-facturas-no">Todavía no lo encontramos en tus facturas{{ c.rfc ? ' con ese RFC' : '' }}.</p>
+                }
+              }
               @switch (c.estadoDeRevision) {
                 @case ('pendiente') {
                   <p class="lq-revision lq-revision-pendiente"><i class="bi bi-hourglass-split" aria-hidden="true"></i> La estamos revisando para saber qué es y dónde va.</p>
@@ -59,6 +80,13 @@
           <input class="ig-control" maxlength="120" [ngModel]="b.titulo" (ngModelChange)="cambiar('titulo', $event)" name="titulo" required />
         </label>
         @if (b.tema.conRfc) {
+          <div class="lq-constancia">
+            <label class="ig-btn ig-btn-secundario ig-btn-chico" [class.disabled]="leyendo()">
+              <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> {{ leyendo() ? 'Leyendo…' : '¿Tienes su constancia? Súbela y la llenamos' }}
+              <input type="file" accept="application/pdf,.pdf" hidden (change)="leerConstancia($event)" [disabled]="leyendo()" />
+            </label>
+            <small class="ig-ayuda">El PDF del SAT. Solo tomamos su nombre y RFC; el archivo no se guarda.@if (deLaConstancia(); as x) { Leímos: {{ x }}. }</small>
+          </div>
           <label class="lq-campo">
             <span>RFC <small>(si lo sabes)</small></span>
             <input class="ig-control lq-rfc-campo" maxlength="13" [ngModel]="b.rfc" (ngModelChange)="cambiar('rfc', $event)" name="rfc" autocapitalize="characters" />

@@ -39,6 +39,7 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
     private readonly IRepository<Organizacion, Guid> _organizaciones;
     private readonly IRepository<MiNegocio.AcercaDelNegocio, Guid> _acercaDelNegocio;
     private readonly IRepository<MiNegocio.LoQueCuenta, Guid> _loQueCuenta;
+    private readonly MiNegocio.IdentificadorDeTerceros _identificador;
     private readonly Autorizador _autorizador;
     private readonly IModeloConversacional _modelo;
     private readonly HerramientasDelAsistente _herramientas;
@@ -51,8 +52,10 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
         IModeloConversacional modelo,
         HerramientasDelAsistente herramientas,
         IRepository<MiNegocio.AcercaDelNegocio, Guid> acercaDelNegocio,
-        IRepository<MiNegocio.LoQueCuenta, Guid> loQueCuenta)
+        IRepository<MiNegocio.LoQueCuenta, Guid> loQueCuenta,
+        MiNegocio.IdentificadorDeTerceros identificador)
     {
+        _identificador = identificador;
         _acercaDelNegocio = acercaDelNegocio;
         _loQueCuenta = loQueCuenta;
         _conversaciones = conversaciones;
@@ -431,7 +434,7 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
         organizacionId == Guid.Empty
             ? InstruccionesDelAsistente.ConstruirParaLaCartera(Clock.Now, puedeInvitar)
             : InstruccionesDelAsistente.Construir(await NombreAsync(organizacionId), Clock.Now, delDespacho, puedeEditar, puedeInvitar,
-                await MiNegocio.MemoriaDelNegocio.TextoAsync(_acercaDelNegocio, _loQueCuenta, organizacionId));
+                await MiNegocio.MemoriaDelNegocio.TextoAsync(_acercaDelNegocio, _loQueCuenta, organizacionId, _identificador));
 
     /// <summary>Encendido en la configuración (AuxiliarContableSettings.AsistenteHabilitado) y con API key de Claude.</summary>
     private async Task<bool> ChatEncendidoAsync() =>
