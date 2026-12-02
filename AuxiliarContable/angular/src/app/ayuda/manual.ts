@@ -365,9 +365,21 @@ export const SECCIONES: Seccion[] = [
         nota: 'Es el texto de la ley tal cual, sin interpretación: lo que hay que hacer en tu caso lo decide tu contador.',
       },
       {
+        titulo: 'Vistazo rápido',
+        icono: 'bi-clipboard-data',
+        ruta: '/concentrado',
+        pasos: [
+          'Abre «Vistazo rápido» y elige el mes. En «Resumen» ves lo que tienes y lo que debes al cierre del mes, y cuánto cambió contra el mes pasado.',
+          'Debajo están «Mis vistazos»: tarjetas con el saldo de lo que te interesa (dinero en caja y bancos, clientes que te deben, proveedores por pagar, impuestos retenidos, ventas y gastos del año…), lo que entró y salió en el mes y cuánto había antes.',
+          '«Agregar un vistazo» abre el catálogo, por grupos (lo que tienes, lo que debes, capital, resultados del año) y con buscador. Abre «Una cuenta en específico» para cualquier cuenta o subcuenta del catálogo del SAT (por ejemplo 102.01 o 205). Solo se pueden elegir los del catálogo. Con la «x» quitas uno.',
+          'Las pestañas «Lo que debo», «Lo que tengo», «Deudas fiscales», «Ingresos» y «Capital» bajan al detalle de cada cifra hasta la póliza y la factura.',
+        ],
+        nota: 'Los vistazos que elijas son del cliente: los ve también el despacho.',
+      },
+      {
         titulo: 'Mis leyes estatales y municipales',
         icono: 'bi-journal-text',
-        ruta: '/concentrado',
+        ruta: '/mis-leyes',
         texto: [
           'Si el sistema no calcula de acuerdo a tu ley estatal o municipal, sube las leyes en este apartado y se trabajará a partir de ahí.',
         ],

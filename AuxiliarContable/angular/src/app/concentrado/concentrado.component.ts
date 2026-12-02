@@ -1,6 +1,7 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { VistazoRapidoComponent } from './vistazo-rapido.component';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
@@ -14,7 +15,7 @@ import {
   seccionContable,
 } from './concentrado';
 
-type Pestana = 'deudas_fiscales' | 'deudas_contables' | 'activos' | 'ingresos' | 'capital' | 'mis_leyes';
+type Pestana = 'resumen' | 'deudas_fiscales' | 'deudas_contables' | 'activos' | 'ingresos' | 'capital';
 
 /**
  * La hoja concentrado: lo primero que ve el cliente. «Deudas fiscales» va de lo más importante (cuánto pagar de cada
@@ -26,7 +27,7 @@ type Pestana = 'deudas_fiscales' | 'deudas_contables' | 'activos' | 'ingresos' |
 @Component({
   selector: 'app-concentrado',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, VistazoRapidoComponent],
   templateUrl: './concentrado.component.html',
   styleUrls: ['./concentrado.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,9 +45,10 @@ export class ConcentradoComponent implements OnInit {
   readonly textoDeFactura = TEXTO_DE_ESTADO_DE_FACTURA;
   readonly consejo = consejoDelMotivo;
   readonly pestanas: { clave: Pestana; nombre: string; icono: string }[] = [
+    { clave: 'resumen', nombre: 'Resumen', icono: 'bi-speedometer2' },
+    { clave: 'deudas_contables', nombre: 'Lo que debo', icono: 'bi-journal-minus' },
+    { clave: 'activos', nombre: 'Lo que tengo', icono: 'bi-safe' },
     { clave: 'deudas_fiscales', nombre: 'Deudas fiscales', icono: 'bi-bank' },
-    { clave: 'deudas_contables', nombre: 'Deudas contables', icono: 'bi-journal-minus' },
-    { clave: 'activos', nombre: 'Activos', icono: 'bi-safe' },
     { clave: 'ingresos', nombre: 'Ingresos', icono: 'bi-graph-up-arrow' },
     { clave: 'capital', nombre: 'Capital', icono: 'bi-pie-chart' },
   ];
@@ -56,7 +58,7 @@ export class ConcentradoComponent implements OnInit {
   anio = mesPorOmision(new Date()).anio;
   mes = mesPorOmision(new Date()).mes;
 
-  readonly pestana = signal<Pestana>('deudas_fiscales');
+  readonly pestana = signal<Pestana>('resumen');
   readonly subIngresos = signal<'fiscales' | 'contables'>('fiscales');
 
   readonly deudas = signal<DeudasFiscalesDto | null>(null);
@@ -109,6 +111,11 @@ export class ConcentradoComponent implements OnInit {
     this.clienteId.set(id);
     void this.router.navigate([], { queryParams: { cliente: id }, queryParamsHandling: 'merge', replaceUrl: true });
     this.cargar();
+  }
+
+  /** Lo de «Mis leyes» vive en «Subir ley municipal». */
+  irAMisLeyes(): void {
+    void this.router.navigate(['/mis-leyes'], { queryParams: { cliente: this.clienteId() } });
   }
 
   cambiarMes(): void {

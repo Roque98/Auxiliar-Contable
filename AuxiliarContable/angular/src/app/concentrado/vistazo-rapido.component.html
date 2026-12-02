@@ -1,0 +1,95 @@
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+@if (datos(); as d) {
+  <section class="vr-grandes" aria-label="Lo que tienes y lo que debes">
+    <article class="ig-panel vr-grande vr-tienes">
+      <p class="vr-etiqueta"><i class="bi bi-safe" aria-hidden="true"></i> Lo que tienes</p>
+      <p class="vr-cifra ig-cifra">{{ d.loQueTienes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+      <p class="vr-nota">{{ cambio(d.loQueTienes, d.loQueTienesAntes) >= 0 ? '▲' : '▼' }}
+        {{ cambio(d.loQueTienes, d.loQueTienesAntes) | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} contra el mes pasado</p>
+    </article>
+    <article class="ig-panel vr-grande vr-debes">
+      <p class="vr-etiqueta"><i class="bi bi-credit-card" aria-hidden="true"></i> Lo que debes</p>
+      <p class="vr-cifra ig-cifra">{{ d.loQueDebes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+      <p class="vr-nota">{{ cambio(d.loQueDebes, d.loQueDebesAntes) >= 0 ? '▲' : '▼' }}
+        {{ cambio(d.loQueDebes, d.loQueDebesAntes) | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} contra el mes pasado</p>
+    </article>
+  </section>
+  @if (!d.hayContabilidad) {
+    <p class="ig-ayuda">Todavía no hay contabilidad de este mes: las cifras se llenan cuando el despacho genera las pólizas.</p>
+  }
+
+  <header class="vr-cabeza">
+    <h2 class="vr-titulo">Mis vistazos</h2>
+    @if (d.porOmision) { <small class="ig-ayuda">Estos salen de inicio; cámbialos por los que tú quieras.</small> }
+  </header>
+  <ul class="vr-tarjetas">
+    @for (v of d.vistazos; track v.clave) {
+      <li class="ig-panel vr-tarjeta">
+        <div class="vr-tarjeta-cabeza">
+          <span class="vr-grupo">{{ v.grupo }}</span>
+          @if (d.puedeElegir) {
+            <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="quitar(v.clave)" [disabled]="ocupado()" [attr.aria-label]="'Quitar ' + v.nombre">
+              <i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          }
+        </div>
+        <strong>{{ v.nombre }}</strong>
+        <p class="vr-cifra-chica ig-cifra">{{ v.saldo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+        <p class="vr-nota">
+          @if (v.grupo === 'Resultados del año') { acumulado del año · } @else { al cierre · }
+          antes {{ v.saldoAnterior | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}
+        </p>
+        <p class="vr-movs"><span>+ {{ v.aumentos | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span><span>− {{ v.disminuciones | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span> en el mes</p>
+      </li>
+    } @empty {
+      <li class="ig-ayuda">No tienes vistazos elegidos.</li>
+    }
+  </ul>
+
+  @if (d.puedeElegir) {
+    @if (!eligiendo()) {
+      <button type="button" class="ig-btn ig-btn-principal" (click)="eligiendo.set(true)" [disabled]="d.vistazos.length >= d.maximo">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar un vistazo</button>
+    } @else {
+      <section class="ig-panel vr-elegir" aria-label="Elegir un vistazo">
+        <div class="vr-buscar">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input class="ig-control" type="search" placeholder="Buscar: bancos, IVA, proveedores, 205…" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" aria-label="Buscar un vistazo" />
+          <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="eligiendo.set(false); busqueda.set('')" aria-label="Cerrar"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        @for (g of temas(); track g.estado) {
+          <div class="vr-grupo-catalogo">
+            <p class="vr-grupo-titulo">{{ g.estado }}</p>
+            <div class="vr-opciones">
+              @for (t of g.temas; track t.clave) {
+                <button type="button" class="vr-opcion" [title]="t.pregunta" (click)="agregar(t.clave)" [disabled]="ocupado()">{{ t.nombre }}</button>
+              }
+            </div>
+          </div>
+        }
+        @if (cuentas().length) {
+          <details class="vr-cuentas" [open]="!!busqueda()">
+            <summary>Una cuenta en específico (catálogo del SAT)</summary>
+            @for (g of cuentas(); track g.seccion) {
+              <div class="vr-grupo-catalogo">
+                <p class="vr-grupo-titulo">{{ g.seccion }}</p>
+                <div class="vr-opciones">
+                  @for (t of g.temas; track t.clave) {
+                    <button type="button" class="vr-opcion vr-opcion-cuenta" (click)="agregar(t.clave)" [disabled]="ocupado()">{{ t.nombre }}</button>
+                  }
+                </div>
+              </div>
+            }
+          </details>
+        }
+        @if (!temas().length && !cuentas().length) {
+          <p class="ig-ayuda">No hay vistazos con «{{ busqueda() }}». Solo se pueden elegir los del catálogo.</p>
+        }
+      </section>
+    }
+  }
+} @else if (!error()) {
+  <div class="ig-esqueleto vr-esqueleto" aria-hidden="true"></div>
+}

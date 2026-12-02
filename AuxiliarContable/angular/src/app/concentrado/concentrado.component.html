@@ -51,6 +51,9 @@
   </div>
 
   @switch (pestana()) {
+    @case ('resumen') {
+      <app-vistazo-rapido [organizacionId]="clienteId()!" [anio]="anio" [mes]="mes" />
+    }
     @case ('deudas_fiscales') {
       @if (cargando() && !deudas()) {
         <div class="ig-esqueleto cc-esqueleto" aria-busy="true"></div>
@@ -143,10 +146,10 @@
 
           @if (d.obligacionesLocales?.length) {
             <h2 class="cc-subtitulo">De tus leyes locales</h2>
-            <p class="cc-nota">Lo que el despacho aceptó de las leyes que subiste en «Mis leyes». No se calcula aquí: cúmplelo con su fecha.</p>
+            <p class="cc-nota">Lo que el despacho aceptó de las leyes que subiste en «Subir ley municipal». No se calcula aquí: cúmplelo con su fecha.</p>
             <div class="cc-tarjetas">
               @for (o of d.obligacionesLocales; track o.titulo + o.fundamento) {
-                <button type="button" class="cc-tarjeta" (click)="cambiarPestana('mis_leyes')">
+                <button type="button" class="cc-tarjeta" (click)="irAMisLeyes()">
                   <span class="cc-tarjeta-cabeza">
                     <span class="cc-tarjeta-nombre">{{ o.titulo }}</span>
                     <span class="ig-etiqueta" [class.ig-etiqueta-exito]="o.tipo === 'beneficio'" [class.ig-etiqueta-tinta]="o.tipo !== 'beneficio'">
