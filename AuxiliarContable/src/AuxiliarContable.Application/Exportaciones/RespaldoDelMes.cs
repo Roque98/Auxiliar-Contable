@@ -268,6 +268,7 @@ public static class RespaldoDelMes
     private static void Indice(IXLWorksheet h, Datos d, string cuadreDePolizas, string cuadreDeBalanza, string cuadreDeEstados, bool hayNotas,
         string? cuadreDeBancos, string? cuadreDeDiot, IReadOnlyList<string> deImpuestos)
     {
+        var avisosDelIndice = new List<string>();
         Encabezado(h, "Respaldo del mes", d, 3);
         h.Cell(4, 1).Value = "Todo está ligado con fórmulas: si corriges una cifra de una póliza, se recalculan su auxiliar y la balanza.";
         Titulos(h, 6, ["Hoja", "Qué tiene", "Comprobación"]);
@@ -294,13 +295,19 @@ public static class RespaldoDelMes
             lista.Add(("DIOT", "Un renglón por proveedor con sus totales (fórmulas) contra los del cálculo, y lo que no entra", cuadreDeDiot));
         }
 
-        foreach (var hoja in deImpuestos)
+        if (deImpuestos.Contains(PapelIlegible))
+        {
+            avisosDelIndice.Add("El papel de trabajo de impuestos llegó dañado y no se incluyó: descárgalo desde «Impuestos al día».");
+        }
+
+        foreach (var hoja in deImpuestos.Where(x => x != PapelIlegible))
         {
             lista.Add((hoja, "Papel de trabajo del ISR y el IVA (del cálculo de impuestos, con sus fórmulas y fundamento)", null));
         }
 
         hojas = [.. lista];
         var fila = 7;
+        var avisos = d.Avisos.Concat(avisosDelIndice).ToList();
         foreach (var (hoja, que, formula) in hojas)
         {
             h.Cell(fila, 1).Value = hoja;
@@ -316,12 +323,12 @@ public static class RespaldoDelMes
             fila++;
         }
 
-        if (d.Avisos.Count > 0)
+        if (avisos.Count > 0)
         {
             fila++;
             h.Cell(fila++, 1).Value = "Avisos";
             h.Cell(fila - 1, 1).Style.Font.Bold = true;
-            foreach (var a in d.Avisos)
+            foreach (var a in avisos)
             {
                 h.Cell(fila++, 1).Value = "• " + a;
             }
@@ -634,6 +641,9 @@ public static class RespaldoDelMes
 
     // ------------------------------------------------------------------------------------------------ impuestos y DIOT
 
+    /// <summary>Marca de que el papel de impuestos vino dañado (no es una hoja).</summary>
+    private const string PapelIlegible = "|papel ilegible|";
+
     /// <summary>Copia las hojas del papel de trabajo de impuestos (con sus nombres, para que sus fórmulas sigan ligadas).</summary>
     private static List<string> CopiarPapelDeImpuestos(XLWorkbook libro, byte[]? papel)
     {
@@ -643,7 +653,17 @@ public static class RespaldoDelMes
             return copiadas;
         }
 
-        using var origen = new XLWorkbook(new MemoryStream(papel));
+        XLWorkbook origen;
+        try
+        {
+            origen = new XLWorkbook(new MemoryStream(papel));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return [PapelIlegible];      // el respaldo sale sin él; el índice lo dice
+        }
+
+        using var _ = origen;
         foreach (var hoja in origen.Worksheets)
         {
             if (libro.Worksheets.Contains(hoja.Name))
