@@ -159,6 +159,14 @@ public class RespaldoDelMesTests
     }
 
     [Fact]
+    public void Si_el_papel_de_impuestos_llega_danado_sale_sin_el_y_lo_avisa()
+    {
+        using var libro = Abrir(RespaldoDelMes.Armar(Datos() with { PapelDeImpuestos = [1, 2, 3, 4] }));
+        libro.Worksheets.Count.ShouldBe(5);
+        libro.Worksheet("Índice").CellsUsed(c => c.GetString().Contains("llegó dañado")).ShouldNotBeEmpty();
+    }
+
+    [Fact]
     public void Sin_polizas_sale_igual_con_los_saldos_iniciales()
     {
         using var libro = Abrir(RespaldoDelMes.Armar(Datos() with { Polizas = [] }));
