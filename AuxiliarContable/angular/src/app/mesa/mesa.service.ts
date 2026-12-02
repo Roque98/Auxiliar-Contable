@@ -147,6 +147,12 @@ export class MesaService {
       { method: 'GET', url: `/api/app/respaldo-del-mes/excel/${organizacionId}`, params: { anio, mes }, responseType: 'blob' }, this.opciones);
   }
 
+  /** Todo el mes en un .zip: el Excel del respaldo, la contabilidad electrónica (XML), la DIOT y los estados en PDF. */
+  paqueteDelMes(organizacionId: string, anio: number, mes: number): Observable<Blob> {
+    return this.rest.request<void, Blob>(
+      { method: 'GET', url: `/api/app/respaldo-del-mes/paquete/${organizacionId}`, params: { anio, mes }, responseType: 'blob' }, this.opciones);
+  }
+
   delMes(organizacionId: string, anio: number, mes: number): Observable<MesaDelMesDto> {
     return this.rest.request<void, MesaDelMesDto>({ method: 'GET', url: this.base, params: { organizacionId, anio, mes } }, this.opciones);
   }

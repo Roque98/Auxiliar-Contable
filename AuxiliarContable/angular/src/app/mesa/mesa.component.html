@@ -34,6 +34,10 @@
         title="Excel formulado: pólizas, auxiliares y balanza de comprobación, ligados con fórmulas">
         <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> {{ bajandoRespaldo() ? 'Armando el respaldo…' : 'Descargar respaldo del mes (Excel)' }}
       </button>
+      <button type="button" class="btn btn-outline-secondary ms-respaldo" [disabled]="bajandoRespaldo()" (click)="descargarRespaldo(true)"
+        title="El Excel del respaldo, los XML de la contabilidad electrónica, la DIOT y los estados financieros en PDF">
+        <i class="bi bi-file-earmark-zip" aria-hidden="true"></i> Todo el mes (.zip)
+      </button>
     }
   </div>
 </header>

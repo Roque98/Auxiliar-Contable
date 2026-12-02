@@ -26,10 +26,15 @@ public class RespaldoDelMesAppService : AuxiliarContableAppService, IRespaldoDel
     private readonly IRepository<PerfilFiscal, Guid> _perfiles;
     private readonly IRepository<ConciliacionBancaria, Guid> _conciliaciones;
     private readonly MiNegocio.IMiNegocioAppService _negocio;
+    private readonly CalculadoraDeImpuestos _impuestos;
+    private readonly IMesaDeTrabajoAppService _mesa;
 
     public RespaldoDelMesAppService(Autorizador autorizador, HojaContable hoja, IRepository<Organizacion, Guid> organizaciones,
-        IRepository<PerfilFiscal, Guid> perfiles, IRepository<ConciliacionBancaria, Guid> conciliaciones, MiNegocio.IMiNegocioAppService negocio)
+        IRepository<PerfilFiscal, Guid> perfiles, IRepository<ConciliacionBancaria, Guid> conciliaciones, MiNegocio.IMiNegocioAppService negocio,
+        CalculadoraDeImpuestos impuestos, IMesaDeTrabajoAppService mesa)
     {
+        _mesa = mesa;
+        _impuestos = impuestos;
         _conciliaciones = conciliaciones;
         _negocio = negocio;
         _autorizador = autorizador;
@@ -39,6 +44,94 @@ public class RespaldoDelMesAppService : AuxiliarContableAppService, IRespaldoDel
     }
 
     public async Task<IRemoteStreamContent> GetExcelAsync(Guid organizacionId, int anio, int mes)
+    {
+        await ExigirAsync(organizacionId, anio, mes);
+        var datos = await DatosAsync(organizacionId, anio, mes);
+        var bytes = RespaldoDelMes.Armar(datos);
+        return new RemoteStreamContent(new MemoryStream(bytes),
+            LibroExcel.NombreDeArchivo("Respaldo", datos.Cliente, $"{anio}-{mes:00}"),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+
+    public async Task<IRemoteStreamContent> GetPaqueteAsync(Guid organizacionId, int anio, int mes)
+    {
+        await ExigirAsync(organizacionId, anio, mes);
+        var datos = await DatosAsync(organizacionId, anio, mes);
+        var excel = RespaldoDelMes.Armar(datos);
+        var periodo = $"{anio}-{mes:00}";
+        var leeme = new System.Text.StringBuilder();
+        leeme.AppendLine($"Respaldo de {datos.Cliente} · {RespaldoDelMes.Periodo(anio, mes)}").AppendLine();
+        var ms = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Agregar(string nombre, byte[] contenido, string que)
+            {
+                var e = zip.CreateEntry(nombre, System.IO.Compression.CompressionLevel.Optimal);
+                using var s = e.Open();
+                s.Write(contenido);
+                leeme.AppendLine($"- {nombre}: {que}");
+            }
+
+            Agregar($"Respaldo {periodo}.xlsx", excel, "pólizas, auxiliares, balanza, estados financieros, notas, conciliación bancaria, DIOT y papel de impuestos, con fórmulas");
+
+            try
+            {
+                var ce = await _mesa.ContabilidadElectronicaAsync(organizacionId, anio, mes);
+                foreach (var a in ce.Resultado.Archivos.Where(a => a.ContenidoB64.Length > 0))
+                {
+                    Agregar("contabilidad-electronica/" + Path.GetFileName(a.Nombre), Convert.FromBase64String(a.ContenidoB64),
+                        a.Errores.Count == 0 ? "XML para el SAT (valida contra su XSD)" : "XML para el SAT, CON ERRORES contra su XSD: " + string.Join("; ", a.Errores.Take(3)));
+                }
+
+                if (ce.Resultado.Vencimiento.Length > 0)
+                {
+                    leeme.AppendLine($"  La contabilidad electrónica de este mes vence: {ce.Resultado.Vencimiento}.");
+                }
+            }
+            catch (Exception ex) when (ex is not AbpAuthorizationException)
+            {
+                leeme.AppendLine("- Contabilidad electrónica: no se pudo generar (" + ex.Message + ").");
+            }
+
+            if (datos.Diot?.Archivo is { ContenidoB64.Length: > 0 } d)
+            {
+                Agregar("diot/" + Path.GetFileName(d.Nombre), Convert.FromBase64String(d.ContenidoB64), "archivo de carga masiva de la DIOT");
+            }
+
+            try
+            {
+                var pdf = await _negocio.GetPaqueteAsync(organizacionId, anio, mes, "pdf");
+                using var flujo = pdf.GetStream();
+                using var copia = new MemoryStream();
+                await flujo.CopyToAsync(copia);
+                Agregar($"Estados financieros {periodo}.pdf", copia.ToArray(), "estados financieros y notas para entregar");
+            }
+            catch (Exception ex) when (ex is not AbpAuthorizationException)
+            {
+                leeme.AppendLine("- Estados financieros en PDF: no se pudieron armar (" + ex.Message + ").");
+            }
+
+            if (datos.Avisos.Count > 0)
+            {
+                leeme.AppendLine().AppendLine("Avisos:");
+                foreach (var a in datos.Avisos)
+                {
+                    leeme.AppendLine("- " + a);
+                }
+            }
+
+            var texto = zip.CreateEntry("LEEME.txt");
+            using (var w = new StreamWriter(texto.Open(), new System.Text.UTF8Encoding(true)))
+            {
+                w.Write(leeme.ToString());
+            }
+        }
+
+        ms.Position = 0;
+        return new RemoteStreamContent(ms, LibroExcel.NombreDeArchivo("Respaldo", datos.Cliente, periodo).Replace(".xlsx", ".zip"), "application/zip");
+    }
+
+    private async Task ExigirAsync(Guid organizacionId, int anio, int mes)
     {
         await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
         if (!(await _autorizador.QuienMiraAsync()).Equipo)
@@ -50,12 +143,6 @@ public class RespaldoDelMesAppService : AuxiliarContableAppService, IRespaldoDel
         {
             throw new UserFriendlyException("El mes no es válido.");
         }
-
-        var datos = await DatosAsync(organizacionId, anio, mes);
-        var bytes = RespaldoDelMes.Armar(datos);
-        return new RemoteStreamContent(new MemoryStream(bytes),
-            LibroExcel.NombreDeArchivo("Respaldo", datos.Cliente, $"{anio}-{mes:00}"),
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     }
 
     /// <summary>Las pólizas del mes y el saldo de cada cuenta al cierre del mes anterior (apertura y meses anteriores).</summary>
@@ -132,7 +219,30 @@ public class RespaldoDelMesAppService : AuxiliarContableAppService, IRespaldoDel
             avisos.Add("Este mes no tiene conciliación bancaria guardada: concílialo en «Conciliación mensual» o «Cierre del mes».");
         }
 
-        return new RespaldoDelMes.Datos(org.Nombre, perfil?.Dato(CamposDelPerfil.Rfc)?.Valor, anio, mes, polizas, cuentas, avisos, notas, conciliacion);
+        // El papel de trabajo de impuestos y la DIOT los arma el motor: si no responde, el respaldo sale sin ellos
+        byte[]? papel = null;
+        MotorFiscal.DiotDelMotor? diot = null;
+        try
+        {
+            var calculo = await _impuestos.CalcularAsync(organizacionId, anio, mes, conExcel: true);
+            papel = calculo.Resultado.Archivo is { ContenidoB64.Length: > 0 } a ? Convert.FromBase64String(a.ContenidoB64) : null;
+        }
+        catch (Exception ex) when (ex is not AbpAuthorizationException)
+        {
+            avisos.Add("El papel de trabajo de impuestos no se pudo armar: " + ex.Message);
+        }
+
+        try
+        {
+            diot = await _impuestos.DiotAsync(organizacionId, anio, mes);
+        }
+        catch (Exception ex) when (ex is not AbpAuthorizationException)
+        {
+            avisos.Add("La DIOT no se pudo armar: " + ex.Message);
+        }
+
+        return new RespaldoDelMes.Datos(org.Nombre, perfil?.Dato(CamposDelPerfil.Rfc)?.Valor, anio, mes, polizas, cuentas, avisos, notas, conciliacion,
+            papel, diot);
     }
 
     /// <summary>Resultado de ejercicios anteriores: donde quedan las cuentas de resultados de años pasados.</summary>

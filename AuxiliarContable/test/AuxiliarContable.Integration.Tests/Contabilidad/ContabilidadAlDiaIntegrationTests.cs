@@ -159,6 +159,14 @@ public class ContabilidadAlDiaIntegrationTests : ConJerarquiaTestBase
         var balanza = libro.Worksheet("Balanza");
         balanza.RowsUsed().First(r => r.Cell(1).GetString() == "115.01").Cell(7).GetDouble().ShouldBe(1000);
         libro.Worksheets.SelectMany(h => h.CellsUsed(c => c.GetString() == "NO CUADRA")).ShouldBeEmpty();
+
+        // Todo junto en un .zip, con su LEEME
+        var paquete = await ComoAsync(Administrador, () => respaldo.GetPaqueteAsync(_cliente, Dia.Year, Dia.Month));
+        paquete.FileName.ShouldEndWith(".zip");
+        using var zip = new System.IO.Compression.ZipArchive(paquete.GetStream());
+        zip.Entries.Select(e => e.FullName).ShouldContain("LEEME.txt");
+        zip.Entries.ShouldContain(e => e.FullName.EndsWith(".xlsx"));
+        await Should.ThrowAsync<AbpAuthorizationException>(() => ComoAsync(Usuario, () => respaldo.GetPaqueteAsync(_cliente, Dia.Year, Dia.Month)));
     }
 
     [Fact]

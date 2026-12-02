@@ -390,21 +390,21 @@ export class MesaComponent implements OnInit {
     });
   }
 
-  /** Descarga el respaldo del mes en Excel formulado (pólizas → auxiliares → balanza). */
-  descargarRespaldo(): void {
+  /** Descarga el respaldo del mes: el Excel formulado o todo en un .zip (con la contabilidad electrónica). */
+  descargarRespaldo(todo = false): void {
     const id = this.clienteId();
     if (!id || this.bajandoRespaldo()) {
       return;
     }
     this.bajandoRespaldo.set(true);
-    this.api.respaldo(id, this.anio, this.mes).subscribe({
+    (todo ? this.api.paqueteDelMes(id, this.anio, this.mes) : this.api.respaldo(id, this.anio, this.mes)).subscribe({
       next: blob => {
         this.bajandoRespaldo.set(false);
         const url = URL.createObjectURL(blob);
         const enlace = document.createElement('a');
         enlace.href = url;
         const cliente = this.clientes()?.find(c => c.id === id)?.nombre ?? 'cliente';
-        enlace.download = `Respaldo ${cliente} ${this.anio}-${String(this.mes).padStart(2, '0')}.xlsx`;
+        enlace.download = `Respaldo ${cliente} ${this.anio}-${String(this.mes).padStart(2, '0')}.${todo ? 'zip' : 'xlsx'}`;
         enlace.click();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
       },

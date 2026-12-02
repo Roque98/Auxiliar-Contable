@@ -30,9 +30,11 @@ public static class RespaldoDelMes
 
     /// <param name="Notas">Las notas a los estados financieros (texto y sus tablas), si las hay.</param>
     /// <param name="Conciliacion">La conciliación bancaria guardada del mes, si la hay.</param>
+    /// <param name="PapelDeImpuestos">El papel de trabajo del ISR y el IVA que arma el motor (.xlsx con sus fórmulas y fundamento).</param>
+    /// <param name="Diot">La DIOT del mes.</param>
     public sealed record Datos(string Cliente, string? Rfc, int Anio, int Mes, IReadOnlyList<PolizaContable> Polizas,
         IReadOnlyList<CuentaInicial> Cuentas, IReadOnlyList<string> Avisos, IReadOnlyList<NotaDto>? Notas = null,
-        ResultadoDeConciliacion? Conciliacion = null);
+        ResultadoDeConciliacion? Conciliacion = null, byte[]? PapelDeImpuestos = null, DiotDelMotor? Diot = null);
 
     /// <summary>El .xlsx. Lanza <see cref="InvalidOperationException"/> si alguna fórmula da error al calcular.</summary>
     public static byte[] Armar(Datos d)
@@ -56,10 +58,19 @@ public static class RespaldoDelMes
         }
 
         var cuadreDeBancos = bancos is null ? null : HojaDeBancos(bancos, d, filasDeBalanza);
-        Indice(indice, d, cuadreDePolizas, cuadreDeBalanza, cuadreDeEstados, notas is not null, cuadreDeBancos);
+        string? cuadreDeDiot = null;
+        if (d.Diot is { Renglones.Count: > 0 })
+        {
+            cuadreDeDiot = HojaDeDiot(libro.Worksheets.Add("DIOT"), d);
+        }
+
+        var propias = libro.Worksheets.Select(w => w.Name).ToHashSet();
+        var deImpuestos = CopiarPapelDeImpuestos(libro, d.PapelDeImpuestos);
+        Indice(indice, d, cuadreDePolizas, cuadreDeBalanza, cuadreDeEstados, notas is not null, cuadreDeBancos, cuadreDeDiot, deImpuestos);
 
         libro.RecalculateAllFormulas();
-        var errores = libro.Worksheets.SelectMany(h => h.CellsUsed(c => c.HasFormula))
+        // Lo que arma el motor ya viene revisado (y puede usar funciones que aquí no se calculan): se revisa lo propio
+        var errores = libro.Worksheets.Where(h => propias.Contains(h.Name)).SelectMany(h => h.CellsUsed(c => c.HasFormula))
             .Where(c => c.CachedValue.IsError).Select(c => $"{c.Worksheet.Name}!{c.Address}: {c.FormulaA1}").ToList();
         if (errores.Count > 0)
         {
@@ -255,7 +266,7 @@ public static class RespaldoDelMes
     // ------------------------------------------------------------------------------------------------ índice
 
     private static void Indice(IXLWorksheet h, Datos d, string cuadreDePolizas, string cuadreDeBalanza, string cuadreDeEstados, bool hayNotas,
-        string? cuadreDeBancos)
+        string? cuadreDeBancos, string? cuadreDeDiot, IReadOnlyList<string> deImpuestos)
     {
         Encabezado(h, "Respaldo del mes", d, 3);
         h.Cell(4, 1).Value = "Todo está ligado con fórmulas: si corriges una cifra de una póliza, se recalculan su auxiliar y la balanza.";
@@ -276,6 +287,16 @@ public static class RespaldoDelMes
         if (cuadreDeBancos is not null)
         {
             lista.Add(("Conciliación bancaria", "Cada estado de cuenta: su cuadre, sus movimientos y contra los bancos de la balanza", cuadreDeBancos));
+        }
+
+        if (cuadreDeDiot is not null)
+        {
+            lista.Add(("DIOT", "Un renglón por proveedor con sus totales (fórmulas) contra los del cálculo, y lo que no entra", cuadreDeDiot));
+        }
+
+        foreach (var hoja in deImpuestos)
+        {
+            lista.Add((hoja, "Papel de trabajo del ISR y el IVA (del cálculo de impuestos, con sus fórmulas y fundamento)", null));
         }
 
         hojas = [.. lista];
@@ -609,6 +630,113 @@ public static class RespaldoDelMes
         h.Cell(fila, 6).Style.Font.Bold = true;
         Anchos(h, [11, 46, 26, 15, 15, 16, 40]);
         return $"'Conciliación bancaria'!F{fila}";
+    }
+
+    // ------------------------------------------------------------------------------------------------ impuestos y DIOT
+
+    /// <summary>Copia las hojas del papel de trabajo de impuestos (con sus nombres, para que sus fórmulas sigan ligadas).</summary>
+    private static List<string> CopiarPapelDeImpuestos(XLWorkbook libro, byte[]? papel)
+    {
+        var copiadas = new List<string>();
+        if (papel is not { Length: > 0 })
+        {
+            return copiadas;
+        }
+
+        using var origen = new XLWorkbook(new MemoryStream(papel));
+        foreach (var hoja in origen.Worksheets)
+        {
+            if (libro.Worksheets.Contains(hoja.Name))
+            {
+                continue;      // no pisa una hoja del respaldo
+            }
+
+            hoja.CopyTo(libro, hoja.Name);
+            copiadas.Add(hoja.Name);
+        }
+
+        return copiadas;
+    }
+
+    /// <returns>La celda que dice si los totales de la DIOT cuadran con los del cálculo.</returns>
+    private static string HojaDeDiot(IXLWorksheet h, Datos d)
+    {
+        var diot = d.Diot!;
+        Encabezado(h, "DIOT", d, 11);
+        h.Cell(4, 1).Value = $"Declaración informativa de operaciones con terceros {diot.Periodo}. Por flujo de pagos (las PPD en el mes de su complemento). Vence: {diot.Vencimiento}.";
+        Titulos(h, 6, ["RFC", "Nombre", "Tercero", "Operación", "CFDI", "Actos al 16 %", "IVA acreditable", "Tasa 0 %", "Exentos", "No objeto", "IVA retenido"]);
+        var fila = 7;
+        foreach (var r in diot.Renglones)
+        {
+            h.Cell(fila, 1).SetValue(r.Rfc);
+            h.Cell(fila, 2).Value = r.Nombre;
+            h.Cell(fila, 3).Value = r.TipoTercero;
+            h.Cell(fila, 4).Value = r.TipoOperacionTexto.Length > 0 ? r.TipoOperacionTexto : r.TipoOperacion;
+            h.Cell(fila, 5).Value = r.Cfdi;
+            h.Cell(fila, 6).Value = r.Valor16;
+            h.Cell(fila, 7).Value = r.IvaAcreditable;
+            h.Cell(fila, 8).Value = r.Tasa0;
+            h.Cell(fila, 9).Value = r.Exento;
+            h.Cell(fila, 10).Value = r.NoObjeto;
+            h.Cell(fila, 11).Value = r.RetIva;
+            fila++;
+        }
+
+        var ultima = fila - 1;
+        h.Cell(fila, 2).Value = "Totales (fórmulas)";
+        foreach (var col in "EFGHIJK")
+        {
+            h.Cell(fila, col - 'A' + 1).FormulaA1 = $"SUM({col}7:{col}{ultima})";
+        }
+
+        h.Range(fila, 2, fila, 11).Style.Font.Bold = true;
+        var totales = fila;
+        fila++;
+        var t = diot.Totales;
+        h.Cell(fila, 2).Value = "Totales del cálculo";
+        decimal[] delCalculo = [t.Valor16, t.IvaAcreditable, t.Tasa0, t.Exento, t.NoObjeto, t.RetIva];
+        for (var i = 0; i < delCalculo.Length; i++)
+        {
+            h.Cell(fila, 6 + i).Value = delCalculo[i];
+        }
+
+        fila++;
+        h.Cell(fila, 2).Value = "¿Cuadran?";
+        h.Cell(fila, 6).FormulaA1 = string.Format(CultureInfo.InvariantCulture,
+            "IF(AND({0}),\"Cuadra\",\"NO CUADRA\")", string.Join(",", "FGHIJK".Select(c => $"ROUND({c}{totales}-{c}{totales + 1},2)=0")));
+        h.Cell(fila, 6).Style.Font.Bold = true;
+        var cuadre = $"DIOT!F{fila}";
+        h.Range(7, 6, fila - 1, 11).Style.NumberFormat.Format = Moneda;
+        fila += 2;
+
+        if (diot.Excluidos.Count > 0)
+        {
+            h.Cell(fila, 1).Value = "Lo que no entra en la DIOT y por qué";
+            h.Cell(fila, 1).Style.Font.Bold = true;
+            fila++;
+            Titulos(h, fila, ["RFC", "Nombre", "Fecha", "Tipo", "", "Total", "Motivo"]);
+            fila++;
+            foreach (var x in diot.Excluidos)
+            {
+                h.Cell(fila, 1).SetValue(x.Rfc ?? "");
+                h.Cell(fila, 2).Value = x.Nombre;
+                h.Cell(fila, 3).Value = x.Fecha;
+                h.Cell(fila, 4).Value = x.Tipo ?? "";
+                h.Cell(fila, 6).Value = x.Total;
+                h.Cell(fila, 6).Style.NumberFormat.Format = Moneda;
+                h.Cell(fila, 7).Value = x.Motivo;
+                fila++;
+            }
+        }
+
+        foreach (var a in diot.Avisos)
+        {
+            h.Cell(++fila, 1).Value = "• " + a;
+        }
+
+        Anchos(h, [15, 34, 10, 22, 7, 15, 15, 14, 14, 14, 14]);
+        h.SheetView.FreezeRows(6);
+        return cuadre;
     }
 
     // ------------------------------------------------------------------------------------------------ ayudas

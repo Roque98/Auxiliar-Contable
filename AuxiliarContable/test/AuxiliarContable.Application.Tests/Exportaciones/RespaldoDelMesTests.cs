@@ -124,6 +124,41 @@ public class RespaldoDelMesTests
     }
 
     [Fact]
+    public void Lleva_la_diot_formulada_y_el_papel_de_impuestos_del_motor_con_sus_fórmulas_ligadas()
+    {
+        byte[] papel;
+        using (var p = new XLWorkbook())
+        {
+            var isr = p.Worksheets.Add("ISR");
+            isr.Cell(1, 1).Value = 1000;
+            var resumen = p.Worksheets.Add("Resumen");
+            resumen.Cell(1, 1).FormulaA1 = "ISR!A1*0.3";
+            using var ms = new MemoryStream();
+            p.SaveAs(ms);
+            papel = ms.ToArray();
+        }
+
+        var diot = new DiotDelMotor
+        {
+            Periodo = "noviembre de 2026", Vencimiento = "2026-12-31",
+            Renglones =
+            [
+                new RenglonDeDiot { Rfc = "ALC010101AB1", Nombre = "LOS ALCATRACES", TipoTercero = "04", TipoOperacion = "85", Cfdi = 2, Valor16 = 1000, IvaAcreditable = 160 },
+                new RenglonDeDiot { Rfc = "HLE010101AB1", Nombre = "HARINERA", TipoTercero = "04", TipoOperacion = "85", Cfdi = 1, Valor16 = 500, IvaAcreditable = 80, Tasa0 = 200 },
+            ],
+            Totales = new TotalesDeDiot { Valor16 = 1500, IvaAcreditable = 240, Tasa0 = 200 },
+            Excluidos = [new CfdiFueraDeDiot { Rfc = "XAXX010101000", Nombre = "Público", Total = 50, Motivo = "Sin IVA trasladado" }],
+        };
+        using var libro = Abrir(RespaldoDelMes.Armar(Datos() with { PapelDeImpuestos = papel, Diot = diot }));
+        libro.Worksheets.Select(h => h.Name).ShouldContain("DIOT");
+        libro.Worksheets.Select(h => h.Name).ShouldContain("ISR");
+        libro.RecalculateAllFormulas();
+        libro.Worksheet("Resumen").Cell(1, 1).GetDouble().ShouldBe(300);
+        libro.Worksheet("DIOT").CellsUsed(c => c.GetString() == "Cuadra").ShouldHaveSingleItem();
+        libro.Worksheet("Índice").CellsUsed(c => c.GetString() == "ISR").ShouldNotBeEmpty();
+    }
+
+    [Fact]
     public void Sin_polizas_sale_igual_con_los_saldos_iniciales()
     {
         using var libro = Abrir(RespaldoDelMes.Armar(Datos() with { Polizas = [] }));
