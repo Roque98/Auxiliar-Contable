@@ -1,0 +1,47 @@
+import { ObligacionFiscalDto } from '../concentrado/concentrado.service';
+
+/** Cómo se agrupan las contribuciones en la pantalla, como los grupos del balance. */
+export interface GrupoDeContribuciones {
+  clave: string;
+  titulo: string;
+  obligaciones: ObligacionFiscalDto[];
+}
+
+const GRUPOS: { clave: string; titulo: string; claves: string[] }[] = [
+  { clave: 'propios', titulo: 'Impuestos propios', claves: ['isr', 'iva', 'ieps'] },
+  { clave: 'retenciones', titulo: 'Retenciones que enteras', claves: ['ret_isr_salarios', 'ret_isr', 'ret_iva'] },
+  { clave: 'seguridad', titulo: 'Seguridad social', claves: ['imss', 'infonavit'] },
+];
+
+/** Las que le aplican, en sus grupos; las estatales aparte y lo que no se reconozca en «Otras». */
+export function agrupar(obligaciones: ObligacionFiscalDto[]): GrupoDeContribuciones[] {
+  const usadas = new Set<string>();
+  const r: GrupoDeContribuciones[] = [];
+  for (const g of GRUPOS) {
+    const os = g.claves.map(c => obligaciones.find(o => o.clave === c && o.nivel === 'federal')).filter((o): o is ObligacionFiscalDto => !!o);
+    os.forEach(o => usadas.add(o.clave));
+    if (os.length) {
+      r.push({ clave: g.clave, titulo: g.titulo, obligaciones: os });
+    }
+  }
+  const estatales = obligaciones.filter(o => o.nivel === 'estatal');
+  estatales.forEach(o => usadas.add(o.clave));
+  const otras = obligaciones.filter(o => !usadas.has(o.clave));
+  if (otras.length) {
+    r.push({ clave: 'otras', titulo: 'Otras contribuciones federales', obligaciones: otras });
+  }
+  if (estatales.length) {
+    r.push({ clave: 'estatales', titulo: 'Estatales', obligaciones: estatales });
+  }
+  return r;
+}
+
+export const ESTADOS: Record<string, { texto: string; clase: string }> = {
+  por_pagar: { texto: 'Por pagar', clase: 'ig-etiqueta-alerta' },
+  vencido: { texto: 'Vencido', clase: 'ig-etiqueta-error' },
+  pagado: { texto: 'Pagado', clase: 'ig-etiqueta-exito' },
+  a_favor: { texto: 'A favor', clase: 'ig-etiqueta-exito' },
+  sin_impuesto: { texto: 'Sin impuesto', clase: 'ig-etiqueta-tinta' },
+  sin_calcular: { texto: 'Sin calcular', clase: 'ig-etiqueta-tinta' },
+  en_curso: { texto: 'En curso', clase: 'ig-etiqueta-tinta' },
+};

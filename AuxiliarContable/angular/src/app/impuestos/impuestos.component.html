@@ -1,0 +1,312 @@
+<header class="im-cabecera">
+  <h1>Impuestos por pagar</h1>
+  <p class="im-nota">Cada contribución que te toca pagar, con su cálculo. Toca una para ver de dónde sale cada cifra, hasta la factura.</p>
+</header>
+
+<div class="im-barra">
+  @if (clientes(); as lista) {
+    @if (lista.length > 1) {
+      <label class="im-campo">
+        <span>Cliente</span>
+        <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
+          <option [ngValue]="null" disabled>Elige un cliente…</option>
+          @for (c of lista; track c.id) {
+            <option [ngValue]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </label>
+    } @else if (!lista.length) {
+      <p class="ig-ayuda">Todavía no perteneces a ningún cliente. Pide al despacho que te invite.</p>
+    }
+  }
+  <label class="im-campo">
+    <span>Mes</span>
+    <select class="ig-control" [(ngModel)]="mes" (ngModelChange)="cambiarMes()">
+      @for (m of meses; track m; let i = $index) {
+        <option [ngValue]="i + 1">{{ m }}</option>
+      }
+    </select>
+  </label>
+  <label class="im-campo">
+    <span>Año</span>
+    <select class="ig-control" [(ngModel)]="anio" (ngModelChange)="cambiarMes()">
+      @for (a of anios; track a) {
+        <option [ngValue]="a">{{ a }}</option>
+      }
+    </select>
+  </label>
+</div>
+
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+@if (niveles().length) {
+  <div class="im-barra-app">
+    <button type="button" class="im-regresar" (click)="volverA(niveles().length - 2)" aria-label="Regresar">
+      <i class="bi bi-chevron-left" aria-hidden="true"></i> Regresar</button>
+    <strong class="im-titulo-app">{{ nivel()?.nombre }}</strong>
+  </div>
+  <nav class="im-migas" aria-label="Dónde estás">
+    <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(-1)">Impuestos</button>
+    @for (x of niveles(); track $index; let i = $index, last = $last) {
+      <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      @if (last) { <span>{{ x.nombre }}</span> } @else { <button type="button" class="ig-btn ig-btn-texto" (click)="volverA(i)">{{ x.nombre }}</button> }
+    }
+  </nav>
+}
+
+@if (nivel(); as n) {
+ @for (k of [niveles().length]; track k) {
+ <div class="im-pantalla">
+  @switch (n.tipo) {
+    @case ('obligacion') {
+      @if (n.tipo === 'obligacion') {
+        <section class="im-cabeza-app">
+          <p class="im-etiqueta">{{ n.o.periodo }} · {{ n.o.nivel === 'federal' ? 'federal' : 'estatal' }}</p>
+          <h2 class="im-subtitulo">{{ n.o.nombre }}</h2>
+          <p class="im-cifra-grande ig-cifra">{{ n.o.total | currency: 'MXN' : 'symbol-narrow' }}</p>
+          <p class="im-nota"><span class="ig-etiqueta {{ estados[n.o.estado]?.clase }}">{{ estados[n.o.estado]?.texto || n.o.estado }}</span>
+            @if (n.o.limite) { · {{ n.o.limiteAproximado ? 'hacia el' : 'a más tardar el' }} {{ n.o.limite | date: 'd MMM y' }} }</p>
+          @if (n.o.descripcion) { <p class="im-nota">{{ n.o.descripcion }}</p> }
+        </section>
+
+        <h3 class="im-subtitulo-chico">Cálculo</h3>
+        <div class="im-cedula" role="list">
+          @for (r of n.o.renglones; track $index) {
+            @if (r.detalle) {
+              <button type="button" class="im-renglon im-renglon-abre" role="listitem" (click)="abrirRenglon(r)">
+                <span class="im-concepto">{{ r.concepto }}@if (r.fundamento) { <small>{{ r.fundamento }}</small> }</span>
+                <span class="ig-cifra">{{ r.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
+                <i class="bi bi-chevron-right im-flecha" aria-hidden="true"></i>
+              </button>
+            } @else {
+              <div class="im-renglon" role="listitem" [class.im-resultado]="r.tipo === 'resultado'" [class.im-subtotal]="r.tipo === 'subtotal'" [class.im-nota-renglon]="r.tipo === 'nota'">
+                <span class="im-concepto">{{ r.concepto }}@if (r.fundamento) { <small>{{ r.fundamento }}</small> }</span>
+                <span class="ig-cifra">@if (r.importe !== null && r.importe !== undefined) {
+                  @if (r.tipo === 'tasa') { {{ r.importe | number: '1.0-4' }} % } @else if (r.tipo === 'factor') { {{ r.importe | number: '1.0-6' }} } @else { {{ r.importe | currency: 'MXN' : 'symbol-narrow' }} }
+                }</span>
+                <span></span>
+              </div>
+            }
+          }
+        </div>
+        <p class="im-nota">Los renglones con <i class="bi bi-chevron-right" aria-hidden="true"></i> se abren: así ves qué facturas cuentan y cuáles no.</p>
+
+        @if (n.o.adeudos.length) {
+          <h3 class="im-subtitulo-chico">Lo que falta de meses anteriores</h3>
+          <ul class="im-tarjetas">
+            @for (a of n.o.adeudos; track a.periodo) {
+              <li class="im-tarjeta-fija">
+                <span class="im-texto"><strong>{{ a.periodo }}</strong>
+                  <small>impuesto {{ a.impuesto | currency: 'MXN' : 'symbol-narrow' }} · actualización {{ a.actualizacion | currency: 'MXN' : 'symbol-narrow' }} · recargos {{ a.recargos | currency: 'MXN' : 'symbol-narrow' }} ({{ a.mesesDeAtraso }} mes(es))</small>
+                  @if (a.fundamento) { <small>{{ a.fundamento }}</small> }</span>
+                <span class="ig-cifra im-fuerte">{{ a.total | currency: 'MXN' : 'symbol-narrow' }}</span>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (n.o.pagos.length) {
+          <h3 class="im-subtitulo-chico">Pagos registrados</h3>
+          <ul class="im-tarjetas">
+            @for (p of n.o.pagos; track p.id) {
+              <li class="im-tarjeta-fija"><span class="im-texto"><strong>{{ p.fechaDePago | date: 'd MMM y' }}</strong>@if (p.nota) { <small>{{ p.nota }}</small> }</span>
+                <span class="ig-cifra">{{ p.importe | currency: 'MXN' : 'symbol-narrow' }}</span></li>
+            }
+          </ul>
+        }
+
+        <details class="im-notas" open>
+          <summary><i class="bi bi-journal-text" aria-hidden="true"></i> Notas: fundamento y avisos</summary>
+          @if (n.o.fundamento) { <p><strong>Fundamento:</strong> {{ n.o.fundamento }}</p> }
+          @if (n.o.nota) { <p>{{ n.o.nota }}</p> }
+          @if (n.o.aFavor > 0.5) { <p>Te queda un saldo a favor de {{ n.o.aFavor | currency: 'MXN' : 'symbol-narrow' }}.</p> }
+        </details>
+      }
+    }
+    @case ('detalle') {
+      @if (n.tipo === 'detalle') {
+        <section class="im-cabeza-app">
+          <h2 class="im-subtitulo">{{ n.d.titulo }}</h2>
+          <p class="im-nota">{{ n.d.explicacion }}</p>
+          <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico im-alcance" (click)="alternarAlcance()">
+            <i class="bi bi-calendar3" aria-hidden="true"></i> {{ soloDelMes() ? 'Viendo solo ' + nombreDelMes(mes) + ': ver el acumulado del año' : 'Viendo el acumulado del año: ver solo ' + nombreDelMes(mes) }}</button>
+        </section>
+        <ul class="im-tarjetas">
+          @for (g of n.d.grupos; track g.clave) {
+            <li><button type="button" class="im-tarjeta im-g-{{ g.clave }}" (click)="abrirGrupo(g)" [disabled]="!g.facturas.length">
+              <span class="im-texto"><strong>{{ g.titulo }}</strong>
+                <small>{{ g.facturas.length }} factura(s)@if (g.descripcion) { · {{ g.descripcion }} }</small></span>
+              <span class="ig-cifra im-fuerte">{{ g.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
+              <i class="bi bi-chevron-right im-flecha" aria-hidden="true"></i>
+            </button></li>
+          }
+        </ul>
+      }
+    }
+    @case ('grupo') {
+      @if (n.tipo === 'grupo') {
+        <section class="im-cabeza-app">
+          <h2 class="im-subtitulo">{{ n.g.titulo }}</h2>
+          <p class="im-cifra-grande ig-cifra">{{ n.g.importe | currency: 'MXN' : 'symbol-narrow' }}</p>
+          @if (n.g.descripcion) { <p class="im-nota">{{ n.g.descripcion }}</p> }
+        </section>
+        <ul class="im-tarjetas">
+          @for (c of n.g.subgrupos ?? []; track c.clave) {
+            @if (c.facturas.length) {
+              <li><button type="button" class="im-tarjeta" (click)="abrirClase(c)">
+                <span class="im-texto"><strong>{{ c.titulo }}</strong>
+                  <small>{{ c.facturas.length }} factura(s)@if (c.descripcion) { · {{ c.descripcion }} }</small></span>
+                <span class="ig-cifra im-fuerte">{{ c.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
+                <i class="bi bi-chevron-right im-flecha" aria-hidden="true"></i>
+              </button></li>
+            }
+          }
+        </ul>
+      }
+    }
+    @case ('facturas') {
+      @if (n.tipo === 'facturas') {
+        <section class="im-cabeza-app">
+          <h2 class="im-subtitulo">{{ n.g.titulo }}</h2>
+          <p class="im-cifra-grande ig-cifra">{{ n.g.importe | currency: 'MXN' : 'symbol-narrow' }}</p>
+          @if (n.g.descripcion) { <p class="im-nota">{{ n.g.descripcion }}</p> }
+        </section>
+        <ul class="im-tarjetas im-una-columna">
+          @for (f of n.g.facturas; track f.uuid) {
+            <li><button type="button" class="im-tarjeta" (click)="abrirFactura(f.uuid)">
+              <span class="im-texto"><strong>{{ f.nombre || f.rfc }}</strong>
+                <small>{{ f.fecha }} · {{ f.rfc }}@if (f.concepto) { · {{ f.concepto }} }</small>
+                @if (f.motivo) { <small class="im-motivo">{{ f.motivo }}</small> }</span>
+              <span class="im-cifras"><span class="ig-cifra im-fuerte">{{ f.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
+                @if (f.total !== f.importe) { <small>total {{ f.total | currency: 'MXN' : 'symbol-narrow' }}</small> }</span>
+              <i class="bi bi-chevron-right im-flecha" aria-hidden="true"></i>
+            </button></li>
+          } @empty {
+            <li><p class="ig-vacio">Sin facturas.</p></li>
+          }
+        </ul>
+      }
+    }
+    @case ('factura') {
+      @if (n.tipo === 'factura') {
+        <section class="im-cabeza-app">
+          <p class="im-etiqueta">{{ n.f.lado === 'ingreso' ? 'Factura que emitiste' : 'Factura que recibiste' }} · {{ n.f.factura.fecha }}</p>
+          <h2 class="im-subtitulo">{{ n.f.factura.nombre || n.f.factura.rfc }}</h2>
+          <p class="im-cifra-grande ig-cifra">{{ n.f.factura.total | currency: 'MXN' : 'symbol-narrow' }}</p>
+          <p class="im-nota">{{ n.f.factura.rfc }} · {{ n.f.factura.metodo }} · forma {{ n.f.factura.forma }} · uso {{ n.f.factura.uso }}@if (n.f.factura.concepto) { · {{ n.f.factura.concepto }} }</p>
+        </section>
+        <div class="im-resumen"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ n.f.resumen }}</div>
+        <dl class="im-cifras-factura">
+          <div><dt>Base (sin IVA)</dt><dd class="ig-cifra">{{ n.f.factura.base | currency: 'MXN' : 'symbol-narrow' }}</dd></div>
+          <div><dt>IVA</dt><dd class="ig-cifra">{{ n.f.factura.iva | currency: 'MXN' : 'symbol-narrow' }}</dd></div>
+          @if (n.f.lado === 'ingreso') {
+            <div><dt>Se acumuló</dt><dd class="ig-cifra">{{ n.f.factura.acumulable | currency: 'MXN' : 'symbol-narrow' }}</dd></div>
+          } @else {
+            <div><dt>Se dedujo</dt><dd class="ig-cifra">{{ n.f.factura.deducible | currency: 'MXN' : 'symbol-narrow' }}</dd></div>
+            <div><dt>IVA acreditable</dt><dd class="ig-cifra">{{ n.f.factura.ivaAcreditable | currency: 'MXN' : 'symbol-narrow' }}</dd></div>
+          }
+          @if (n.f.factura.retIsr) { <div><dt>ISR retenido</dt><dd class="ig-cifra">{{ n.f.factura.retIsr | currency: 'MXN' : 'symbol-narrow' }}</dd></div> }
+          @if (n.f.factura.retIva) { <div><dt>IVA retenido</dt><dd class="ig-cifra">{{ n.f.factura.retIva | currency: 'MXN' : 'symbol-narrow' }}</dd></div> }
+        </dl>
+
+        @if (n.f.factura.motivos.length) {
+          <h3 class="im-subtitulo-chico">Por qué</h3>
+          <ul class="im-tarjetas im-una-columna">
+            @for (m of n.f.factura.motivos; track $index) {
+              <li class="im-motivo-tarjeta" [class.im-corregible]="m.clase === 'requisito'">
+                <p><strong>{{ m.resultado }}</strong>@if (m.noDeducible) { · no deducible {{ m.noDeducible | currency: 'MXN' : 'symbol-narrow' }} }</p>
+                <p>{{ m.hipotesis }}</p>
+                @if (m.articulo) { <p class="im-nota">{{ m.articulo }}</p> }
+                @if (m.solucion) { <p class="im-solucion"><i class="bi bi-tools" aria-hidden="true"></i> Cómo corregirlo: {{ m.solucion }}</p> }
+                @if (m.pregunta) { <p class="im-nota"><i class="bi bi-question-circle" aria-hidden="true"></i> {{ m.pregunta }}</p> }
+              </li>
+            }
+          </ul>
+        }
+
+        <h3 class="im-subtitulo-chico">Soporte</h3>
+        @if (n.soporte; as s) {
+          <p class="im-nota">{{ s.explicacion }}</p>
+          <ul class="im-tarjetas">
+            @for (p of s.patas; track p.que) {
+              <li class="im-pata" [class.im-pata-ok]="p.estado === 'ligada'" [class.im-pata-nohay]="p.estado === 'no_hay'" [class.im-pata-falta]="p.estado === 'pendiente'">
+                <div class="im-pata-cabeza"><strong>{{ p.que }}</strong>
+                  <span class="ig-etiqueta" [class.ig-etiqueta-exito]="p.estado === 'ligada'" [class.ig-etiqueta-alerta]="p.estado === 'no_hay'" [class.ig-etiqueta-error]="p.estado === 'pendiente'">
+                    {{ p.estado === 'ligada' ? 'Amarrada' : p.estado === 'no_hay' ? 'No hay' : 'Falta' }}</span></div>
+                @if (p.detalle) { <p class="im-nota im-partir">{{ p.detalle }}</p> }
+                @if (p.documentoId) {
+                  <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="verArchivo(p)">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver {{ p.archivo }}</button>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <div class="ig-esqueleto im-esqueleto-chico" aria-hidden="true"></div>
+        }
+      }
+    }
+  }
+ </div>
+ }
+} @else if (deudas(); as d) {
+  <header class="im-encabezado-formal" aria-label="Encabezado">
+    <p class="im-entidad">{{ nombreDelCliente() }}</p>
+    <h2 class="im-titulo-estado">Contribuciones de {{ nombreDelMes(d.mes) }} {{ d.anio }}</h2>
+    @if (d.regimen) { <p class="im-periodo">{{ d.regimen }}</p> }
+    <p class="im-moneda">(Cifras en pesos mexicanos)</p>
+  </header>
+
+  @if (d.actualizando) {
+    <div class="ig-alerta ig-alerta-aviso" role="status"><i class="bi bi-arrow-repeat ig-girando" aria-hidden="true"></i> Recalculando con lo último que subiste…</div>
+  }
+  @if (d.error) {
+    <div class="ig-alerta ig-alerta-error" role="alert">{{ d.error }}</div>
+  }
+
+  <section class="im-totales" aria-label="Totales">
+    <div class="im-total im-total-pagar"><span>Total a pagar</span><strong class="ig-cifra">{{ totales().total | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</strong></div>
+    <div class="im-total"><span>Federales</span><strong class="ig-cifra">{{ totales().federales | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</strong></div>
+    <div class="im-total"><span>Estatales</span><strong class="ig-cifra">{{ totales().estatales | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</strong></div>
+    <div class="im-total im-total-favor"><span>A favor</span><strong class="ig-cifra">{{ totales().aFavor | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</strong></div>
+  </section>
+
+  @for (g of grupos(); track g.clave) {
+    <h3 class="im-subtitulo-chico im-grupo">{{ g.titulo }}</h3>
+    <ul class="im-tarjetas">
+      @for (o of g.obligaciones; track o.clave) {
+        <li><button type="button" class="im-tarjeta im-contribucion im-e-{{ o.estado }}" (click)="abrirObligacion(o)">
+          <span class="im-texto"><strong>{{ o.nombre }}</strong>
+            <small>{{ o.periodo }}@if (o.limite) { · límite {{ o.limite | date: 'd MMM' }} }</small>
+            <span class="ig-etiqueta {{ estados[o.estado]?.clase }}">{{ estados[o.estado]?.texto || o.estado }}</span></span>
+          <span class="im-cifras"><span class="ig-cifra im-fuerte">{{ o.total | currency: 'MXN' : 'symbol-narrow' }}</span>
+            @if (o.recargos || o.actualizacion) { <small>incluye actualización y recargos</small> }
+            @if (o.aFavor > 0.5) { <small>a favor {{ o.aFavor | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small> }</span>
+          <i class="bi bi-chevron-right im-flecha" aria-hidden="true"></i>
+        </button></li>
+      }
+    </ul>
+  } @empty {
+    <p class="ig-vacio">Todavía no hay contribuciones calculadas para este mes.</p>
+  }
+
+  @if (d.obligacionesLocales?.length) {
+    <h3 class="im-subtitulo-chico im-grupo">De tus leyes locales (sin importe calculado)</h3>
+    <ul class="im-tarjetas">
+      @for (l of d.obligacionesLocales; track $index) {
+        <li class="im-tarjeta-fija"><span class="im-texto"><strong>{{ l.titulo }}</strong>
+          <small>@if (l.valor) { {{ l.valor }} · }@if (l.periodicidad) { {{ l.periodicidad }} · }@if (l.fechaLimite) { {{ l.fechaLimite }} · }{{ l.fundamento }}</small></span></li>
+      }
+    </ul>
+  }
+
+  <div class="im-al-pie">
+    @for (a of d.avisos; track a) { <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div> }
+    @if (d.noAplican.length) { <p class="im-nota">No te aplican: {{ d.noAplican.join(', ') }}.</p> }
+    <p class="im-nota">Calculado con {{ d.fuente.facturas }} factura(s)@if (d.fuente.periodosDeNomina) {, {{ d.fuente.periodosDeNomina }} periodo(s) de nómina}@if (d.calculadoUtc) { el {{ d.calculadoUtc | date: 'd MMM y, HH:mm' }}}.</p>
+  </div>
+} @else if (clienteId() && !error()) {
+  <div class="ig-esqueleto im-esqueleto" aria-hidden="true"></div>
+}
