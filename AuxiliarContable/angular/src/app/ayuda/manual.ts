@@ -190,11 +190,13 @@ export const SECCIONES: Seccion[] = [
         pasos: [
           'Abre «Carpeta del mes» en el menú y elige el cliente, el mes y el año.',
           'Ves tu carpeta registrador: el lomo con tu nombre y el mes, y al tocarla se abre y enseña el índice con sus separadores de color: estados de cuenta, ingresos, egresos y pendientes, con cuántos hay y por cuánto.',
+          'Pulsa «Hojear» (o «Hojear la carpeta» en el índice) para verla hoja por hoja dentro de la carpeta: las hojas se voltean sobre las argollas con las flechas, deslizando el dedo o con las flechas del teclado. Toca una pestaña de color para saltar a esa sección y «Más grande» para leer mejor.',
           'Pulsa «Descargar carpeta (PDF, carta)» para bajarla en hojas tamaño carta (21.6 × 27.9 cm) e imprimirla. Lleva, en este orden: la portada; los estados de cuenta del mes; el separador de INGRESOS y cada cobro del día 1 al último; el separador de EGRESOS y cada pago igual; y al final lo que falta por conciliar.',
+          'La portada trae el mes, el cliente, un resumen por sección (cuántos y por cuánto) y el contenido con la hoja donde empieza cada sección.',
           'Cada operación lleva su factura (el PDF si lo subiste; si solo está el XML, una hoja con sus datos), su ticket o comprobante tal cual lo subiste y una ficha de la transacción con la captura original en medio y si ya tiene factura, transacción y ticket.',
           'Se arma con lo que hay al momento de bajarla: conforme subes documentos, la carpeta va quedando completa. Así no hace falta ir a dejarla en persona.',
         ],
-        nota: 'La ficha de la transacción es un formato del despacho, no un comprobante del banco. Si un PDF viene protegido o una imagen no se puede leer, sale una hoja que lo dice y el original queda en la bóveda.',
+        nota: 'Las fotos de tickets y capturas se enderezan y se les ajusta el contraste y la nitidez para imprimir (si estaban borrosas, más); la hoja lo dice y el original queda intacto en la bóveda. Lo que no se lee no se inventa. La ficha de la transacción es un formato del despacho, no un comprobante del banco. Si un PDF viene protegido o una imagen no se puede leer, sale una hoja que lo dice y el original queda en la bóveda.',
       },
       {
         titulo: 'Mi negocio: platícame de tu negocio, proveedores, clientes y más',

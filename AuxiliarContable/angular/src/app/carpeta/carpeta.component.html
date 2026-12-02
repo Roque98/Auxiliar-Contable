@@ -42,8 +42,8 @@
 }
 
 @if (carpeta(); as c) {
-  <div class="cp-escena">
-    <div class="cp-registrador" [class.cp-abierta]="abierta()">
+  <div class="cp-escena" (keydown)="tecla($event)">
+    <div class="cp-registrador" [class.cp-abierta]="abierta()" [class.cp-grande]="grande()">
       <!-- El lomo: grosor, etiqueta y el agujero para jalarla del estante. -->
       <div class="cp-lomo" aria-hidden="true">
         <div class="cp-etiqueta-lomo">
@@ -60,7 +60,15 @@
           <span class="cp-palanca"></span>
           <span class="cp-argolla"></span>
         </div>
-        <div class="cp-hoja">
+        <!-- Hojeando: la hoja de encima es la página del PDF; al voltear, gira sobre las argollas. -->
+        <div class="cp-hoja cp-hoja-pdf" [hidden]="!hojeando()" tabindex="0" role="group"
+          [attr.aria-label]="'Hoja ' + hoja() + ' de ' + totalDeHojas() + '. Flechas para pasar de hoja.'"
+          (pointerdown)="tocar($event)" (pointerup)="soltar($event)">
+          <canvas #lienzo class="cp-lienzo"></canvas>
+          <canvas #volteo class="cp-lienzo cp-volteo" [class.cp-adelante]="volteando() === 'adelante'" [class.cp-atras]="volteando() === 'atras'"
+            [hidden]="!volteando()"></canvas>
+        </div>
+        <div class="cp-hoja" [hidden]="hojeando()">
           <p class="cp-hoja-titulo">Índice</p>
           <ol class="cp-indice">
             <li class="cp-sep cp-sep-estados"><span>Estados de cuenta</span><b>{{ c.estadosDeCuenta }}</b></li>
@@ -69,17 +77,20 @@
             <li class="cp-sep cp-sep-pendientes"><span>Pendientes de conciliar</span><b>{{ c.pendientes }}</b></li>
           </ol>
           <p class="cp-hoja-pie">{{ c.documentos }} documento(s) · tamaño carta</p>
+          <button type="button" class="ig-btn ig-btn-principal ig-btn-chico" [disabled]="cargandoHojas()" (click)="hojear()">
+            <i class="bi bi-book" aria-hidden="true"></i> {{ cargandoHojas() ? 'Armando la carpeta…' : 'Hojear la carpeta' }}
+          </button>
         </div>
-        <div class="cp-pestanas" aria-hidden="true">
-          <span class="cp-pestana cp-sep-estados"></span>
-          <span class="cp-pestana cp-sep-ingresos"></span>
-          <span class="cp-pestana cp-sep-egresos"></span>
-          <span class="cp-pestana cp-sep-pendientes"></span>
+        <div class="cp-pestanas">
+          @for (p of [['estados', 'Estados de cuenta'], ['ingresos', 'Ingresos'], ['egresos', 'Egresos'], ['pendientes', 'Pendientes']]; track p[0]) {
+            <button type="button" class="cp-pestana cp-sep-{{ p[0] }}" [class.cp-pestana-activa]="hojeando() && seccion() === p[0]"
+              [disabled]="!hojeando()" [attr.aria-label]="'Ir a ' + p[1]" [title]="p[1]" (click)="irASeccion(p[0])"></button>
+          }
         </div>
       </div>
 
       <!-- La tapa: se abre como una carpeta de verdad. -->
-      <button type="button" class="cp-tapa" (click)="abierta.set(!abierta())" [attr.aria-expanded]="abierta()"
+      <button type="button" class="cp-tapa" (click)="cerrarHojas(); abierta.set(!abierta())" [attr.aria-expanded]="abierta()"
         [attr.aria-label]="abierta() ? 'Cerrar la carpeta' : 'Abrir la carpeta'">
         <span class="cp-tapa-frente">
           <span class="cp-ventana">
@@ -94,12 +105,28 @@
     </div>
   </div>
 
+  @if (hojeando()) {
+    <div class="cp-navegar" role="toolbar" aria-label="Pasar de hoja">
+      <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" [disabled]="hoja() <= 1 || !!volteando()" (click)="ir(hoja() - 1)" aria-label="Hoja anterior">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+      <span class="cp-contador">Hoja {{ hoja() }} de {{ totalDeHojas() }}@if (seccion(); as s) { · {{ s === 'estados' ? 'Estados de cuenta' : s === 'ingresos' ? 'Ingresos' : s === 'egresos' ? 'Egresos' : 'Pendientes' }}}</span>
+      <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" [disabled]="hoja() >= totalDeHojas() || !!volteando()" (click)="ir(hoja() + 1)" aria-label="Hoja siguiente">
+        <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="verGrande()">
+        <i class="bi {{ grande() ? 'bi-zoom-out' : 'bi-zoom-in' }}" aria-hidden="true"></i> {{ grande() ? 'Más chica' : 'Más grande' }}</button>
+      <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="cerrarHojas()"><i class="bi bi-list-ul" aria-hidden="true"></i> Índice</button>
+    </div>
+  }
+
   <div class="cp-acciones">
     <button type="button" class="ig-btn ig-btn-principal" [disabled]="bajando()" (click)="descargar()">
       <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> {{ bajando() ? 'Armando la carpeta…' : 'Descargar carpeta (PDF, carta)' }}
     </button>
-    <button type="button" class="ig-btn ig-btn-secundario" (click)="abierta.set(!abierta())">
-      <i class="bi bi-folder2-open" aria-hidden="true"></i> {{ abierta() ? 'Cerrar' : 'Abrir' }}
+    <button type="button" class="ig-btn ig-btn-secundario" [disabled]="cargandoHojas()" (click)="hojeando() ? cerrarHojas() : hojear()">
+      <i class="bi bi-book" aria-hidden="true"></i> {{ hojeando() ? 'Volver al índice' : 'Hojear' }}
+    </button>
+    <button type="button" class="ig-btn ig-btn-texto" (click)="cerrarHojas(); abierta.set(!abierta())">
+      <i class="bi bi-folder2" aria-hidden="true"></i> {{ abierta() ? 'Cerrar la carpeta' : 'Abrir' }}
     </button>
   </div>
   <p class="ig-ayuda">Los documentos van tal cual los subiste. Las facturas que solo tienen XML salen en una hoja de consulta; cada transacción lleva una ficha del despacho con la captura original en medio (no es un comprobante bancario). Lo que falta sale al final, en «Pendientes».</p>

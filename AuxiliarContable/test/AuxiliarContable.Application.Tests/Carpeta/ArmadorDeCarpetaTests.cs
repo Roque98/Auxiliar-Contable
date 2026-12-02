@@ -55,7 +55,14 @@ public class ArmadorDeCarpetaTests
             EstadoDePata.NoHay, null, "No se facturó", null, EstadoDePata.Ligada, FormaDeTransaccion.Efectivo, null, null, null, null, false,
             EstadoDePata.NoHay, "Sin ticket", null);
 
-        var pdf = ArmadorDeCarpeta.Pdf(new DatosDeLaCarpeta("Panadería de prueba", 2026, 11, new DateTime(2026, 12, 1), [estado], [pago, cobro, primero]));
+        var armada = ArmadorDeCarpeta.Armar(new DatosDeLaCarpeta("Panadería de prueba", 2026, 11, new DateTime(2026, 12, 1), [estado], [pago, cobro, primero]));
+        var pdf = armada.Pdf;
+        // Dónde empieza cada sección (la portada es la 1), en el resultado y en las palabras clave del PDF.
+        armada.Secciones["estados"].ShouldBe(2);
+        armada.Secciones["ingresos"].ShouldBe(4);
+        armada.Secciones["egresos"].ShouldBe(7);
+        armada.Secciones["pendientes"].ShouldBe(12);
+        armada.Hojas.ShouldBe(12);
 
         if (Environment.GetEnvironmentVariable("CARPETA_MUESTRA") is { Length: > 0 } ruta)
         {
@@ -67,6 +74,8 @@ public class ArmadorDeCarpetaTests
         // Portada, separador, estado, INGRESOS, factura, ficha, EGRESOS, ficha día 2, ticket roto (aviso), ficha día 20, comprobante, pendientes.
         hojas.Count.ShouldBe(12);
         hojas[0].Texto.ShouldContain("CARPETA");
+        hojas[0].Texto.ShouldContain("hoja 7");                // el contenido de la portada sabe dónde empieza cada sección
+        doc.Information.Keywords.ShouldBe("carpeta-del-mes;estados=2;ingresos=4;egresos=7;pendientes=12");
         hojas[2].Texto.ShouldContain("ESTADO DEL BANCO");
         hojas[3].Texto.ShouldContain("INGRESOS");
         hojas[4].Texto.ShouldContain("AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE");
@@ -92,5 +101,30 @@ public class ArmadorDeCarpetaTests
         f.TipoLegible.ShouldBe("Ingreso");
         FacturaParaImprimir.Leer(Encoding.UTF8.GetBytes("<x/>")).ShouldBeNull();
         FacturaParaImprimir.Leer(Encoding.UTF8.GetBytes("<!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/passwd\">]><Comprobante>&e;</Comprobante>")).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Un_ticket_deslavado_y_borroso_sale_con_contraste_y_nitidez_y_lo_que_no_es_imagen_no()
+    {
+        using var bmp = new SkiaSharp.SKBitmap(400, 300);
+        using (var c = new SkiaSharp.SKCanvas(bmp))
+        {
+            c.Clear(new SkiaSharp.SKColor(170, 170, 170));                     // papel gris
+            using var tinta = new SkiaSharp.SKPaint { Color = new SkiaSharp.SKColor(120, 120, 120), ImageFilter = SkiaSharp.SKImageFilter.CreateBlur(3, 3) };
+            for (var i = 0; i < 8; i++)
+            {
+                c.DrawRect(30, 30 + i * 30, 300, 8, tinta);                      // renglones borrosos
+            }
+        }
+
+        using var png = SkiaSharp.SKImage.FromBitmap(bmp).Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+        var m = MejoraDeImagen.Mejorar(png.ToArray())!;
+        m.Ajustada.ShouldBeTrue();
+        m.Borrosa.ShouldBeTrue();
+        using var salida = SkiaSharp.SKBitmap.Decode(m.Jpeg);
+        var (bajo, alto) = MejoraDeImagen.Extremos(salida);
+        (alto - bajo).ShouldBeGreaterThan(150);                                // ya no es gris sobre gris
+
+        MejoraDeImagen.Mejorar([1, 2, 3]).ShouldBeNull();
     }
 }

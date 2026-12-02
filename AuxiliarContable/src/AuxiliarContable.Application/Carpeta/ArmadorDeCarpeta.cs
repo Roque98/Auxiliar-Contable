@@ -27,6 +27,9 @@ public sealed record OperacionDeLaCarpeta(
     ArchivoDeLaCarpeta? TransaccionArchivo, bool TransaccionEnElEstadoDeCuenta,
     EstadoDePata Control, string? ControlMotivo, ArchivoDeLaCarpeta? ControlArchivo);
 
+/// <summary>La carpeta y en qué hoja empieza cada sección (1 = la portada).</summary>
+public sealed record CarpetaArmada(byte[] Pdf, IReadOnlyDictionary<string, int> Secciones, int Hojas);
+
 public sealed record DatosDeLaCarpeta(
     string Cliente, int Anio, int Mes, DateTime Generada,
     IReadOnlyList<ArchivoDeLaCarpeta> EstadosDeCuenta, IReadOnlyList<OperacionDeLaCarpeta> Operaciones);
@@ -42,10 +45,12 @@ public static class ArmadorDeCarpeta
     private static readonly CultureInfo Mx = CultureInfo.GetCultureInfo("es-MX");
     private static readonly string[] Meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
-    private const string Tinta = "#1F2A37";
-    private const string Gris = "#6B7280";
-    private const string Linea = "#D1D5DB";
-    private const string ColorEstados = "#64748B";
+    private const string Tinta = "#14213D";
+    private const string Gris = "#3B5B85";          // el texto secundario: azul, no gris
+    private const string Linea = "#C9D6EA";
+    private const string Marino = "#1E3A5F";
+    private const string Fondo = "#EEF3FA";
+    private const string ColorEstados = "#1D4ED8";
     private const string ColorIngresos = "#15803D";
     private const string ColorEgresos = "#B45309";
     private const string ColorPendientes = "#B91C1C";
@@ -55,8 +60,16 @@ public static class ArmadorDeCarpeta
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public static byte[] Pdf(DatosDeLaCarpeta d)
+    /// <summary>Solo el PDF.</summary>
+    public static byte[] Pdf(DatosDeLaCarpeta d) => Armar(d).Pdf;
+
+    /// <summary>
+    /// El PDF y en qué hoja empieza cada sección («estados», «ingresos», «egresos», «pendientes»); también van en las
+    /// palabras clave del PDF («carpeta-del-mes;estados=2;…») para que la pantalla salte a cada separador.
+    /// </summary>
+    public static CarpetaArmada Armar(DatosDeLaCarpeta d)
     {
+        var marcas = new Dictionary<string, int>();
         var tramos = new List<object>();            // Action<IDocumentContainer> (hojas nuestras) o byte[] (un PDF del cliente)
         var hojas = new List<Action<IDocumentContainer>>();
 
@@ -74,6 +87,12 @@ public static class ArmadorDeCarpeta
                 tramos.Add((Action<IDocumentContainer>)(c => copia.ForEach(h => h(c))));
                 hojas.Clear();
             }
+        }
+
+        void Seccion(string clave)
+        {
+            Cerrar();
+            marcas[clave] = tramos.Count;
         }
 
         void Archivo(ArchivoDeLaCarpeta a, string titulo, string detalle)
@@ -106,8 +125,7 @@ public static class ArmadorDeCarpeta
         var pendientes = d.Operaciones.Where(o => o.Factura == EstadoDePata.Pendiente || o.Transaccion == EstadoDePata.Pendiente
                                                   || o.Control == EstadoDePata.Pendiente).OrderBy(o => o.Fecha).ToList();
 
-        Hoja(p => Portada(p, d, ingresos, egresos, pendientes.Count));
-
+        Seccion("estados");
         Hoja(p => Separador(p, "ESTADOS DE CUENTA", ColorEstados, 0, d.EstadosDeCuenta.Count == 0
             ? "No se subió ningún estado de cuenta de este mes."
             : $"{d.EstadosDeCuenta.Count} estado(s) de cuenta del mes, tal como los mandó el banco."));
@@ -118,6 +136,7 @@ public static class ArmadorDeCarpeta
 
         foreach (var (titulo, color, lugar, lista) in new[] { ("INGRESOS", ColorIngresos, 1, ingresos), ("EGRESOS", ColorEgresos, 2, egresos) })
         {
+            Seccion(titulo == "INGRESOS" ? "ingresos" : "egresos");
             Hoja(p => Separador(p, titulo, color, lugar, lista.Count == 0
                 ? "Sin operaciones este mes."
                 : $"{lista.Count} operación(es) del día {lista[0].Fecha.Day:00} al {lista[^1].Fecha.Day:00}, por {Dinero(lista.Sum(o => o.Importe ?? 0))}. " +
@@ -144,9 +163,14 @@ public static class ArmadorDeCarpeta
             }
         }
 
+        Seccion("pendientes");
         Hoja(p => Pendientes(p, pendientes));
         Cerrar();
-        return Unir(tramos);
+        return Unir(d, secciones => c => c.Page(p =>
+        {
+            Pagina(p, d);
+            Portada(p, d, ingresos, egresos, pendientes.Count, secciones);
+        }), tramos, marcas);
     }
 
     // ------------------------------------------------------------------------------------------------ unir
@@ -164,31 +188,64 @@ public static class ArmadorDeCarpeta
         }
     }
 
-    private static byte[] Generar(Action<IDocumentContainer> hojas) => Document.Create(hojas).GeneratePdf();
-
-    /// <summary>Junta las hojas propias y los PDF del cliente en orden. Si qpdf no puede, la carpeta sale sin los PDF del cliente (con una hoja que lo dice en su lugar).</summary>
-    private static byte[] Unir(List<object> tramos)
+    private static byte[] Generar(Action<IDocumentContainer> hojas, DocumentMetadata? meta = null)
     {
-        if (tramos.Count == 1 && tramos[0] is Action<IDocumentContainer> unica)
-        {
-            return Generar(unica);
-        }
+        var doc = Document.Create(hojas);
+        return (meta is null ? doc : doc.WithMetadata(meta)).GeneratePdf();
+    }
 
-        var dir = Path.Combine(Path.GetTempPath(), "carpeta-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
-        try
+    private static int Hojas(byte[] pdf)
+    {
+        using var doc = PdfDocument.Open(pdf);
+        return doc.NumberOfPages;
+    }
+
+    private static readonly Action<IDocumentContainer> HojaEnLugarDeUnPdf = c => c.Page(p =>
+    {
+        p.Size(PageSizes.Letter);
+        p.Margin(50);
+        p.Content().AlignMiddle().AlignCenter().Text("Aquí va un PDF del cliente que no se pudo unir a la carpeta. Está completo en la bóveda.").FontColor(Gris);
+    });
+
+    /// <summary>
+    /// Junta la portada (que ya sabe en qué hoja empieza cada sección), las hojas propias y los PDF del cliente en orden.
+    /// Si qpdf no puede, la carpeta sale sin los PDF del cliente (una hoja que lo dice en el lugar de cada uno).
+    /// </summary>
+    private static CarpetaArmada Unir(DatosDeLaCarpeta d, Func<IReadOnlyDictionary<string, int>, Action<IDocumentContainer>> portada,
+        List<object> tramos, Dictionary<string, int> marcas)
+    {
+        var partes = tramos.Select(t => t as byte[] ?? Generar((Action<IDocumentContainer>)t)).ToList();
+
+        CarpetaArmada Con(List<byte[]> cuerpo)
         {
-            var archivos = new List<string>();
-            for (var i = 0; i < tramos.Count; i++)
+            var conteo = cuerpo.Select(Hojas).ToList();
+            var secciones = marcas.ToDictionary(m => m.Key, m => 2 + conteo.Take(m.Value).Sum());   // la portada es la hoja 1
+            var meta = new DocumentMetadata
             {
-                var ruta = Path.Combine(dir, $"{i:0000}.pdf");
-                File.WriteAllBytes(ruta, tramos[i] is byte[] b ? b : Generar((Action<IDocumentContainer>)tramos[i]));
-                archivos.Add(ruta);
+                Title = $"Carpeta {d.Cliente} {Meses[d.Mes - 1]} {d.Anio}",
+                Keywords = "carpeta-del-mes;" + string.Join(";", secciones.Select(x => $"{x.Key}={x.Value}")),
+                Creator = "Auxiliar contable",
+            };
+            var primera = Generar(portada(secciones), meta);
+            var hojas = 1 + conteo.Sum();
+            if (cuerpo.Count == 0)
+            {
+                return new CarpetaArmada(primera, secciones, hojas);
             }
 
-            var salida = Path.Combine(dir, "carpeta.pdf");
+            var dir = Path.Combine(Path.GetTempPath(), "carpeta-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
             try
             {
+                var archivos = new List<string>();
+                foreach (var (b, i) in new[] { primera }.Concat(cuerpo).Select((b, i) => (b, i)))
+                {
+                    var ruta = Path.Combine(dir, $"{i:0000}.pdf");
+                    File.WriteAllBytes(ruta, b);
+                    archivos.Add(ruta);
+                }
+
+                var salida = Path.Combine(dir, "carpeta.pdf");
                 var op = DocumentOperation.LoadFile(archivos[0]);
                 foreach (var a in archivos.Skip(1))
                 {
@@ -196,29 +253,28 @@ public static class ArmadorDeCarpeta
                 }
 
                 op.Save(salida);
-                return File.ReadAllBytes(salida);
+                return new CarpetaArmada(File.ReadAllBytes(salida), secciones, hojas);
             }
-            catch (Exception)
+            finally
             {
-                // Sin los PDF del cliente: solo nuestras hojas, con un aviso donde iba cada uno.
-                var propias = tramos.Select(t => t as Action<IDocumentContainer> ?? (c => c.Page(p =>
+                try
                 {
-                    p.Size(PageSizes.Letter);
-                    p.Margin(50);
-                    p.Content().AlignMiddle().AlignCenter().Text("Aquí va un PDF del cliente que no se pudo unir a la carpeta. Está completo en la bóveda.").FontColor(Gris);
-                }))).ToList();
-                return Generar(c => propias.ForEach(h => h(c)));
+                    Directory.Delete(dir, recursive: true);
+                }
+                catch (IOException)
+                {
+                }
             }
         }
-        finally
+
+        try
         {
-            try
-            {
-                Directory.Delete(dir, recursive: true);
-            }
-            catch (IOException)
-            {
-            }
+            return Con(partes);
+        }
+        catch (Exception) when (tramos.Any(t => t is byte[]))
+        {
+            var placeholder = Generar(HojaEnLugarDeUnPdf);
+            return Con(tramos.Select((t, i) => t is byte[] ? placeholder : partes[i]).ToList());
         }
     }
 
@@ -237,43 +293,86 @@ public static class ArmadorDeCarpeta
         p.Footer().Text($"{d.Cliente} · {Meses[d.Mes - 1]} {d.Anio}").FontSize(7.5f).FontColor(Gris);
     }
 
-    private static void Portada(PageDescriptor p, DatosDeLaCarpeta d, List<OperacionDeLaCarpeta> ingresos, List<OperacionDeLaCarpeta> egresos, int pendientes)
+    /// <summary>La portada: la banda del mes, el cliente, un resumen por sección y el contenido con la hoja de cada una.</summary>
+    private static void Portada(PageDescriptor p, DatosDeLaCarpeta d, List<OperacionDeLaCarpeta> ingresos, List<OperacionDeLaCarpeta> egresos,
+        int pendientes, IReadOnlyDictionary<string, int> secciones)
     {
         p.Content().Column(c =>
         {
-            c.Item().Height(120);
-            c.Item().AlignCenter().Text("CARPETA DEL MES").FontSize(12).LetterSpacing(0.2f).FontColor(Gris);
-            c.Item().PaddingTop(10).AlignCenter().Text(d.Cliente.ToUpperInvariant()).FontSize(24).Bold();
-            c.Item().PaddingTop(6).AlignCenter().Text($"{Mayuscula(Meses[d.Mes - 1])} de {d.Anio}").FontSize(18);
-            c.Item().PaddingVertical(30).AlignCenter().Width(260).LineHorizontal(1).LineColor(Linea);
-            c.Item().AlignCenter().Width(320).Table(t =>
+            // La banda del mes, como la etiqueta del lomo.
+            c.Item().CornerRadius(12).Background(Marino).PaddingVertical(34).PaddingHorizontal(30).Row(r =>
+            {
+                r.RelativeItem().Column(x =>
+                {
+                    x.Item().Text("CARPETA DEL MES").FontSize(10).LetterSpacing(0.3f).FontColor("#BFD3F2");
+                    x.Item().PaddingTop(6).Text(Meses[d.Mes - 1].ToUpperInvariant()).FontSize(44).Bold().FontColor(Colors.White).LetterSpacing(0.04f);
+                    x.Item().Text(d.Anio.ToString(Mx)).FontSize(26).FontColor("#DCE7F7");
+                });
+                r.ConstantItem(70).AlignMiddle().AlignRight().Column(x =>
+                {
+                    // Las pestañas de los separadores, en sus colores.
+                    foreach (var color in new[] { ColorEstados, ColorIngresos, ColorEgresos, ColorPendientes })
+                    {
+                        x.Item().PaddingVertical(3).AlignRight().Width(44).Height(16).CornerRadius(4).Background(color);
+                    }
+                });
+            });
+
+            c.Item().PaddingTop(26).Text(d.Cliente.ToUpperInvariant()).FontSize(22).Bold().FontColor(Marino);
+            c.Item().PaddingTop(2).Text("Estados de cuenta, ingresos y egresos del mes, ordenados del día 1 al último, cada uno con su factura, su ticket y su transacción.")
+                .FontSize(10).FontColor(Gris);
+
+            // Resumen: cuatro tarjetas.
+            c.Item().PaddingTop(22).Table(t =>
             {
                 t.ColumnsDefinition(cd =>
                 {
                     cd.RelativeColumn();
-                    cd.ConstantColumn(70);
-                    cd.ConstantColumn(110);
+                    cd.ConstantColumn(12);
+                    cd.RelativeColumn();
                 });
-                void Renglon(string que, string color, int n, decimal? total)
+                void Tarjeta(string que, string color, string cifra, string detalle)
                 {
-                    t.Cell().PaddingVertical(4).Row(r =>
+                    t.Cell().PaddingBottom(12).Border(1.25f).BorderColor(color).CornerRadius(10).Column(x =>
                     {
-                        r.ConstantItem(10).AlignMiddle().Height(10).Background(color);
-                        r.RelativeItem().PaddingLeft(6).Text(que);
+                        x.Item().Background(color).CornerRadiusTopLeft(9).CornerRadiusTopRight(9).PaddingVertical(5).PaddingHorizontal(12)
+                            .Text(que.ToUpperInvariant()).FontSize(8.5f).Bold().LetterSpacing(0.12f).FontColor(Colors.White);
+                        x.Item().PaddingHorizontal(12).PaddingTop(8).Text(cifra).FontSize(24).Bold().FontColor(color);
+                        x.Item().PaddingHorizontal(12).PaddingBottom(10).Text(detalle).FontSize(9).FontColor(Gris);
                     });
-                    t.Cell().PaddingVertical(4).AlignRight().Text(n.ToString(Mx));
-                    t.Cell().PaddingVertical(4).AlignRight().Text(total is null ? "" : Dinero(total));
                 }
 
-                Renglon("Estados de cuenta", ColorEstados, d.EstadosDeCuenta.Count, null);
-                Renglon("Ingresos", ColorIngresos, ingresos.Count, ingresos.Sum(o => o.Importe ?? 0));
-                Renglon("Egresos", ColorEgresos, egresos.Count, egresos.Sum(o => o.Importe ?? 0));
-                Renglon("Pendientes de conciliar", ColorPendientes, pendientes, null);
+                Tarjeta("Estados de cuenta", ColorEstados, d.EstadosDeCuenta.Count.ToString(Mx), d.EstadosDeCuenta.Count == 1 ? "estado de cuenta" : "estados de cuenta");
+                t.Cell();
+                Tarjeta("Ingresos", ColorIngresos, Dinero(ingresos.Sum(o => o.Importe ?? 0)), $"{ingresos.Count} cobro(s)");
+                Tarjeta("Egresos", ColorEgresos, Dinero(egresos.Sum(o => o.Importe ?? 0)), $"{egresos.Count} pago(s)");
+                t.Cell();
+                Tarjeta("Pendientes", ColorPendientes, pendientes.ToString(Mx), pendientes == 0 ? "todo conciliado" : "operación(es) por completar");
             });
-            c.Item().PaddingTop(40).AlignCenter().Text($"Armada el {d.Generada.ToString("d 'de' MMMM 'de' yyyy, HH:mm", Mx)} con la información que había en la plataforma.")
-                .FontSize(8.5f).FontColor(Gris);
-            c.Item().AlignCenter().Text("Los documentos del cliente van tal cual; los XML de factura se resumen en una hoja (el comprobante fiscal es el XML).")
-                .FontSize(8.5f).FontColor(Gris);
+
+            // Contenido con la hoja de cada sección.
+            c.Item().PaddingTop(10).Text("CONTENIDO").FontSize(9).Bold().LetterSpacing(0.2f).FontColor(Marino);
+            c.Item().PaddingTop(4).Column(x =>
+            {
+                foreach (var (clave, nombre, color) in new[]
+                         {
+                             ("estados", "Estados de cuenta", ColorEstados), ("ingresos", "Ingresos", ColorIngresos),
+                             ("egresos", "Egresos", ColorEgresos), ("pendientes", "Pendientes de conciliar", ColorPendientes),
+                         })
+                {
+                    x.Item().BorderBottom(0.75f).BorderColor(Linea).PaddingVertical(6).Row(r =>
+                    {
+                        r.ConstantItem(8).Height(14).CornerRadius(2).Background(color);
+                        r.RelativeItem().PaddingLeft(10).Text(nombre).FontSize(11);
+                        r.ConstantItem(70).AlignRight().Text(secciones.TryGetValue(clave, out var h) ? $"hoja {h}" : "").FontSize(11).FontColor(Gris);
+                    });
+                }
+            });
+
+            c.Item().ExtendVertical().AlignBottom().Text(
+                    $"Armada el {d.Generada.ToString("d 'de' MMMM 'de' yyyy, HH:mm", Mx)} con lo que había en la plataforma. " +
+                    "Los documentos del cliente van tal cual; las facturas que solo tienen XML se resumen en una hoja de consulta.")
+                .FontSize(8).FontColor(Gris);
         });
     }
 
@@ -312,28 +411,43 @@ public static class ArmadorDeCarpeta
 
     private static void Imagen(PageDescriptor p, string titulo, string detalle, ArchivoDeLaCarpeta a)
     {
-        Image? imagen = null;
-        try
-        {
-            imagen = Image.FromBinaryData(a.Contenido);
-        }
-        catch (Exception)
-        {
-            // HEIC, dañada o formato que no se puede pintar.
-        }
-
+        var (imagen, ajustada) = ParaLaHoja(a);
         p.Content().Column(c =>
         {
             Encabezado(c, titulo, detalle);
             if (imagen is null)
             {
-                c.Item().PaddingTop(160).AlignCenter().Text($"La imagen «{a.Nombre}» no se pudo poner en la hoja. Está completa en la bóveda.").FontColor(Gris);
+                c.Item().PaddingTop(160).AlignCenter().Text($"La imagen «{a.Nombre}» no se pudo poner en la hoja (formato no compatible o dañada). Está completa en la bóveda.").FontColor(Gris);
             }
             else
             {
                 c.Item().ExtendVertical().AlignCenter().AlignMiddle().Image(imagen).FitArea();
+                if (ajustada)
+                {
+                    c.Item().PaddingTop(4).AlignRight().Text(Ajustada).FontSize(7).FontColor(Gris);
+                }
             }
         });
+    }
+
+    private const string Ajustada = "Imagen ajustada para impresión (orientación, contraste y nitidez). El original está intacto en la bóveda.";
+
+    /// <summary>La imagen lista para la hoja (enderezada, contrastada, con nitidez) o null si no se puede leer.</summary>
+    private static (Image? Imagen, bool Ajustada) ParaLaHoja(ArchivoDeLaCarpeta a)
+    {
+        if (MejoraDeImagen.Mejorar(a.Contenido) is { } m)
+        {
+            return (Image.FromBinaryData(m.Jpeg), m.Ajustada);
+        }
+
+        try
+        {
+            return (Image.FromBinaryData(a.Contenido), false);
+        }
+        catch (Exception)
+        {
+            return (null, false);
+        }
     }
 
     private static void Factura(PageDescriptor p, FacturaParaImprimir f)
@@ -411,7 +525,7 @@ public static class ArmadorDeCarpeta
                 Total("Impuestos retenidos", f.Retenidos);
                 Total("Total", f.Total, fuerte: true);
             });
-            c.Item().PaddingTop(10).Background("#F3F4F6").Padding(8).Column(x =>
+            c.Item().PaddingTop(10).Background(Fondo).Padding(8).Column(x =>
             {
                 x.Item().Text($"Folio fiscal (UUID): {f.Uuid}").FontSize(9).Bold();
                 x.Item().Text($"Timbrado {f.FechaTimbrado} · certificado SAT {f.CertificadoSat} · PAC {f.RfcProvCertif}").FontSize(8);
@@ -424,17 +538,7 @@ public static class ArmadorDeCarpeta
     /// <summary>La ficha de la transacción: formato del despacho con la conciliación y, en medio, la captura original.</summary>
     private static void Ficha(PageDescriptor p, OperacionDeLaCarpeta o, bool ingreso, ArchivoDeLaCarpeta? captura)
     {
-        Image? imagen = null;
-        if (captura is not null)
-        {
-            try
-            {
-                imagen = Image.FromBinaryData(captura.Contenido);
-            }
-            catch (Exception)
-            {
-            }
-        }
+        var (imagen, ajustada) = captura is null ? (null, false) : ParaLaHoja(captura);
 
         p.Content().Column(c =>
         {
@@ -490,6 +594,10 @@ public static class ArmadorDeCarpeta
                 if (imagen is not null)
                 {
                     x.Item().ExtendVertical().AlignCenter().AlignMiddle().Image(imagen).FitArea();
+                    if (ajustada)
+                    {
+                        x.Item().PaddingTop(4).AlignRight().Text(Ajustada).FontSize(7).FontColor(Gris);
+                    }
                 }
                 else
                 {

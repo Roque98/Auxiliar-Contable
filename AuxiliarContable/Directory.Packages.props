@@ -1,4 +1,4 @@
-﻿<Project>
+<Project>
 
   <!-- Central Package Management: TODAS las versiones de paquetes viven aquí.
        Los .csproj referencian <PackageReference Include="..." /> sin Version. -->
@@ -126,6 +126,8 @@
     <PackageVersion Include="Volo.Abp.Identity.Application" Version="10.6.0" />
     <PackageVersion Include="Volo.Abp.Identity.AspNetCore" Version="10.6.0" />
     <PackageVersion Include="QuestPDF" Version="2026.9.1" />
+    <PackageVersion Include="SkiaSharp" Version="3.119.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.0" />
     <PackageVersion Include="ClosedXML" Version="0.105.0" />
     <PackageVersion Include="SharpCompress" Version="1.0.0" />
     <PackageVersion Include="Volo.Abp.Identity.Application.Contracts" Version="10.6.0" />

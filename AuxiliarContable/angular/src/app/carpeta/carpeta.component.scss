@@ -7,7 +7,7 @@
   --cp-papel: #fbfaf6;
   --cp-tinta: #1f2a37;
   --cp-metal: #b9c0c8;
-  --cp-estados: #64748b;
+  --cp-estados: #1d4ed8;
   --cp-ingresos: #15803d;
   --cp-egresos: #b45309;
   --cp-pendientes: #b91c1c;
@@ -34,8 +34,9 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
   max-width: 100%;
   transform-style: preserve-3d;
   transform: rotateY(-14deg);
-  transition: transform 0.9s ease;
+  transition: transform 0.9s ease, width 0.9s ease, height 0.9s ease;
 }
+.cp-registrador.cp-grande { --alto: min(46rem, 150vw); }
 .cp-registrador.cp-abierta { transform: rotateY(0deg) translateX(calc(var(--ancho) * 0.22)); }
 
 /* El lomo con su etiqueta y el agujero */
@@ -86,7 +87,24 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 
 /* Las pestañas de los separadores asomando por la orilla */
 .cp-pestanas { position: absolute; right: -3%; top: 12%; bottom: 20%; width: 6%; display: flex; flex-direction: column; justify-content: space-between; }
-.cp-pestana { height: 16%; background: var(--sep); border-radius: 0 4px 4px 0; }
+.cp-pestana { height: 16%; padding: 0; border: 0; background: var(--sep); border-radius: 0 4px 4px 0; cursor: pointer; transition: transform 0.2s ease; }
+.cp-pestana:disabled { cursor: default; }
+.cp-pestana:not(:disabled):hover, .cp-pestana-activa { transform: translateX(4px); }
+.cp-pestana:focus-visible { outline: 3px solid var(--ig-acento, #4c8bf5); outline-offset: 2px; }
+
+/* La hoja del PDF y la que gira sobre las argollas (lado izquierdo) */
+.cp-hoja-pdf { padding: 0; align-items: center; justify-content: center; perspective: 1400px; touch-action: pan-y; cursor: grab; outline: none; }
+.cp-hoja-pdf:focus-visible { box-shadow: 0 0 0 3px var(--ig-acento, #4c8bf5); }
+.cp-lienzo { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+.cp-volteo { position: absolute; inset: 0; margin: auto; transform-origin: left center; backface-visibility: hidden;
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.25); background: var(--cp-papel); }
+.cp-adelante { animation: cp-voltear 0.65s ease-in forwards; }
+.cp-atras { animation: cp-regresar 0.65s ease-out forwards; }
+@keyframes cp-voltear { from { transform: rotateY(0deg); } to { transform: rotateY(-115deg); opacity: 0.2; } }
+@keyframes cp-regresar { from { transform: rotateY(-115deg); opacity: 0.2; } to { transform: rotateY(0deg); opacity: 1; } }
+
+.cp-navegar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--ig-esp-2); margin-top: var(--ig-esp-2); }
+.cp-contador { font-size: var(--ig-texto-sm); min-width: 10rem; text-align: center; }
 
 /* La tapa: gira sobre la bisagra del lomo */
 .cp-tapa {
@@ -121,4 +139,5 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 
 @media (prefers-reduced-motion: reduce) {
   .cp-registrador, .cp-tapa { transition: none; }
+  .cp-adelante, .cp-atras { animation-duration: 0.01s; }
 }
