@@ -745,6 +745,136 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
         return await _hoja.CuentaAsync(organizacionId, anio, mes, cuenta);
     }
 
+    // ------------------------------------------------------------------------------------------- póliza y soporte
+
+    public async Task<PolizaDetalladaDto> GetPolizaAsync(Guid organizacionId, int anio, int mes, string poliza)
+    {
+        var p = await PolizaAsync(organizacionId, anio, mes, poliza);
+        var dto = new PolizaDetalladaDto
+        {
+            Poliza = $"{p.Tipo} {p.Numero}", Tipo = p.Tipo, Numero = p.Numero, Fecha = p.Fecha, Concepto = p.Concepto, Uuid = p.Uuid, Rfc = p.Rfc,
+            Total = p.Total, Forma = p.Forma,
+            Renglones = p.Movimientos.Select(m => new RenglonDePolizaDto
+            {
+                Cuenta = m.Cuenta, Nombre = HojaContable.DelCatalogo(m.Cuenta)?.Nombre ?? m.Nombre, Texto = m.Texto, Debe = m.Debe, Haber = m.Haber,
+            }).ToList(),
+        };
+        dto.TotalDebe = Math.Round(dto.Renglones.Sum(r => r.Debe), 2);
+        dto.TotalHaber = Math.Round(dto.Renglones.Sum(r => r.Haber), 2);
+        dto.Cuadra = dto.TotalDebe == dto.TotalHaber;
+        return dto;
+    }
+
+    public async Task<SoporteDePolizaDto> GetSoporteDePolizaAsync(Guid organizacionId, int anio, int mes, string poliza)
+    {
+        var p = await PolizaAsync(organizacionId, anio, mes, poliza);
+        var dto = new SoporteDePolizaDto { Poliza = $"{p.Tipo} {p.Numero}" };
+        var operaciones = LazyServiceProvider.LazyGetRequiredService<IRepository<Operacion, Guid>>();
+
+        // La operación de donde salió: por su id (pólizas de operación) o, si no, por el folio fiscal.
+        Operacion? o = null;
+        if (Guid.TryParse(p.Operacion, out var oid))
+        {
+            o = await operaciones.FirstOrDefaultAsync(x => x.Id == oid && x.OrganizacionId == organizacionId);
+        }
+
+        var uuid = p.Uuid?.Trim().ToUpperInvariant();
+        if (o is null && !string.IsNullOrEmpty(uuid))
+        {
+            o = await operaciones.FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId && x.Uuid == uuid);
+        }
+
+        if (o is not null)
+        {
+            dto.Origen = "operacion";
+            dto.Explicacion = $"Sale de la operación del {o.Fecha:dd/MM/yyyy}: lo que se usó para hacer esta póliza.";
+            dto.Fecha = o.Fecha;
+            dto.Sentido = o.Sentido == SentidoDeOperacion.Entrada ? "cobro" : "pago";
+            dto.Importe = o.Importe;
+            dto.Descripcion = o.Descripcion;
+            dto.Contraparte = o.Contraparte;
+            dto.Patas.Add(await PataAsync(organizacionId, "Factura", o.FacturaEstado, o.Uuid ?? o.FacturaMotivo, o.FacturaDocumentoId, conFactura: true));
+            var forma = o.TransaccionForma switch
+            {
+                FormaDeTransaccion.Efectivo => "Efectivo",
+                FormaDeTransaccion.Credito => "A crédito",
+                FormaDeTransaccion.Banco => o.ClaveDeMovimiento != null ? "Banco (conciliada con el estado de cuenta)" : "Banco",
+                _ => null,
+            };
+            dto.Patas.Add(await PataAsync(organizacionId, "Transacción", o.TransaccionEstado,
+                string.Join(" · ", new[] { forma, o.Referencia, o.TransaccionMotivo }.Where(x => !string.IsNullOrWhiteSpace(x))), o.TransaccionDocumentoId));
+            dto.Patas.Add(await PataAsync(organizacionId, "Control interno", o.ControlEstado, o.ControlMotivo, o.ControlDocumentoId));
+            return dto;
+        }
+
+        if (!string.IsNullOrEmpty(uuid))
+        {
+            // Una factura que se contabilizó sola (sin operación amarrada todavía).
+            var doc = await _documentos.FirstOrDefaultAsync(d => d.OrganizacionId == organizacionId && d.Uuid == uuid);
+            dto.Origen = "factura";
+            dto.Explicacion = "Sale de la factura; todavía no tiene amarrados su pago ni su control interno.";
+            dto.Patas.Add(await PataAsync(organizacionId, "Factura", doc is null ? EstadoDePata.Pendiente : EstadoDePata.Ligada, uuid, doc?.Id, conFactura: true));
+            return dto;
+        }
+
+        (dto.Origen, dto.Explicacion) = p.Operacion switch
+        {
+            var x when x.StartsWith("nomina", StringComparison.OrdinalIgnoreCase) => ("nomina", $"Póliza de la nómina ({x[6..].Trim()}): sale de los recibos del periodo, en «Nómina»."),
+            "cierre" => ("cierre", "Póliza de cierre del ejercicio: cancela las cuentas de resultados contra el resultado del ejercicio."),
+            _ => ("otro", "Póliza que hizo el despacho o el sistema sin un documento amarrado."),
+        };
+        return dto;
+    }
+
+    private async Task<PolizaContable> PolizaAsync(Guid organizacionId, int anio, int mes, string poliza)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        return await _hoja.PolizaAsync(organizacionId, anio, mes, poliza)
+               ?? throw new UserFriendlyException($"No encontré la póliza «{poliza}» de ese mes.");
+    }
+
+    private async Task<PataDelSoporteDto> PataAsync(Guid organizacionId, string que, EstadoDePata estado, string? detalle, Guid? documentoId, bool conFactura = false)
+    {
+        var pata = new PataDelSoporteDto
+        {
+            Que = que,
+            Estado = estado switch { EstadoDePata.Ligada => "ligada", EstadoDePata.NoHay => "no_hay", _ => "pendiente" },
+            Detalle = string.IsNullOrWhiteSpace(detalle) ? null : detalle,
+        };
+        if (documentoId is not { } id || await _documentos.FirstOrDefaultAsync(d => d.Id == id && d.OrganizacionId == organizacionId) is not { } d)
+        {
+            return pata;
+        }
+
+        pata.DocumentoId = d.Id;
+        pata.Archivo = d.NombreOriginal;
+        pata.TipoMime = d.TipoMime;
+        if (conFactura && (d.TipoMime.Contains("xml", StringComparison.OrdinalIgnoreCase) || d.NombreOriginal.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                var almacen = LazyServiceProvider.LazyGetRequiredService<AlmacenDeDocumentos>();
+                if (Carpeta.FacturaParaImprimir.Leer(await almacen.LeerAsync(d)) is { } f)
+                {
+                    pata.Factura = new FacturaDelSoporteDto
+                    {
+                        Serie = f.Serie, Folio = f.Folio, Fecha = f.Fecha, Tipo = f.TipoLegible, EmisorRfc = f.EmisorRfc, EmisorNombre = f.EmisorNombre,
+                        ReceptorRfc = f.ReceptorRfc, ReceptorNombre = f.ReceptorNombre, SubTotal = f.SubTotal, Total = f.Total, FormaPago = f.FormaPago,
+                        MetodoPago = f.MetodoPago,
+                        Conceptos = f.Conceptos.Take(10).Select(c => $"{c.Cantidad} × {c.Descripcion} — {c.Importe}").ToList(),
+                    };
+                }
+            }
+            catch (AbpException)
+            {
+                // El archivo no está: se queda sin el resumen.
+            }
+        }
+
+        return pata;
+    }
+
     // ------------------------------------------------------------------------------------------- pagos
 
     public async Task<PagoDeObligacionDto> RegistrarPagoAsync(Guid organizacionId, RegistrarPagoDto dto)

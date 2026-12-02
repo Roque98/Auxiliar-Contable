@@ -207,6 +207,15 @@ public class HojaContable : ITransientDependency
         return dto;
     }
 
+    /// <summary>La póliza «Tipo Número» del mes (como sale en el auxiliar), o null.</summary>
+    internal async Task<PolizaContable?> PolizaAsync(Guid organizacionId, int anio, int mes, string poliza)
+    {
+        var buscada = (poliza ?? "").Trim();
+        var clave = anio * 100 + mes;
+        var libro = await LibroAsync(organizacionId, anio, mes);
+        return libro.Movimientos.Where(m => m.Clave == clave && $"{m.Poliza.Tipo} {m.Poliza.Numero}" == buscada).Select(m => m.Poliza).FirstOrDefault();
+    }
+
     // ------------------------------------------------------------------------------------------- ayudas
 
     internal async Task<Libro> LibroAsync(Guid organizacionId, int anio, int mes)

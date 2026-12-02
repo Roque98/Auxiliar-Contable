@@ -118,3 +118,151 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 .mn-titulo-estado { margin: 0; font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); text-wrap: balance; }
 .mn-periodo { margin: 0; }
 .mn-moneda { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); }
+
+/* ======================================================================== navegación tipo app
+   Cada toque empuja una pantalla que entra desde la derecha; arriba, «Regresar» y el título. */
+/* Tonos propios de la navegación: azules vivos, nada gris. */
+.mn-barra-app, .mn-pantalla, .mn-ecuacion-app, .mn-secciones {
+  --mn-azul: color-mix(in srgb, var(--ig-acento) 55%, #2563eb);
+  --mn-azul-suave: color-mix(in srgb, var(--mn-azul) 12%, var(--ig-fondo));
+}
+.mn-barra-app {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; align-items: center; gap: var(--ig-esp-2); min-width: 0;
+  margin: var(--ig-esp-2) 0 0; padding: var(--ig-esp-2) 0;
+  background: var(--ig-fondo);
+}
+.mn-regresar {
+  display: inline-flex; align-items: center; gap: 2px; flex: none;
+  padding: var(--ig-esp-1) var(--ig-esp-2); border: 0; border-radius: var(--ig-radio-pastilla);
+  background: var(--mn-azul-suave); color: var(--mn-azul); font-weight: var(--ig-peso-semi); cursor: pointer;
+}
+.mn-regresar:hover { background: var(--mn-azul); color: #fff; }
+.mn-titulo-app { font-size: var(--ig-texto-md); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.mn-pantalla { animation: mn-entrar var(--ig-medio, 0.28s) ease-out both; }
+@keyframes mn-entrar { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.mn-cabeza-app {
+  display: flex; flex-direction: column; gap: var(--ig-esp-1);
+  padding: var(--ig-esp-4); margin-bottom: var(--ig-esp-3);
+  border-radius: var(--ig-radio-lg); background: var(--mn-azul-suave);
+}
+.mn-cabeza-app p { margin: 0; }
+.mn-cabeza-app .mn-cifra-grande { font-size: clamp(1.5rem, 5vw, 2rem); color: var(--mn-azul); }
+.mn-grupo { display: flex; justify-content: space-between; gap: var(--ig-esp-2); }
+
+/* Tarjetas que se tocan */
+.mn-tarjetas { list-style: none; margin: 0 0 var(--ig-esp-3); padding: 0; display: grid; grid-template-columns: 1fr; gap: var(--ig-esp-2); }
+.mn-tarjeta-app {
+  box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: var(--ig-esp-3); text-align: left; color: inherit;
+  padding: var(--ig-esp-3);
+  border: var(--ig-borde);
+  border-radius: var(--ig-radio-md);
+  background: var(--ig-fondo);
+  box-shadow: var(--ig-sombra-sutil); cursor: pointer; transition: transform var(--ig-rapido, 0.15s) ease, border-color var(--ig-rapido, 0.15s) ease;
+}
+.mn-tarjeta-app:hover { border-color: var(--mn-azul); transform: translateY(-1px); }
+.mn-tarjeta-app:active { transform: scale(0.99); }
+.mn-tarjeta-app:focus-visible { outline: none; box-shadow: var(--ig-anillo-foco); }
+.mn-tarjeta-fija { cursor: default; box-shadow: none; }
+.mn-tarjeta-fija:hover { transform: none; }
+.mn-tarjeta-texto { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.mn-tarjeta-texto small, .mn-tarjeta-cifra small { color: var(--ig-texto-secundario); font-size: var(--ig-texto-xs); }
+.mn-tarjeta-cifra { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-weight: var(--ig-peso-semi); }
+.mn-flecha { color: var(--mn-azul); flex: none; }
+.mn-chip-nif {
+  align-self: flex-start; padding: 0 var(--ig-esp-2); border-radius: var(--ig-radio-pastilla);
+  background: var(--mn-azul-suave); color: var(--mn-azul); font-size: var(--ig-texto-xs); font-weight: var(--ig-peso-semi);
+}
+.mn-seccion-titulo {
+  width: 100%; display: flex; align-items: center; gap: var(--ig-esp-2); padding: 0 0 var(--ig-esp-2); border: 0; background: none;
+  color: inherit; font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); text-align: left; cursor: pointer;
+}
+.mn-seccion-titulo span:first-child { flex: 1; }
+.mn-seccion-titulo i { color: var(--mn-azul); }
+.mn-que-dice {
+  margin-bottom: var(--ig-esp-2);
+  padding: var(--ig-esp-2) var(--ig-esp-3);
+  border: var(--ig-borde);
+  border-radius: var(--ig-radio-md);
+}
+.mn-que-dice summary { cursor: pointer; font-weight: var(--ig-peso-semi); color: var(--mn-azul); }
+
+/* Activo = Pasivo + Capital: tres tarjetas grandes que se tocan */
+.mn-ecuacion-app { display: grid; grid-template-columns: 1fr; gap: var(--ig-esp-2); align-items: stretch; margin-bottom: var(--ig-esp-2); }
+.mn-signo-app { text-align: center; font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-fuerte); color: var(--ig-texto-secundario); line-height: 1; }
+.mn-termino-app {
+  --tono: var(--ig-acento); --tono-suave: var(--ig-acento-suave);
+  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "nombre ir" "que que" "cifra cifra" "antes antes";
+  gap: 2px var(--ig-esp-2); padding: var(--ig-esp-4); text-align: left; color: inherit; cursor: pointer;
+  border: 0; border-left: 6px solid var(--tono); border-radius: var(--ig-radio-lg); background: var(--tono-suave);
+  box-shadow: var(--ig-sombra-sutil); transition: transform var(--ig-rapido, 0.15s) ease, box-shadow var(--ig-rapido, 0.15s) ease;
+}
+.mn-termino-app:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--ig-sombra-flotante); }
+.mn-termino-app:focus-visible { outline: none; box-shadow: var(--ig-anillo-foco); }
+.mn-termino-app:disabled { cursor: default; opacity: 0.7; }
+.mn-termino-activo { --tono: var(--ig-exito); --tono-suave: var(--ig-exito-suave); }
+.mn-termino-pasivo { --tono: var(--ig-alerta); --tono-suave: var(--ig-alerta-suave); }
+.mn-termino-capital { --tono: var(--mn-azul); --tono-suave: var(--mn-azul-suave); }
+.mn-termino-nombre { grid-area: nombre; font-size: var(--ig-texto-sm); font-weight: var(--ig-peso-semi); text-transform: uppercase; letter-spacing: 0.06em; }
+.mn-termino-que { grid-area: que; font-size: var(--ig-texto-xs); color: var(--ig-texto-secundario); }
+.mn-termino-cifra { grid-area: cifra; font-size: clamp(1.5rem, 5vw, 2rem); font-weight: var(--ig-peso-fuerte); line-height: 1.2; }
+.mn-termino-antes { grid-area: antes; font-size: var(--ig-texto-xs); color: var(--ig-texto-secundario); }
+.mn-termino-ir { grid-area: ir; font-size: var(--ig-texto-sm); font-weight: var(--ig-peso-semi); color: var(--tono); white-space: nowrap; }
+
+/* La póliza: renglones con cargo y abono; el que se escogió, resaltado */
+.mn-poliza {
+  border: var(--ig-borde);
+  border-radius: var(--ig-radio-md);
+  overflow: hidden;
+  margin-bottom: var(--ig-esp-2);
+}
+.mn-poliza-fila {
+  box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 7.5rem 7.5rem; gap: var(--ig-esp-2); align-items: center;
+  padding: var(--ig-esp-2) var(--ig-esp-3);
+  border: 0;
+  border-bottom: var(--ig-borde);
+  background: var(--ig-fondo);
+  color: inherit; text-align: left; font-size: var(--ig-texto-sm);
+}
+button.mn-poliza-fila { cursor: pointer; }
+button.mn-poliza-fila:hover { background: var(--mn-azul-suave); }
+.mn-poliza-fila > :nth-child(2), .mn-poliza-fila > :nth-child(3) { text-align: right; }
+.mn-poliza-cabeza { font-weight: var(--ig-peso-semi); background: var(--mn-azul-suave); color: var(--mn-azul); }
+.mn-poliza-total { font-weight: var(--ig-peso-semi); border-bottom: 0; background: var(--mn-azul-suave); }
+.mn-poliza-cuenta { min-width: 0; overflow-wrap: anywhere; }
+.mn-poliza-cuenta small { display: block; color: var(--ig-texto-secundario); }
+.mn-resaltada { background: color-mix(in srgb, var(--mn-azul) 20%, var(--ig-fondo)); box-shadow: inset 4px 0 0 var(--mn-azul); font-weight: var(--ig-peso-semi); }
+.mn-boton-grande { width: 100%; justify-content: center; margin-top: var(--ig-esp-2); }
+
+/* El soporte: factura, transacción y control interno */
+.mn-pata {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ig-esp-2);
+  padding: var(--ig-esp-3);
+  border: var(--ig-borde);
+  border-radius: var(--ig-radio-md);
+  border-left-width: 6px;
+  min-width: 0;
+}
+.mn-pata-ok { border-left-color: var(--ig-exito); }
+.mn-pata-nohay { border-left-color: var(--ig-alerta); }
+.mn-pata-falta { border-left-color: var(--ig-error); }
+.mn-pata-cabeza { display: flex; align-items: center; gap: var(--ig-esp-2); }
+.mn-pata-cabeza strong { flex: 1; }
+.mn-detalle-pata { overflow-wrap: anywhere; margin: 0; }
+.mn-factura-mini { padding: var(--ig-esp-2) var(--ig-esp-3); border-radius: var(--ig-radio-sm); background: var(--mn-azul-suave); min-width: 0; }
+.mn-factura-mini p { margin: 0; overflow-wrap: anywhere; }
+
+@media (min-width: 720px) {
+  .mn-ecuacion-app { grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; }
+  .mn-tarjetas { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+}
+@media (max-width: 480px) {
+  .mn-poliza-fila { grid-template-columns: minmax(0, 1fr) 5.5rem 5.5rem; font-size: var(--ig-texto-xs); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mn-pantalla { animation: none; }
+}

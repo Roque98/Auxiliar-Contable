@@ -1,14 +1,15 @@
 import { CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ConcentradoService, CuentaContableDto, FacturaExplicadaDto } from '../concentrado/concentrado.service';
+import { ConcentradoService, CuentaContableDto, RubroContableDto, FacturaExplicadaDto, MovimientoDeCuentaDto, PataDelSoporteDto, PolizaDetalladaDto, SoporteDePolizaDto } from '../concentrado/concentrado.service';
+import { DocumentosService } from '../documentos/documentos.service';
 import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { AcercaDelNegocioComponent } from '../acerca-del-negocio/acerca-del-negocio.component';
-import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto } from './mi-negocio.service';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto, NormaDelBalanceDto, SeccionDelBalanceDto } from './mi-negocio.service';
 
 import { DE_LOS_ESTADOS, DEL_NEGOCIO, Modo, Pestana, encabezadoDe, pestanasDe } from './pestanas';
 
@@ -17,7 +18,12 @@ type Nivel =
   | { tipo: 'cuenta'; nombre: string; cuenta: CuentaContableDto }
   | { tipo: 'proveedor'; nombre: string; ficha: FichaDeProveedorDto; precios?: PreciosDto | null }
   | { tipo: 'cliente'; nombre: string; cliente: FichaDeClienteDto; precios?: PreciosDto | null }
-  | { tipo: 'factura'; nombre: string; factura: FacturaExplicadaDto };
+  | { tipo: 'factura'; nombre: string; factura: FacturaExplicadaDto }
+  | { tipo: 'seccion'; nombre: string; seccion: SeccionDelBalanceDto }
+  | { tipo: 'norma'; nombre: string; norma: NormaDelBalanceDto; grupo: string }
+  | { tipo: 'rubro'; nombre: string; rubro: RubroContableDto }
+  | { tipo: 'poliza'; nombre: string; poliza: PolizaDetalladaDto; anio: number; mes: number; resaltada: string | null }
+  | { tipo: 'soporte'; nombre: string; soporte: SoporteDePolizaDto };
 
 /**
  * «Estados financieros» (antes «Mi negocio»): el balance general vivo (Activo = Pasivo + Capital). Cada rubro se abre en sus cuentas, cada cuenta en
@@ -35,6 +41,9 @@ type Nivel =
 export class MiNegocioComponent implements OnInit {
   private readonly api = inject(MiNegocioService);
   private readonly concentrado = inject(ConcentradoService);
+  private readonly documentos = inject(DocumentosService);
+  /** Cuántas pantallas se regresan de un jalón (las migas): el «atrás» del navegador que provoca no quita otra. */
+  private saltando = 0;
   private readonly perfiles = inject(PerfilFiscalService);
   private readonly ruta = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -165,7 +174,7 @@ export class MiNegocioComponent implements OnInit {
 
   cambiarPestana(p: Pestana): void {
     this.pestana.set(p);
-    this.niveles.set([]);
+    this.niveles.set([]);   // sin tocar el historial: el router cambia la URL aquí mismo
     void this.router.navigate([], { queryParams: { vista: p }, queryParamsHandling: 'merge', replaceUrl: true });
     this.cargar();
   }
@@ -450,7 +459,7 @@ export class MiNegocioComponent implements OnInit {
   }
 
   volverA(i: number): void {
-    this.niveles.set(this.niveles().slice(0, i + 1));
+    this.regresarA(i);
   }
 
   /** Las NIF de un renglón del estado de resultados, sin repetir: «D-1», «C-4, D-2». */
@@ -484,10 +493,113 @@ export class MiNegocioComponent implements OnInit {
     return nivel === 'grave' ? 'ig-etiqueta-error' : nivel === 'alerta' ? 'ig-etiqueta-alerta' : 'ig-etiqueta-tinta';
   }
 
+  /** Como en una app: la pantalla nueva entra desde la derecha y el «atrás» del celular o del navegador la quita. */
   private empujar(n: Nivel): void {
     this.niveles.set([...this.niveles(), n]);
     this.cargando.set(false);
+    history.pushState({ mnNivel: this.niveles().length }, '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  @HostListener('window:popstate')
+  alRegresar(): void {
+    if (this.saltando > 0) {
+      this.saltando = 0;
+      return;
+    }
+    if (this.niveles().length) {
+      this.niveles.set(this.niveles().slice(0, -1));
+    }
+  }
+
+  /** Regresa a una pantalla del camino (-1 = la de arriba de todo), quitando también las entradas del historial. */
+  private regresarA(i: number): void {
+    const quitar = this.niveles().length - (i + 1);
+    if (quitar <= 0) {
+      return;
+    }
+    this.niveles.set(this.niveles().slice(0, i + 1));
+    this.saltando = 1;
+    history.go(-quitar);
+  }
+
+  // ------------------------------------------------ bajar por el balance hasta el soporte de la póliza
+
+  abrirSeccion(clave: string): void {
+    const s = this.balance()?.secciones.find(x => x.clave === clave);
+    if (s) {
+      this.empujar({ tipo: 'seccion', nombre: s.nombre, seccion: s });
+    }
+  }
+
+  abrirNorma(n: NormaDelBalanceDto, grupo: string): void {
+    this.empujar({ tipo: 'norma', nombre: n.clave === 'otras' ? n.nombre : `NIF ${n.clave}`, norma: n, grupo });
+  }
+
+  abrirRubro(r: RubroContableDto): void {
+    if (r.virtual) {
+      return;
+    }
+    if (r.cuentas.length === 1 && r.cuentas[0].clave === r.clave) {
+      this.abrirCuenta(r.clave);       // un rubro de una sola cuenta: directo a su auxiliar
+      return;
+    }
+    this.empujar({ tipo: 'rubro', nombre: r.nombre, rubro: r });
+  }
+
+  /** Un movimiento del auxiliar abre su póliza completa, con el renglón de esa cuenta resaltado. */
+  abrirPoliza(m: MovimientoDeCuentaDto): void {
+    const id = this.clienteId();
+    const [a, me] = m.fecha.split('-').map(Number);
+    if (!id || !a || !me) {
+      return;
+    }
+    this.cargando.set(true);
+    this.concentrado.poliza(id, a, me, m.poliza).subscribe({
+      next: p => this.empujar({ tipo: 'poliza', nombre: `Póliza ${p.poliza}`, poliza: p, anio: a, mes: me, resaltada: m.cuenta }),
+      error: e => this.fallo(e, 'No se pudo abrir la póliza.'),
+    });
+  }
+
+  verSoporte(p: PolizaDetalladaDto, anio: number, mes: number): void {
+    const id = this.clienteId();
+    if (!id) {
+      return;
+    }
+    this.cargando.set(true);
+    this.concentrado.soporteDePoliza(id, anio, mes, p.poliza).subscribe({
+      next: s => this.empujar({ tipo: 'soporte', nombre: 'Soporte', soporte: s }),
+      error: e => this.fallo(e, 'No se pudo traer el soporte de la póliza.'),
+    });
+  }
+
+  /** Abre el archivo de una pata (factura, comprobante, ticket) en otra pestaña. */
+  verArchivo(p: PataDelSoporteDto): void {
+    const id = this.clienteId();
+    if (!id || !p.documentoId) {
+      return;
+    }
+    const ventana = window.open('', '_blank');
+    this.documentos.descargar(id, p.documentoId).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: p.tipoMime || 'application/octet-stream' }));
+        if (ventana) {
+          ventana.location.href = url;
+        } else {
+          window.location.href = url;
+        }
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: e => {
+        ventana?.close();
+        this.fallo(e, 'No se pudo abrir el archivo.');
+      },
+    });
+  }
+
+  /** El nombre de la sección del balance para la tarjeta («activo» → la sección). */
+  seccionDe(clave: string): SeccionDelBalanceDto | undefined {
+    return this.balance()?.secciones.find(s => s.clave === clave);
   }
 
   private fallo(e: unknown, texto: string): void {

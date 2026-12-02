@@ -37,6 +37,15 @@ public interface IConcentradoAppService : IApplicationService
     /// <summary>Una cuenta (rubro «201» o subcuenta «201.01»): saldos, de quién es el saldo y sus pólizas.</summary>
     Task<CuentaContableDto> GetCuentaAsync(Guid organizacionId, int anio, int mes, string cuenta);
 
+    /// <summary>Una póliza completa («E 15» del mes): todos sus renglones, sus sumas y si cuadra.</summary>
+    Task<PolizaDetalladaDto> GetPolizaAsync(Guid organizacionId, int anio, int mes, string poliza);
+
+    /// <summary>
+    /// Con qué se hizo una póliza: la operación (factura, transacción y control interno con sus archivos) o, si no salió
+    /// de una operación, qué es (nómina, cierre…).
+    /// </summary>
+    Task<SoporteDePolizaDto> GetSoporteDePolizaAsync(Guid organizacionId, int anio, int mes, string poliza);
+
     Task<PagoDeObligacionDto> RegistrarPagoAsync(Guid organizacionId, RegistrarPagoDto dto);
 
     Task BorrarPagoAsync(Guid organizacionId, Guid pagoId);
@@ -373,4 +382,79 @@ public class MovimientoDeCuentaDto
     public string? Archivo { get; set; }
 
     public DateTime? EntroUtc { get; set; }
+}
+
+public class PolizaDetalladaDto
+{
+    /// <summary>«E 15»: así se pide.</summary>
+    public string Poliza { get; set; } = "";
+    /// <summary>Ingresos, Egresos o Diario.</summary>
+    public string Tipo { get; set; } = "";
+    public int Numero { get; set; }
+    public string Fecha { get; set; } = "";
+    public string Concepto { get; set; } = "";
+    public string? Uuid { get; set; }
+    public string? Rfc { get; set; }
+    public decimal? Total { get; set; }
+    public string? Forma { get; set; }
+    public List<RenglonDePolizaDto> Renglones { get; set; } = [];
+    public decimal TotalDebe { get; set; }
+    public decimal TotalHaber { get; set; }
+    public bool Cuadra { get; set; }
+}
+
+public class RenglonDePolizaDto
+{
+    public string Cuenta { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public string Texto { get; set; } = "";
+    public decimal Debe { get; set; }
+    public decimal Haber { get; set; }
+}
+
+public class SoporteDePolizaDto
+{
+    public string Poliza { get; set; } = "";
+    /// <summary>«operacion», «factura», «nomina», «cierre» u «otro».</summary>
+    public string Origen { get; set; } = "";
+    /// <summary>En una frase, de dónde salió.</summary>
+    public string Explicacion { get; set; } = "";
+    public DateTime? Fecha { get; set; }
+    public string? Sentido { get; set; }
+    public decimal? Importe { get; set; }
+    public string? Descripcion { get; set; }
+    public string? Contraparte { get; set; }
+    public List<PataDelSoporteDto> Patas { get; set; } = [];
+}
+
+/// <summary>Factura, transacción o control interno: qué se usó y su archivo.</summary>
+public class PataDelSoporteDto
+{
+    public string Que { get; set; } = "";
+    /// <summary>«ligada», «no_hay» o «pendiente».</summary>
+    public string Estado { get; set; } = "";
+    /// <summary>UUID, referencia, forma de pago o el motivo de que no haya.</summary>
+    public string? Detalle { get; set; }
+    public Guid? DocumentoId { get; set; }
+    public string? Archivo { get; set; }
+    public string? TipoMime { get; set; }
+    /// <summary>De la factura: emisor, receptor, total y conceptos, leídos de su XML.</summary>
+    public FacturaDelSoporteDto? Factura { get; set; }
+}
+
+public class FacturaDelSoporteDto
+{
+    public string? Serie { get; set; }
+    public string? Folio { get; set; }
+    public string? Fecha { get; set; }
+    public string? Tipo { get; set; }
+    public string? EmisorRfc { get; set; }
+    public string? EmisorNombre { get; set; }
+    public string? ReceptorRfc { get; set; }
+    public string? ReceptorNombre { get; set; }
+    public string? SubTotal { get; set; }
+    public string? Total { get; set; }
+    public string? FormaPago { get; set; }
+    public string? MetodoPago { get; set; }
+    public List<string> Conceptos { get; set; } = [];
 }
