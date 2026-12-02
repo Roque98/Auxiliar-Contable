@@ -113,7 +113,7 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
     public async Task<CredencialesDto> CambiarAccesoAsync(Guid organizacionId, CambiarAccesoDto input)
     {
         await ExigirAdministrarAsync(organizacionId);
-        var org = await _organizaciones.GetAsync(organizacionId);
+        var org = await OrganizacionConMiembrosAsync(organizacionId);
         var rol = org.RolDe(input.UsuarioId) ?? throw new UserFriendlyException("Esa persona no está invitada a este cliente.");
         if (rol == RolEnOrganizacion.Administrador)
         {
@@ -291,6 +291,11 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
         return c;
     }
 
+    /// <summary>La organización con sus miembros (no vienen solos: hay que pedirlos).</summary>
+    private async Task<Organizacion> OrganizacionConMiembrosAsync(Guid organizacionId) =>
+        await AsyncExecuter.FirstOrDefaultAsync((await _organizaciones.WithDetailsAsync(o => o.Miembros)).Where(o => o.Id == organizacionId))
+        ?? throw new EntityNotFoundException(typeof(Organizacion), organizacionId);
+
     private async Task<SelloDigital> SelloAsync(Guid organizacionId, Guid? selloId) =>
         await _sellos.FindAsync(x => x.Id == selloId && x.OrganizacionId == organizacionId)
         ?? throw new UserFriendlyException("Ese sello no existe.");
@@ -414,7 +419,7 @@ public class CredencialesAppService : AuxiliarContableAppService, ICredencialesA
         var personas = new List<PersonaConAccesoDto>();
         if (administra)
         {
-            var org = await _organizaciones.GetAsync(organizacionId);
+            var org = await OrganizacionConMiembrosAsync(organizacionId);
             var ocultos = (await _jerarquia.DevelopersOcultosAsync()).ToHashSet();
             var ids = org.Miembros.Select(m => m.UserId).Where(id => !ocultos.Contains(id)).ToList();
             var usuarios = (await AsyncExecuter.ToListAsync((await _usuarios.GetQueryableAsync()).Where(u => ids.Contains(u.Id)))).ToDictionary(u => u.Id);
