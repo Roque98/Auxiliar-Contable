@@ -64,6 +64,7 @@ function configureRoutes() {
     routes.patch('::Menu:Ayuda', { invisible: anonimo });
     routes.patch('::Menu:MiNegocio', { invisible: anonimo });
     routes.patch('::Menu:EstadosFinancieros', { invisible: anonimo });
+    routes.patch('::Menu:Carpeta', { invisible: anonimo });
     routes.patch('::Menu:Leyes', { invisible: anonimo });
     routes.patch('::Menu:Sentencias', { invisible: anonimo });
     routes.patch('::Menu:Credenciales', { invisible: anonimo });
@@ -121,6 +122,16 @@ function configureRoutes() {
       name: '::Menu:MiNegocio',
       iconClass: 'bi bi-shop',
       order: 1.055,
+      layout: eLayoutType.application,
+      invisible: true,
+    },
+
+    // Carpeta del mes: el registrador para imprimir. Cliente y despacho (patch de arriba).
+    {
+      path: '/carpeta',
+      name: '::Menu:Carpeta',
+      iconClass: 'bi bi-folder2-open',
+      order: 1.065,
       layout: eLayoutType.application,
       invisible: true,
     },

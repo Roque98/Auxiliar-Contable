@@ -184,6 +184,19 @@ export const SECCIONES: Seccion[] = [
         nota: 'Si subes el mismo archivo dos veces no se duplica. Todo se guarda cifrado.',
       },
       {
+        titulo: 'Carpeta del mes: tu registrador para imprimir',
+        icono: 'bi-folder2-open',
+        ruta: '/carpeta',
+        pasos: [
+          'Abre «Carpeta del mes» en el menú y elige el cliente, el mes y el año.',
+          'Ves tu carpeta registrador: el lomo con tu nombre y el mes, y al tocarla se abre y enseña el índice con sus separadores de color: estados de cuenta, ingresos, egresos y pendientes, con cuántos hay y por cuánto.',
+          'Pulsa «Descargar carpeta (PDF, carta)» para bajarla en hojas tamaño carta (21.6 × 27.9 cm) e imprimirla. Lleva, en este orden: la portada; los estados de cuenta del mes; el separador de INGRESOS y cada cobro del día 1 al último; el separador de EGRESOS y cada pago igual; y al final lo que falta por conciliar.',
+          'Cada operación lleva su factura (el PDF si lo subiste; si solo está el XML, una hoja con sus datos), su ticket o comprobante tal cual lo subiste y una ficha de la transacción con la captura original en medio y si ya tiene factura, transacción y ticket.',
+          'Se arma con lo que hay al momento de bajarla: conforme subes documentos, la carpeta va quedando completa. Así no hace falta ir a dejarla en persona.',
+        ],
+        nota: 'La ficha de la transacción es un formato del despacho, no un comprobante del banco. Si un PDF viene protegido o una imagen no se puede leer, sale una hoja que lo dice y el original queda en la bóveda.',
+      },
+      {
         titulo: 'Mi negocio: platícame de tu negocio, proveedores, clientes y más',
         icono: 'bi-shop',
         ruta: '/mi-negocio',
