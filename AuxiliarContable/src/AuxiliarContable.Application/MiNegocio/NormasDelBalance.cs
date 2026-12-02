@@ -42,13 +42,16 @@ public static class NormasDelBalance
         return (principal, claves.Where(c => c != principal).ToList());
     }
 
-    /// <summary>Las NIF de la serie E (y su estructura) que le tocan por su actividad o régimen.</summary>
-    public static List<string> PorActividad(string? regimenes, string? actividades, string? giro)
+    /// <summary>
+    /// Las NIF de la serie E (y su estructura) que le tocan por su actividad o régimen. <paramref name="acercaDelNegocio"/>:
+    /// lo que contó en «Mi negocio»; si ahí dice que es sin fines de lucro, también es B-16 aunque el perfil no lo diga.
+    /// </summary>
+    public static List<string> PorActividad(string? regimenes, string? actividades, string? giro, string? acercaDelNegocio = null)
     {
         var r = new List<string>();
         var reg = (regimenes ?? "").ToLowerInvariant();
         var act = $"{actividades} {giro}".ToLowerInvariant();
-        if (reg.Contains("603") || reg.Contains("no lucrativ"))
+        if (reg.Contains("603") || reg.Contains("no lucrativ") || DiceQueEsNoLucrativa(acercaDelNegocio))
         {
             r.AddRange(["E-2", "B-16"]);
         }
@@ -60,6 +63,26 @@ public static class NormasDelBalance
         }
 
         return r;
+    }
+
+    private static readonly string[] SenalesDeNoLucrativa =
+    [
+        "sin fines de lucro", "sin fin de lucro", "sin animo de lucro", "fines no lucrativos", "no lucrativa", "no lucrativo",
+        "donataria", "asociacion civil", "institucion de asistencia privada", "organizacion de la sociedad civil",
+    ];
+
+    /// <summary>Si el texto libre del cliente dice que es una entidad sin fines de lucro (sin acentos ni mayúsculas).</summary>
+    public static bool DiceQueEsNoLucrativa(string? texto)
+    {
+        if (string.IsNullOrWhiteSpace(texto))
+        {
+            return false;
+        }
+
+        var t = new string(texto.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
+        t = string.Join(' ', t.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return SenalesDeNoLucrativa.Any(t.Contains);
     }
 
     /// <summary>Ordena las normas como las lee un contador: C por número, luego D, E y B.</summary>

@@ -34,14 +34,18 @@ export const APP_ROUTES: Routes = [
   {
     // Estados financieros (antes «Mi negocio»): el balance general vivo (activo = pasivo + capital) hasta la póliza y la
     // ficha de cada proveedor. Cliente y despacho; el servidor decide qué clientes ve cada quien (Autorizador).
+    // Solo los estados básicos que le tocan (lucrativa o no lucrativa) y sus notas.
     path: 'estados-financieros',
     loadComponent: () => import('./mi-negocio/mi-negocio.component').then(c => c.MiNegocioComponent),
+    data: { modo: 'estados' },
     canActivate: [authGuard],
   },
   {
-    // Mi negocio: «platícame de tu negocio», lo que el cliente cuenta en sus palabras; lo lee el asistente.
+    // Mi negocio: «platícame de tu negocio» (lo lee el asistente), proveedores, clientes, precios, bancos, inventarios y
+    // rentas. La misma pantalla que los estados financieros, con sus otras pestañas.
     path: 'mi-negocio',
-    loadComponent: () => import('./acerca-del-negocio/acerca-del-negocio.component').then(c => c.AcercaDelNegocioComponent),
+    loadComponent: () => import('./mi-negocio/mi-negocio.component').then(c => c.MiNegocioComponent),
+    data: { modo: 'negocio' },
     canActivate: [authGuard],
   },
   {

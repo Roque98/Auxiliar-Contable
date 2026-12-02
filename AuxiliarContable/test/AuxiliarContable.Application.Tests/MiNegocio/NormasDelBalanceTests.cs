@@ -32,6 +32,10 @@ public class NormasDelBalanceTests
         NormasDelBalance.PorActividad("603 Personas Morales con Fines no Lucrativos", null, null).ShouldBe(["E-2", "B-16"]);
         NormasDelBalance.PorActividad("601 General de Ley", "Cultivo de jitomate", null).ShouldBe(["E-1"]);
         NormasDelBalance.PorActividad("612", "Comercio al por menor", "ferretería").ShouldBeEmpty();
+        NormasDelBalance.PorActividad("601 General de Ley", null, null, "Somos una Asociación Civil SIN fines de lucro que da becas").ShouldBe(["E-2", "B-16"]);
+        NormasDelBalance.PorActividad("612", null, null, "Tengo una taquería desde la fundación de mi familia").ShouldBeEmpty();
+        NormasDelBalance.DiceQueEsNoLucrativa("Somos donataria autorizada").ShouldBeTrue();
+        NormasDelBalance.DiceQueEsNoLucrativa(null).ShouldBeFalse();
     }
 
     [Fact]

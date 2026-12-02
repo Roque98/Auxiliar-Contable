@@ -35,14 +35,17 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private readonly IRepository<TextoDeNota, Guid> _textos;
     private readonly IRepository<Organizacion, Guid> _organizaciones;
     private readonly IRepository<RestriccionesDelPatrimonio, Guid> _restricciones;
+    private readonly IRepository<AcercaDelNegocio, Guid> _acercaDelNegocio;
 
     public const int MaxProductos = 200;
 
     public MiNegocioAppService(Autorizador autorizador, HojaContable hoja, ListaSat69B lista, IRepository<Documento, Guid> documentos,
         IAsyncQueryableExecuter ejecutor, IRepository<RenglonDeCfdi, Guid> renglones, LectorDeRenglones lector, IPerfilFiscalAppService perfiles,
         IRepository<Contabilidad.ConciliacionBancaria, Guid> conciliaciones, IRepository<DeclaracionDeRentas, Guid> declaraciones, IRepository<TextoDeNota, Guid> textos,
-        IRepository<Organizacion, Guid> organizaciones, IRepository<RestriccionesDelPatrimonio, Guid> restricciones)
+        IRepository<Organizacion, Guid> organizaciones, IRepository<RestriccionesDelPatrimonio, Guid> restricciones,
+        IRepository<AcercaDelNegocio, Guid> acercaDelNegocio)
     {
+        _acercaDelNegocio = acercaDelNegocio;
         _restricciones = restricciones;
         _organizaciones = organizaciones;
         _textos = textos;
@@ -288,12 +291,30 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private static Dictionary<string, FichaNifDto> Fichas(IEnumerable<string> claves) =>
         claves.Select(NormasDelBalance.Ficha).Where(f => f != null).ToDictionary(f => f!.Clave, f => f!, StringComparer.Ordinal);
 
-    /// <summary>La serie E (y la B-16) que le toca por su actividad o régimen, del perfil.</summary>
+    /// <summary>La serie E (y la B-16) que le toca por su actividad o régimen, del perfil y de lo que contó en «Mi negocio».</summary>
     private async Task<List<string>> PorActividadAsync(Guid organizacionId)
     {
         var perfil = await _perfiles.GetAsync(organizacionId);
         string? Campo(string c) => perfil.Campos.FirstOrDefault(x => x.Clave == c)?.Valor;
-        return NormasDelBalance.PorActividad(Campo(CamposDelPerfil.Regimenes), Campo(CamposDelPerfil.ActividadesEconomicas), Campo(CamposDelPerfil.Giro));
+        var acerca = (await _acercaDelNegocio.FirstOrDefaultAsync(t => t.OrganizacionId == organizacionId))?.Texto;
+        return NormasDelBalance.PorActividad(Campo(CamposDelPerfil.Regimenes), Campo(CamposDelPerfil.ActividadesEconomicas), Campo(CamposDelPerfil.Giro), acerca);
+    }
+
+    public async Task<TipoDeEntidadDto> GetTipoDeEntidadAsync(Guid organizacionId)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        var perfil = await _perfiles.GetAsync(organizacionId);
+        var regimenes = (perfil.Campos.FirstOrDefault(x => x.Clave == CamposDelPerfil.Regimenes)?.Valor ?? "").ToLowerInvariant();
+        var porRegimen = regimenes.Contains("603") || regimenes.Contains("no lucrativ");
+        var porLoQueConto = NormasDelBalance.DiceQueEsNoLucrativa(
+            (await _acercaDelNegocio.FirstOrDefaultAsync(t => t.OrganizacionId == organizacionId))?.Texto);
+        return new TipoDeEntidadDto
+        {
+            EsNoLucrativa = porRegimen || porLoQueConto,
+            Porque = porRegimen ? "Su régimen es de personas morales con fines no lucrativos (603)."
+                : porLoQueConto ? "En «Mi negocio» dice que es una entidad sin fines de lucro."
+                : "Ni su régimen ni lo que contó en «Mi negocio» dicen que sea sin fines de lucro.",
+        };
     }
 
     /// <summary>

@@ -44,6 +44,13 @@ public interface IMiNegocioAppService : IApplicationService
     Task<PendienteDeNotaDto> GuardarTextoDeNotaAsync(Guid organizacionId, TextoDeNotaDto entrada);
 
     /// <summary>
+    /// Si es una entidad con fines no lucrativos (régimen 603, o lo dice en «Mi negocio»): entonces presenta situación
+    /// financiera, actividades y flujos (NIF B-16); si no, situación financiera, resultado integral, cambios en el capital
+    /// y flujos. La pantalla enseña solo los suyos.
+    /// </summary>
+    Task<TipoDeEntidadDto> GetTipoDeEntidadAsync(Guid organizacionId);
+
+    /// <summary>
     /// El paquete para entregar en PDF o Word («pdf» o «word»): los cuatro estados financieros con su comparativo y las notas
     /// con lo que escribió el despacho; lo que falte sale marcado «por completar».
     /// </summary>
@@ -1121,4 +1128,12 @@ public class OperacionConProveedorDto
     public decimal? Total { get; set; }
     public string? Uuid { get; set; }
     public string? Archivo { get; set; }
+}
+
+/// <summary>Ver <see cref="IMiNegocioAppService.GetTipoDeEntidadAsync"/>.</summary>
+public class TipoDeEntidadDto
+{
+    public bool EsNoLucrativa { get; set; }
+
+    public string Porque { get; set; } = "";
 }

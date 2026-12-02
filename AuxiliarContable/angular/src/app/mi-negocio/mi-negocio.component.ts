@@ -7,9 +7,10 @@ import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto } from './mi-negocio.service';
+import { AcercaDelNegocioComponent } from '../acerca-del-negocio/acerca-del-negocio.component';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto } from './mi-negocio.service';
 
-type Pestana = 'balance' | 'resultados' | 'flujos' | 'capital' | 'actividades' | 'notas' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
+import { DE_LOS_ESTADOS, DEL_NEGOCIO, Modo, Pestana, pestanasDe } from './pestanas';
 
 /** Un paso de la bajada: una cuenta, un proveedor o una factura. */
 type Nivel =
@@ -26,7 +27,7 @@ type Nivel =
 @Component({
   selector: 'app-mi-negocio',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, AcercaDelNegocioComponent],
   templateUrl: './mi-negocio.component.html',
   styleUrls: ['./mi-negocio.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,7 +46,11 @@ export class MiNegocioComponent implements OnInit {
   anio = mesPorOmision(new Date()).anio;
   mes = mesPorOmision(new Date()).mes;
 
-  readonly pestana = signal<Pestana>('balance');
+  readonly modo: Modo = this.ruta.snapshot.data['modo'] === 'negocio' ? 'negocio' : 'estados';
+  readonly pestana = signal<Pestana>(this.modo === 'negocio' ? 'platica' : 'balance');
+  /** Si es no lucrativa (decide qué estados se enseñan); null mientras se pregunta. */
+  readonly tipo = signal<TipoDeEntidadDto | null>(null);
+  readonly pestanas = computed(() => pestanasDe(this.modo, this.tipo()?.esNoLucrativa ?? null));
   readonly balance = signal<BalanceGeneralDto | null>(null);
   readonly resultados = signal<EstadoDeResultadosDto | null>(null);
   readonly flujos = signal<FlujosDeEfectivoDto | null>(null);
@@ -97,8 +102,10 @@ export class MiNegocioComponent implements OnInit {
       this.mes = mes;
     }
     const vista = q.get('vista');
-    if (vista === 'resultados' || vista === 'flujos' || vista === 'capital' || vista === 'actividades' || vista === 'notas' || vista === 'proveedores' || vista === 'precios' || vista === 'clientes' || vista === 'bancos' || vista === 'inventarios' || vista === 'rentas') {
-      this.pestana.set(vista);
+    const posibles = this.modo === 'negocio' ? DEL_NEGOCIO : DE_LOS_ESTADOS;
+    const pedida = posibles.find(p => p.clave === vista);
+    if (pedida) {
+      this.pestana.set(pedida.clave);
     }
     this.perfiles.clientes().subscribe({
       next: lista => {
@@ -115,7 +122,31 @@ export class MiNegocioComponent implements OnInit {
   elegir(id: string): void {
     this.clienteId.set(id);
     void this.router.navigate([], { queryParams: { cliente: id }, queryParamsHandling: 'merge', replaceUrl: true });
-    this.cargar();
+    if (this.modo === 'negocio') {
+      this.cargar();
+      return;
+    }
+    // Primero si es lucrativa o no: de eso depende qué estados se enseñan.
+    this.tipo.set(null);
+    this.api.tipoDeEntidad(id).subscribe({
+      next: t => {
+        this.tipo.set(t);
+        if (!this.pestanas().some(p => p.clave === this.pestana())) {
+          this.pestana.set('balance');
+          void this.router.navigate([], { queryParams: { vista: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        }
+        this.cargar();
+      },
+      error: () => {
+        this.tipo.set({ esNoLucrativa: false, porque: '' });
+        this.cargar();
+      },
+    });
+  }
+
+  /** El nombre de una pestaña, para las migas. */
+  etiquetaDe(p: Pestana): string {
+    return [...DE_LOS_ESTADOS, ...DEL_NEGOCIO].find(x => x.clave === p)?.etiqueta ?? '';
   }
 
   cambiarMes(): void {
@@ -143,7 +174,9 @@ export class MiNegocioComponent implements OnInit {
       this.error.set(mensajeDeError(e, 'No se pudo cargar la información.'));
       listo();
     };
-    if (this.pestana() === 'balance') {
+    if (this.pestana() === 'platica') {
+      listo();
+    } else if (this.pestana() === 'balance') {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });
     } else if (this.pestana() === 'notas') {
       this.api.notas(id, this.anio, this.mes).subscribe({ next: n => { this.notas.set(n); listo(); }, error: fallo });
