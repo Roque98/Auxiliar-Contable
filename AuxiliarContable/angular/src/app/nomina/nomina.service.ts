@@ -127,6 +127,7 @@ export interface MovimientoAfiliatorioDto {
 
 export interface NominaDelClienteDto {
   puedeEditar: boolean;
+  delDespacho: boolean;
   faltaEnElPerfil: string[];
   trabajadores: TrabajadorDto[];
   periodos: PeriodoDeNominaDto[];

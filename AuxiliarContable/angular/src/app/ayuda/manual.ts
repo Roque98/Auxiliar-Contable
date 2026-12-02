@@ -260,6 +260,18 @@ export const SECCIONES: Seccion[] = [
         nota: 'Todo sale de las pólizas que genera el despacho: si falta un mes o los saldos de apertura, te lo avisa. La lista 69-B es la que publica el SAT y se revisa cada día.',
       },
       {
+        titulo: 'Nómina',
+        icono: 'bi-person-badge',
+        ruta: '/nomina',
+        pasos: [
+          'En el menú, «Nómina» (va después de Estados financieros). Ves a tus trabajadores activos y dados de baja, con su salario diario y su alta en el IMSS.',
+          'Abajo, cada periodo del año (semana, quincena o mes): toca uno para ver las incidencias, el cálculo de cada trabajador (ISR con subsidio, cuotas del IMSS, INFONAVIT, el neto) y descargar sus recibos.',
+          'También ves los avisos al IMSS (altas, cambios de salario y bajas) y si ya se presentaron, y la suma de las cuotas del mes para cotejar con lo que pagas.',
+          'Las faltas, horas extra o incapacidades del periodo mándaselas al despacho por el asistente o súbelas en «Mi información»: el despacho las captura y calcula.',
+        ],
+        nota: 'Tú consultas; capturar, calcular y presentar al IMSS lo hace el despacho.',
+      },
+      {
         titulo: 'Mesa de trabajo',
         icono: 'bi-stars',
         ruta: '/mesa',

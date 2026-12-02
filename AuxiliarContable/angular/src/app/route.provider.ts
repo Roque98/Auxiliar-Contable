@@ -40,6 +40,7 @@ export const ORDEN_DEL_CLIENTE = [
   '::Menu:MiInformacion',
   '::Menu:Impuestos',
   '::Menu:EstadosFinancieros',
+  '::Menu:Nomina',
   '::Menu:Carpeta',
   '::Menu:Concentrado',
   '::Menu:PerfilFiscal',
@@ -88,6 +89,7 @@ function configureRoutes() {
     routes.patch('::Menu:MiNegocio', { invisible: anonimo });
     routes.patch('::Menu:EstadosFinancieros', { invisible: anonimo });
     routes.patch('::Menu:Carpeta', { invisible: anonimo });
+    routes.patch('::Menu:Nomina', { invisible: anonimo });
     routes.patch('::Menu:Impuestos', { invisible: anonimo });
     routes.patch('::Menu:Leyes', { invisible: anonimo });
     routes.patch('::Menu:MisLeyes', { invisible: anonimo });
@@ -274,14 +276,14 @@ function configureRoutes() {
       requiredPolicy: 'AuxiliarContable.Organizaciones',
     },
 
-    // Nómina del despacho: trabajadores y periodos de cada cliente. Solo el equipo.
+    // Nómina: el despacho la captura y calcula; el cliente la consulta (pedido del 2-dic-2026).
     {
       path: '/nomina',
       name: '::Menu:Nomina',
       iconClass: 'bi bi-person-badge',
       order: 1.46,
       layout: eLayoutType.application,
-      requiredPolicy: 'AuxiliarContable.Organizaciones',
+      invisible: true,
     },
 
     // Análisis normativo del despacho: núcleo fiscal + leyes que activa el perfil del cliente. Solo el equipo.

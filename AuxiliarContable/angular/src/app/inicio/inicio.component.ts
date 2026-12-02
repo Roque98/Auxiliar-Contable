@@ -77,6 +77,7 @@ export class InicioComponent implements OnInit {
       { icono: 'bi-folder2-open', titulo: 'Mi información', texto: 'Sube tus facturas, estados de cuenta y tickets, y amárralos por operación.', ruta: '/mi-informacion', params: deCliente },
       { icono: 'bi-cash-coin', titulo: 'Impuestos por pagar', texto: 'Cada impuesto del mes con su cálculo, hasta la factura.', ruta: '/impuestos', params: deCliente },
       { icono: 'bi-diagram-3', titulo: 'Estados financieros', texto: 'Tu situación financiera y resultados, con sus notas.', ruta: '/estados-financieros', params: deCliente },
+      { icono: 'bi-person-badge', titulo: 'Nómina', texto: 'Tus trabajadores, cada periodo y sus recibos.', ruta: '/nomina', params: deCliente },
       { icono: 'bi-folder2-open', titulo: 'Carpeta del mes', texto: 'Tu carpeta registrador para imprimir.', ruta: '/carpeta', params: deCliente },
       { icono: 'bi-clipboard-data', titulo: 'Vistazo rápido', texto: 'Lo que tienes y lo que debes, resumido.', ruta: '/concentrado', params: deCliente },
       { icono: 'bi-person-lines-fill', titulo: 'Perfil fiscal', texto: 'Sube tu constancia y revisa tus datos.', ruta: '/perfil-fiscal', params: deCliente },
