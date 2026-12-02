@@ -40,6 +40,7 @@ export const ORDEN_DEL_CLIENTE = [
   '::Menu:MiInformacion',
   '::Menu:Impuestos',
   '::Menu:EstadosFinancieros',
+  '::Menu:Carpeta',
   '::Menu:Concentrado',
   '::Menu:PerfilFiscal',
   '::Menu:Credenciales',
@@ -47,8 +48,7 @@ export const ORDEN_DEL_CLIENTE = [
   '::Menu:Leyes',
   '::Menu:Sentencias',
   '::Menu:Ayuda',
-  // No están en la lista del usuario: van al final, en espera de que diga dónde
-  '::Menu:Carpeta',
+  // No está en la lista del usuario: va al final, en espera de que diga dónde
   '::Menu:Conciliacion',
 ];
 
