@@ -73,6 +73,7 @@ export class LoQueCuentaService {
   }
 
   quitar(organizacionId: string, id: string): Observable<void> {
-    return this.rest.request<void, void>({ method: 'POST', url: `${this.base}/quitar/${organizacionId}`, params: { id } }, this.api);
+    // ABP: un parámetro llamado «id» va en la ruta antes del nombre del método.
+    return this.rest.request<void, void>({ method: 'POST', url: `${this.base}/${id}/quitar/${organizacionId}` }, this.api);
   }
 }
