@@ -178,6 +178,43 @@ public class AsistenteIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task El_proveedor_que_cuenta_se_encuentra_en_sus_facturas_aunque_el_nombre_no_sea_exacto()
+    {
+        var renglones = GetRequiredService<IRepository<Proveedores.RenglonDeCfdi, Guid>>();
+        async Task FacturaAsync(string emisorRfc, string emisorNombre, decimal importe)
+        {
+            var c = new Proveedores.RenglonesDelCfdi.Cabecera(Guid.NewGuid().ToString(), new DateOnly(2026, 11, 3), "I", emisorRfc, emisorNombre,
+                "PLU010101AB1", "MXN", 1);
+            await WithUnitOfWorkAsync(() => renglones.InsertAsync(new Proveedores.RenglonDeCfdi(Guid.NewGuid(), _cliente, Guid.NewGuid(), c,
+                new Proveedores.RenglonesDelCfdi.Concepto("10171701", "H87", "Pieza", "Flor", 1, importe, importe, 0)), autoSave: true));
+        }
+
+        await FacturaAsync("ALC010101AB1", "LOS ALCATRACES SA DE CV", 1000);
+        await FacturaAsync("ALC010101AB1", "LOS ALCATRACES SA DE CV", 500);
+        await FacturaAsync("HDC010101AB1", "HARINERA DEL CENTRO SA DE CV", 800);
+        await FacturaAsync("HLE010101AB1", "HARINERA LA ESPIGA SA DE CV", 300);
+
+        var cosas = GetRequiredService<MiNegocio.ILoQueCuentaAppService>();
+        var alcatraces = await ComoAsync(Usuario, () => cosas.GuardarAsync(_cliente, new MiNegocio.GuardarCosaQueCuentaDto
+            { Tema = "proveedores", Titulo = "Alcatrases", Texto = "Flores para el local." }));
+        alcatraces.Identificado.ShouldNotBeNull();
+        (alcatraces.Identificado.Rfc, alcatraces.Identificado.Facturas, alcatraces.Identificado.Total).ShouldBe(("ALC010101AB1", 2, 1500m));
+        alcatraces.Candidatos.ShouldBeEmpty();
+
+        // Dos harineras: no se adivina, se pregunta; al darle el RFC queda identificado
+        var harinera = await ComoAsync(Usuario, () => cosas.GuardarAsync(_cliente, new MiNegocio.GuardarCosaQueCuentaDto { Tema = "proveedores", Titulo = "Harinera" }));
+        harinera.Identificado.ShouldBeNull();
+        harinera.Candidatos.Select(c => c.Rfc).ShouldBe(["HDC010101AB1", "HLE010101AB1"], ignoreOrder: true);
+        var elegida = await ComoAsync(Usuario, () => cosas.GuardarAsync(_cliente, new MiNegocio.GuardarCosaQueCuentaDto { Id = harinera.Id, Titulo = "Harinera", Rfc = "HLE010101AB1" }));
+        elegida.Identificado!.Nombre.ShouldBe("HARINERA LA ESPIGA SA DE CV");
+
+        // El asistente sabe de quién se trata
+        _modelo.Contestar("Va.");
+        await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("¿Cuánto le compré a Alcatraces?")));
+        _modelo.Solicitudes.Single().Instrucciones.ShouldContain("Alcatrases (en sus facturas: LOS ALCATRACES SA DE CV, RFC ALC010101AB1, 2 factura(s))");
+    }
+
+    [Fact]
     public async Task El_asistente_anota_en_mi_negocio_lo_nuevo_y_si_dice_que_es_sin_fines_de_lucro_cambian_los_estados()
     {
         var acerca = GetRequiredService<MiNegocio.IAcercaDelNegocioAppService>();

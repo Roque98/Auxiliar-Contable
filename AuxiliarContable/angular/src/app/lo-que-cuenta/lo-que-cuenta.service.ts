@@ -16,6 +16,25 @@ export interface CosaQueCuentaDto {
   clasificacion?: string | null;
   cuenta?: string | null;
   actualizadoUtc: string;
+  /** «emisor» (le factura al cliente), «receptor» o null. */
+  lado?: string | null;
+  identificado?: TerceroDeLasFacturasDto | null;
+  candidatos: TerceroDeLasFacturasDto[];
+}
+
+export interface TerceroDeLasFacturasDto {
+  rfc: string;
+  nombre: string;
+  parecido: number;
+  facturas: number;
+  total: number;
+}
+
+export interface ConstanciaLeidaDto {
+  rfc: string;
+  nombre: string;
+  regimen?: string | null;
+  codigoPostal?: string | null;
 }
 
 export interface LoQueCuentaDto {
@@ -70,6 +89,14 @@ export class LoQueCuentaService {
   guardar(organizacionId: string, cosa: GuardarCosaDto): Observable<CosaQueCuentaDto> {
     return this.rest.request<GuardarCosaDto, CosaQueCuentaDto>(
       { method: 'POST', url: `${this.base}/guardar/${organizacionId}`, body: cosa }, this.api);
+  }
+
+  /** Lee la constancia de situación fiscal de un proveedor o cliente para prellenar; no se guarda. */
+  leerConstancia(organizacionId: string, archivo: File): Observable<ConstanciaLeidaDto> {
+    const datos = new FormData();
+    datos.append('archivo', archivo, archivo.name);
+    return this.rest.request<FormData, ConstanciaLeidaDto>(
+      { method: 'POST', url: `${this.base}/leer-constancia/${organizacionId}`, body: datos }, this.api);
   }
 
   quitar(organizacionId: string, id: string): Observable<void> {

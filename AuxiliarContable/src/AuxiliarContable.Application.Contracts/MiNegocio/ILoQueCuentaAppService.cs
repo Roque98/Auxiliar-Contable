@@ -23,6 +23,30 @@ public interface ILoQueCuentaAppService : IApplicationService
     Task<CosaQueCuentaDto> GuardarAsync(Guid organizacionId, GuardarCosaQueCuentaDto entrada);
 
     Task QuitarAsync(Guid organizacionId, Guid id);
+
+    /// <summary>Lee la constancia de situación fiscal de un proveedor o cliente para prellenar; el archivo no se guarda.</summary>
+    Task<ConstanciaLeidaDto> LeerConstanciaAsync(Guid organizacionId, Volo.Abp.Content.IRemoteStreamContent archivo);
+}
+
+public class ConstanciaLeidaDto
+{
+    public string Rfc { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public string? Regimen { get; set; }
+    public string? CodigoPostal { get; set; }
+}
+
+/// <summary>Con quién de sus facturas coincide lo que escribió el cliente.</summary>
+public class TerceroDeLasFacturasDto
+{
+    public string Rfc { get; set; } = "";
+    public string Nombre { get; set; } = "";
+
+    /// <summary>1 = el mismo nombre (o el RFC que dio).</summary>
+    public double Parecido { get; set; }
+
+    public int Facturas { get; set; }
+    public decimal Total { get; set; }
 }
 
 public class LoQueCuentaDto
@@ -53,6 +77,15 @@ public class CosaQueCuentaDto
     public string? Clasificacion { get; set; }
     public string? Cuenta { get; set; }
     public DateTime ActualizadoUtc { get; set; }
+
+    /// <summary>Lado de las facturas donde se busca: «emisor» (le facturan al cliente: proveedores…), «receptor» o null.</summary>
+    public string? Lado { get; set; }
+
+    /// <summary>De quién se trata en sus facturas: por su RFC o, sin RFC, el único muy parecido. Null si no se sabe.</summary>
+    public TerceroDeLasFacturasDto? Identificado { get; set; }
+
+    /// <summary>Sin RFC y sin uno claro: los que se parecen, para que el cliente diga cuál es.</summary>
+    public List<TerceroDeLasFacturasDto> Candidatos { get; set; } = [];
 }
 
 public class GuardarCosaQueCuentaDto

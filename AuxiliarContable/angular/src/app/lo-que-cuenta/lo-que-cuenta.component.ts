@@ -1,7 +1,8 @@
+import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
-import { CosaQueCuentaDto, GrupoDeTemasDto, LoQueCuentaDto, LoQueCuentaService, TemaDto } from './lo-que-cuenta.service';
+import { CosaQueCuentaDto, GrupoDeTemasDto, LoQueCuentaDto, LoQueCuentaService, TemaDto, TerceroDeLasFacturasDto } from './lo-que-cuenta.service';
 import { NUEVO, TEMAS_DE_PESTANA, filtrar, temaDe } from './temas';
 
 /** Lo que se está escribiendo: una cosa nueva de un tema o una que ya estaba. */
@@ -22,7 +23,7 @@ interface Borrador {
 @Component({
   selector: 'app-lo-que-cuenta',
   standalone: true,
-  imports: [FormsModule],
+  imports: [CurrencyPipe, FormsModule],
   templateUrl: './lo-que-cuenta.component.html',
   styleUrls: ['./lo-que-cuenta.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +41,9 @@ export class LoQueCuentaComponent {
   readonly eligiendo = signal(false);
   readonly busqueda = signal('');
   readonly guardando = signal(false);
+  readonly leyendo = signal(false);
+  /** Lo que se leyó de la constancia (régimen y C.P.), para enseñarlo al prellenar. */
+  readonly deLaConstancia = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly nuevo = NUEVO;
 
@@ -90,6 +94,7 @@ export class LoQueCuentaComponent {
   agregar(tema: TemaDto): void {
     this.eligiendo.set(false);
     this.busqueda.set('');
+    this.deLaConstancia.set(null);
     this.borrador.set({ id: null, tema, titulo: '', rfc: '', texto: '' });
   }
 
@@ -126,6 +131,41 @@ export class LoQueCuentaComponent {
       error: e => {
         this.guardando.set(false);
         this.error.set(mensajeDeError(e, 'No se pudo guardar.'));
+      },
+    });
+  }
+
+  /** «Sí, es él»: guarda el RFC del que se encontró en sus facturas. */
+  esEste(c: CosaQueCuentaDto, t: TerceroDeLasFacturasDto): void {
+    this.api.guardar(this.organizacionId(), { id: c.id, titulo: c.titulo, rfc: t.rfc, texto: c.texto }).subscribe({
+      next: () => this.cargar(this.organizacionId(), true),
+      error: e => this.error.set(mensajeDeError(e, 'No se pudo guardar.')),
+    });
+  }
+
+  /** Prellena nombre y RFC con la constancia de situación fiscal del proveedor (no se guarda el archivo). */
+  leerConstancia(evento: Event): void {
+    const entrada = evento.target as HTMLInputElement;
+    const archivo = entrada.files?.[0];
+    entrada.value = '';
+    const b = this.borrador();
+    if (!archivo || !b) {
+      return;
+    }
+    this.leyendo.set(true);
+    this.error.set(null);
+    this.api.leerConstancia(this.organizacionId(), archivo).subscribe({
+      next: d => {
+        this.leyendo.set(false);
+        const actual = this.borrador();
+        if (actual) {
+          this.borrador.set({ ...actual, titulo: d.nombre, rfc: d.rfc });
+        }
+        this.deLaConstancia.set([d.regimen, d.codigoPostal ? `C.P. ${d.codigoPostal}` : null].filter(Boolean).join(' · ') || null);
+      },
+      error: e => {
+        this.leyendo.set(false);
+        this.error.set(mensajeDeError(e, 'No pudimos leer la constancia.'));
       },
     });
   }
