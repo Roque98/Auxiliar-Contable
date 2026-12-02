@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -147,7 +147,7 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         var b = await ComoAsync(Usuario, () => _negocio.GetBalanceAsync(_cliente, Dia.Year, Dia.Month));
         (b.HayAnterior, b.ActivoAnterior, b.PasivoAnterior, b.CapitalAnterior).ShouldBe((true, (decimal?)50000m, (decimal?)0m, (decimal?)50000m));
         b.Anterior.ShouldStartWith("los saldos de apertura");
-        var c1 = b.Secciones.Single(s => s.Clave == "activo").Grupos.Single().Normas.Single(n => n.Clave == "C-1");
+        var c1 = b.Secciones.Single(s => s.Clave == "activo").Grupos.Single(g => g.Nombre == "Activo a corto plazo").Normas.Single(n => n.Clave == "C-1");
         (c1.Saldo, c1.SaldoAnterior).ShouldBe((67400m, (decimal?)50000m));
         var e = await ComoAsync(Usuario, () => _negocio.GetResultadosAsync(_cliente, Dia.Year, Dia.Month));
         e.HayAnterior.ShouldBeFalse();                          // no hay resultados del año anterior
@@ -205,10 +205,15 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         b.Secciones.Single(s => s.Clave == "capital").Rubros.ShouldContain(r => r.Clave == "resultado_del_ejercicio" && r.Saldo == 20000m);
 
         // El árbol por NIF: activo a corto plazo (B-6) -> C-1 efectivo, C-3 cuentas por cobrar (IVA acreditable), C-4 inventarios
-        var corto = b.Secciones.Single(s => s.Clave == "activo").Grupos.ShouldHaveSingleItem();
+        var corto = b.Secciones.Single(s => s.Clave == "activo").Grupos.Where(g => g.Total != 0).ShouldHaveSingleItem();
         corto.Nombre.ShouldBe("Activo a corto plazo");
-        corto.Normas.Select(n => (n.Clave, n.Saldo)).ShouldBe([("C-1", 67400m), ("C-3", 1600m), ("C-4", 10000m)]);
-        b.Secciones.Single(s => s.Clave == "pasivo").Grupos.Single().Normas.ShouldHaveSingleItem().Clave.ShouldBe("C-19");
+        corto.Normas.Where(n => n.Saldo != 0).Select(n => (n.Clave, n.Saldo)).ShouldBe([("C-1", 67400m), ("C-3", 1600m), ("C-4", 10000m)]);
+        b.Secciones.Single(s => s.Clave == "pasivo").Grupos.Single(g => g.Total != 0).Normas.Where(n => n.Saldo != 0).ShouldHaveSingleItem().Clave.ShouldBe("C-19");
+
+        // Aunque estén en cero, se ve toda la estructura: el activo a largo plazo con su C-6 y sus rubros
+        var largo = b.Secciones.Single(s => s.Clave == "activo").Grupos.Single(g => g.Nombre == "Activo a largo plazo");
+        largo.Normas.Single(n => n.Clave == "C-6").Rubros.ShouldContain(r => r.Clave == "156" && r.Saldo == 0 && r.Cuentas.Count == 0);
+        b.Secciones.Single(s => s.Clave == "activo").Total.ShouldBe(79000m);
         b.Secciones.Single(s => s.Clave == "capital").Grupos.SelectMany(g => g.Normas).ShouldContain(n => n.Clave == "C-11");
         b.Catalogo.ShouldBe("sat");                              // no subió catálogo propio
 

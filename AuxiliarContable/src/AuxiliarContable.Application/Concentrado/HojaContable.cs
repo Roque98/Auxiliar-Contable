@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -53,6 +53,10 @@ public class HojaContable : ITransientDependency
         List<string> Avisos);
 
     public static CuentaDelCatalogo? DelCatalogo(string codigo) => Catalogo.Value.GetValueOrDefault(codigo);
+
+    /// <summary>Las cuentas de primer nivel (rubros) del código agrupador, en orden.</summary>
+    public static IEnumerable<CuentaDelCatalogo> RubrosDelCatalogo() =>
+        Catalogo.Value.Values.Where(c => !c.Codigo.Contains('.')).OrderBy(c => c.Codigo, StringComparer.Ordinal);
 
     public async Task<RubrosContablesDto> RubrosAsync(Guid organizacionId, int anio, int mes, string seccion)
     {

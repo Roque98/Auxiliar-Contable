@@ -1,4 +1,4 @@
-/* La carpeta registrador: un objeto físico, así que lleva sus propios colores (cartón, palanca de metal, separadores),
+/* La carpeta registrador: un objeto físico, así que lleva sus propios colores (cartón y separadores),
    iguales en tema claro y oscuro. Primero el teléfono: la carpeta se escala al ancho. */
 :host {
   display: block;
@@ -6,7 +6,7 @@
   --cp-carton-oscuro: #1a2838;
   --cp-papel: #fbfaf6;
   --cp-tinta: #1f2a37;
-  --cp-metal: #b9c0c8;
+  --cp-marco: #9db7d9;
   --cp-estados: #1d4ed8;
   --cp-ingresos: #15803d;
   --cp-egresos: #b45309;
@@ -22,10 +22,11 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 .cp-acciones { display: flex; flex-wrap: wrap; gap: var(--ig-esp-2); margin: var(--ig-esp-4) 0 var(--ig-esp-2); }
 
 /* ---------------------------------------------------------------- la escena */
-.cp-escena { perspective: 1600px; display: flex; justify-content: center; padding: var(--ig-esp-3) var(--ig-esp-4); overflow: hidden; }
+.cp-escena { perspective: 1600px; display: flex; justify-content: center; padding: var(--ig-esp-3) var(--ig-esp-2); overflow: hidden; }
 
 .cp-registrador {
-  --alto: min(28rem, 120vw);
+  /* Cabe completa en el ancho del teléfono: ancho + lomo = 0.95 del alto */
+  --alto: min(28rem, calc((100vw - 4rem) / 0.95));
   --ancho: calc(var(--alto) * 0.78);          /* proporción de una carta con su cartón */
   --grosor: calc(var(--alto) * 0.17);         /* el lomo de 8 cm */
   position: relative;
@@ -36,8 +37,8 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
   transform: rotateY(-14deg);
   transition: transform 0.9s ease, width 0.9s ease, height 0.9s ease;
 }
-.cp-registrador.cp-grande { --alto: min(46rem, 150vw); }
-.cp-registrador.cp-abierta { transform: rotateY(0deg) translateX(calc(var(--ancho) * 0.22)); }
+.cp-registrador.cp-grande { --alto: min(46rem, calc((100vw - 4rem) / 0.95)); }
+.cp-registrador.cp-abierta { transform: rotateY(0deg); }
 
 /* El lomo con su etiqueta y el agujero */
 .cp-lomo {
@@ -61,17 +62,9 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
   position: absolute; left: var(--grosor); top: 0; width: var(--ancho); height: 100%;
   background: var(--cp-carton-oscuro); border-radius: 0 6px 6px 0;
 }
-.cp-mecanismo {
-  position: absolute; left: 6%; top: 8%; bottom: 8%; width: 12%;
-  display: flex; flex-direction: column; justify-content: space-around; align-items: center;
-  background: linear-gradient(90deg, #8f979f, var(--cp-metal) 50%, #8f979f); border-radius: 4px; z-index: 2;
-}
-.cp-argolla { width: 70%; aspect-ratio: 0.5; border: 4px solid #dfe3e7; border-radius: 40% / 25%; }
-.cp-palanca { width: 120%; height: 10%; background: linear-gradient(#e8ebee, #9aa2aa); border-radius: 4px; transform: rotate(-12deg);
-  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.4); }
 .cp-hoja {
-  position: absolute; left: 12%; right: 7%; top: 4%; bottom: 4%;
-  background: var(--cp-papel); color: var(--cp-tinta); border-radius: 2px; padding: 8% 8% 6% 16%;
+  position: absolute; left: 4%; right: 7%; top: 4%; bottom: 4%;
+  background: var(--cp-papel); color: var(--cp-tinta); border-radius: 2px; padding: 8% 8% 6% 9%;
   box-shadow: 2px 2px 0 #e8e5dc, 4px 4px 0 #e2ded3, 6px 6px 0 #dbd6ca, 0 8px 16px rgba(0, 0, 0, 0.35);  /* el grosor de las hojas */
   display: flex; flex-direction: column; gap: 6%; overflow: hidden;
 }
@@ -92,7 +85,7 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 .cp-pestana:not(:disabled):hover, .cp-pestana-activa { transform: translateX(4px); }
 .cp-pestana:focus-visible { outline: 3px solid var(--ig-acento, #4c8bf5); outline-offset: 2px; }
 
-/* La hoja del PDF y la que gira sobre las argollas (lado izquierdo) */
+/* La hoja del PDF y la que gira sobre las argollas (lado izquierdo, como un libro) */
 .cp-hoja-pdf { padding: 0; align-items: center; justify-content: center; perspective: 1400px; touch-action: pan-y; cursor: grab; outline: none; }
 .cp-hoja-pdf:focus-visible { box-shadow: 0 0 0 3px var(--ig-acento, #4c8bf5); }
 .cp-lienzo { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
@@ -110,10 +103,11 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 .cp-tapa {
   position: absolute; left: var(--grosor); top: 0; width: var(--ancho); height: 100%;
   padding: 0; border: 0; background: none; cursor: pointer;
-  transform-origin: left center; transform-style: preserve-3d; transition: transform 0.9s ease;
-  transform: translateZ(4px);                 /* cerrada va delante de la palanca y las hojas */
+  transform-origin: left center; transform-style: preserve-3d; transition: transform 0.9s ease, opacity 0.3s ease 0.6s;
+  transform: translateZ(4px);                 /* cerrada va delante de las hojas */
 }
-.cp-abierta .cp-tapa { transform: translateZ(4px) rotateY(-165deg); }
+/* Abierta, la tapa gira y se quita: así la carpeta cabe en el teléfono sin salirse por la izquierda */
+.cp-abierta .cp-tapa { transform: translateZ(4px) rotateY(-165deg); opacity: 0; pointer-events: none; }
 .cp-tapa-frente, .cp-tapa-dentro {
   position: absolute; inset: 0; border-radius: 0 6px 6px 0; backface-visibility: hidden;
 }
@@ -128,7 +122,7 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 }
 .cp-tapa-dentro { background: var(--cp-carton-oscuro); transform: rotateY(180deg); }
 .cp-ventana {
-  width: 64%; padding: 8% 6%; background: var(--cp-papel); color: var(--cp-tinta); border: 3px solid var(--cp-metal);
+  width: 64%; padding: 8% 6%; background: var(--cp-papel); color: var(--cp-tinta); border: 3px solid var(--cp-marco);
   border-radius: 3px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
 }
 .cp-ventana small { font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; }

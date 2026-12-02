@@ -236,9 +236,17 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     private async Task EncuadrarEnNifAsync(Guid organizacionId, BalanceGeneralDto dto)
     {
         var claves = new HashSet<string>(StringComparer.Ordinal) { "A", "B-6" };
+        dto.PorActividad = await PorActividadAsync(organizacionId);
+        var noLucrativa = dto.PorActividad.Contains("B-16");
         foreach (var s in dto.Secciones)
         {
-            foreach (var g in s.Rubros.GroupBy(r => r.Grupo.Length > 0 ? r.Grupo : s.Nombre))
+            // Lo que tiene saldo y, en cero, el resto de los rubros del código agrupador de la sección: así se ve toda la
+            // estructura por NIF aunque todavía no haya información (solo en el árbol; los totales no cambian).
+            var digito = s.Clave switch { "activo" => '1', "pasivo" => '2', _ => '3' };
+            var enCero = RubrosDelCatalogo(digito, noLucrativa).Where(c => s.Rubros.All(r => r.Clave != c.Codigo))
+                .Select(c => new RubroContableDto { Clave = c.Codigo, Nombre = c.Nombre, Grupo = c.Seccion, Nif = c.Nif });
+            var todos = s.Rubros.Concat(enCero).OrderBy(r => r.Virtual).ThenBy(r => r.Virtual ? "" : r.Clave, StringComparer.Ordinal);
+            foreach (var g in todos.GroupBy(r => r.Grupo.Length > 0 ? r.Grupo : s.Nombre))
             {
                 s.Grupos.Add(new GrupoDelBalanceDto
                 {
@@ -248,12 +256,19 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             }
         }
 
-        dto.PorActividad = await PorActividadAsync(organizacionId);
         claves.UnionWith(dto.PorActividad);
         dto.Fichas = Fichas(claves);
         (dto.Catalogo, dto.CatalogoArchivo) = await CatalogoPropioAsync(organizacionId,
             dto.Secciones.SelectMany(s => s.Rubros).SelectMany(r => r.Cuentas).ToList(), dto.Avisos, "del balance");
     }
+
+    /// <summary>
+    /// Los rubros (primer nivel) del código agrupador de una sección. Sin los resultados del capital (304 y 305: ya
+    /// van como renglones propios) y, según la entidad, sin el patrimonio (302) o sin capital social y reserva legal.
+    /// </summary>
+    private static IEnumerable<HojaContable.CuentaDelCatalogo> RubrosDelCatalogo(char digito, bool noLucrativa) =>
+        HojaContable.RubrosDelCatalogo().Where(c => c.Codigo[0] == digito && c.Codigo is not ("304" or "305")
+            && (noLucrativa ? c.Codigo is not ("301" or "303") : c.Codigo != "302"));
 
     /// <summary>Agrupa los rubros por su NIF principal (serie C si la hay) con las que también aplican; junta las claves usadas.</summary>
     private static List<NormaDelBalanceDto> PorNorma(IEnumerable<RubroContableDto> rubros, ISet<string> claves, Func<RubroContableDto, string> nifDe)
