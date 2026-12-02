@@ -177,11 +177,11 @@ export const APP_ROUTES: Routes = [
     canActivate: [authGuard],
   },
   {
-    // Solo el equipo: todos los clientes de un vistazo (y las métricas, solo el Owner).
+    // Solo el despacho (Owner): todos los clientes de un vistazo y sus métricas. El auxiliar no (2-dic-2026).
     path: 'cartera',
     loadComponent: () => import('./cartera/cartera.component').then(c => c.CarteraComponent),
     canActivate: [authGuard, permissionGuard],
-    data: { requiredPolicy: 'AuxiliarContable.Organizaciones' },
+    data: { requiredPolicy: 'AuxiliarContable.Organizaciones && AbpIdentity.Roles' },
   },
   {
     // Solo el equipo: qué municipios cubrimos con sus reglamentos y qué clientes quedan fuera (solo federal y estatal).

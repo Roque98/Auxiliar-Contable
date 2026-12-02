@@ -21,6 +21,7 @@ import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-
 import { Bloque, bloquesDeRespuesta } from './formato';
 import { TIPOS_PARA_ADJUNTAR, TipoParaAdjuntar, clienteMencionado, pidioUnaLey, tipoAlMandar, tipoProbable } from './adjuntos';
 import { ArchivoDelAsistenteDto, AsistenteService, CARTERA, ConversacionDto, MAX_TEXTO, MensajeDto, RolDelMensaje } from './asistente.service';
+import { POLITICA_DEL_DESPACHO } from '../route.provider';
 
 /** Una idea para empezar: el texto que se manda y el icono de la tarjeta. */
 interface Sugerencia {
@@ -127,6 +128,8 @@ export class AsistenteComponent implements OnInit {
   readonly arrastrando = signal(false);
   readonly frase = signal(FRASES_DE_ESPERA[0]);
   readonly esEquipo = signal(false);
+  /** La cartera solo la ve el despacho (Owner); al auxiliar el atajo lo lleva a la mesa. */
+  readonly esDespacho = this.permisos.getGrantedPolicy(POLITICA_DEL_DESPACHO);
   readonly nombre = signal('');
   texto = '';
 

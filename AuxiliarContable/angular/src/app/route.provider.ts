@@ -53,6 +53,38 @@ export const ORDEN_DEL_CLIENTE = [
   '::Menu:Conciliacion',
 ];
 
+/**
+ * El orden del menú del despacho y del auxiliar (pedido del 2-dic-2026). «Inicio» va primero
+ * por su propio `order`. «Cartera» solo la ve el despacho (Owner): al auxiliar se le oculta.
+ */
+export const ORDEN_DEL_EQUIPO = [
+  '::Menu:Cartera',
+  '::Menu:Asistente',
+  '::Menu:Mesa',
+  '::Menu:ConciliacionMensual',
+  '::Menu:Conciliacion',
+  '::Menu:MiNegocio',
+  '::Menu:MiInformacion',
+  '::Menu:Impuestos',
+  '::Menu:EstadosFinancieros',
+  '::Menu:Nomina',
+  '::Menu:Carpeta',
+  '::Menu:Concentrado',
+  '::Menu:PerfilFiscal',
+  '::Menu:Credenciales',
+  '::Menu:MisLeyes',
+  '::Menu:Leyes',
+  '::Menu:Sentencias',
+  '::Menu:Ayuda',
+  // No están en la lista del usuario: van al final, en espera de que diga dónde
+  '::Menu:LeyesPorActualizar',
+  '::Menu:CoberturaMunicipal',
+  '::Menu:Normativa',
+];
+
+/** Quién es «el despacho» (Owner o Developer): los únicos con permiso de roles. El auxiliar es Administrador. */
+export const POLITICA_DEL_DESPACHO = 'AuxiliarContable.Organizaciones && AbpIdentity.Roles';
+
 export const APP_ROUTE_PROVIDER = [
   provideAppInitializer(() => {
     configureRoutes();
@@ -118,6 +150,8 @@ function configureRoutes() {
     // El orden del menú del cliente (pedido del 2-dic-2026); el del equipo del despacho se queda como está.
     if (!anonimo && !permisos.getGrantedPolicy('AuxiliarContable.Organizaciones')) {
       ORDEN_DEL_CLIENTE.forEach((nombre, i) => routes.patch(nombre, { order: 1 + (i + 1) / 100 }));
+    } else if (!anonimo) {
+      ORDEN_DEL_EQUIPO.forEach((nombre, i) => routes.patch(nombre, { order: 1 + (i + 1) / 100 }));
     }
 
     routes.patch('::Menu:MiOrganizacion', { invisible: true });
@@ -246,14 +280,14 @@ function configureRoutes() {
       invisible: true,
     },
 
-    // La cartera del despacho: solo el equipo (lleva permiso, ABP la oculta a los clientes).
+    // La cartera: solo el despacho (Owner); ni el auxiliar ni los clientes (pedido del 2-dic-2026).
     {
       path: '/cartera',
       name: '::Menu:Cartera',
       iconClass: 'bi bi-grid-3x3-gap',
       order: 1.4,
       layout: eLayoutType.application,
-      requiredPolicy: 'AuxiliarContable.Organizaciones',
+      requiredPolicy: POLITICA_DEL_DESPACHO,
     },
 
     // Qué municipios cubre la biblioteca de reglamentos y qué clientes quedan fuera: solo el equipo.

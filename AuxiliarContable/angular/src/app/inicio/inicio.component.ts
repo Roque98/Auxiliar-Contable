@@ -5,6 +5,7 @@ import { CarteraService, SemaforoDeCliente } from '../cartera/cartera.service';
 import { DocumentosService, MESES } from '../documentos/documentos.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { chatEncendido } from '../shared/chat';
+import { POLITICA_DEL_DESPACHO } from '../route.provider';
 
 interface Cifra {
   icono: string;
@@ -47,6 +48,8 @@ export class InicioComponent implements OnInit {
   private readonly chat = chatEncendido();
 
   readonly esEquipo = this.permisos.getGrantedPolicy('AuxiliarContable.Organizaciones');
+  /** El despacho (Owner); el auxiliar es del equipo pero no ve la cartera. */
+  readonly esDespacho = this.permisos.getGrantedPolicy(POLITICA_DEL_DESPACHO);
   readonly saludo: string;
   readonly cifras = signal<Cifra[]>([]);
   readonly cliente = signal<ClienteVisibleDto | null>(null);
@@ -58,16 +61,29 @@ export class InicioComponent implements OnInit {
       ? [{ icono: 'bi-stars', titulo: 'Asistente', texto: 'Pregúntale lo que sea de tu contabilidad e impuestos.', ruta: '/asistente', params: deCliente }]
       : [];
     if (this.esEquipo) {
+      // En el orden del menú del despacho y del auxiliar (2-dic-2026); la cartera, solo el despacho.
+      const cartera: Atajo[] = this.esDespacho
+        ? [{ icono: 'bi-grid-3x3-gap', titulo: 'Cartera', texto: 'Todos los clientes del mes con su semáforo.', ruta: '/cartera' }]
+        : [];
       return [
+        ...cartera,
         ...asistente,
         { icono: 'bi-stars', titulo: 'Mesa de trabajo', texto: 'El mes de cada cliente: pólizas, impuestos, DIOT y su respaldo.', ruta: '/mesa' },
-        { icono: 'bi-clipboard-data', titulo: 'Vistazo rápido', texto: 'Lo que tiene y lo que debe cada cliente, resumido.', ruta: '/concentrado' },
-        { icono: 'bi-grid-3x3-gap', titulo: 'Cartera', texto: 'Todos los clientes del mes con su semáforo.', ruta: '/cartera' },
+        { icono: 'bi-calendar2-check', titulo: 'Conciliación mensual', texto: 'Carga el mes completo del cliente y concilia.', ruta: '/conciliacion-mensual' },
         { icono: 'bi-arrow-left-right', titulo: 'Cierre del mes', texto: 'Conciliar, aclarar lo que no tiene factura y cerrar.', ruta: '/conciliacion' },
+        { icono: 'bi-shop', titulo: 'Mi negocio', texto: 'Lo que cada cliente contó de su negocio, proveedores y clientes.', ruta: '/mi-negocio' },
         { icono: 'bi-folder2-open', titulo: 'Mi información', texto: 'Facturas, dinero y control interno de cada cliente, amarrados por operación.', ruta: '/mi-informacion' },
+        { icono: 'bi-cash-coin', titulo: 'Impuestos por pagar', texto: 'Cada impuesto del mes con su cálculo, hasta la factura.', ruta: '/impuestos' },
+        { icono: 'bi-diagram-3', titulo: 'Estados financieros', texto: 'Situación financiera y resultados de cada cliente, con sus notas.', ruta: '/estados-financieros' },
+        { icono: 'bi-person-badge', titulo: 'Nómina', texto: 'Trabajadores, periodos, IDSE y SUA de cada cliente.', ruta: '/nomina' },
+        { icono: 'bi-folder2-open', titulo: 'Carpeta del mes', texto: 'La carpeta registrador del cliente para imprimir.', ruta: '/carpeta' },
+        { icono: 'bi-clipboard-data', titulo: 'Vistazo rápido', texto: 'Lo que tiene y lo que debe cada cliente, resumido.', ruta: '/concentrado' },
         { icono: 'bi-person-lines-fill', titulo: 'Perfil fiscal', texto: 'RFC, régimen y datos de cada cliente.', ruta: '/perfil-fiscal' },
+        { icono: 'bi-shield-lock', titulo: 'Contraseñas', texto: 'e.firma, sellos y CIEC de cada cliente, con tu NIP.', ruta: '/credenciales' },
+        { icono: 'bi-journal-arrow-up', titulo: 'Subir ley municipal', texto: 'Las leyes estatales y municipales de cada cliente.', ruta: '/mis-leyes' },
         leyes,
         { icono: 'bi-bank', titulo: 'Sentencias', texto: 'Cómo resuelven el TFJA y la SCJN, y qué hacer.', ruta: '/sentencias' },
+        { icono: 'bi-question-circle', titulo: 'Ayuda', texto: 'Cómo se usa cada pantalla.', ruta: '/ayuda' },
       ];
     }
     // En el orden del menú del cliente
@@ -117,13 +133,15 @@ export class InicioComponent implements OnInit {
     const ahora = new Date();
     this.cartera.clientes(ahora.getFullYear(), ahora.getMonth() + 1).subscribe({
       next: lista => {
+        // Las cifras llevan a la cartera (despacho) o a la mesa de trabajo (auxiliar).
+        const ruta = this.esDespacho ? '/cartera' : '/mesa';
         const cuantos = (s: SemaforoDeCliente) => lista.filter(c => c.semaforo === s).length;
         const urgentes = cuantos(SemaforoDeCliente.Urgente);
         const atencion = cuantos(SemaforoDeCliente.Atencion);
         this.cifras.set([
-          { icono: 'bi-exclamation-octagon', cifra: `${urgentes}`, etiqueta: urgentes === 1 ? 'cliente urgente' : 'clientes urgentes', tono: urgentes ? 'urgente' : 'bien', ruta: '/cartera' },
-          { icono: 'bi-hourglass-split', cifra: `${atencion}`, etiqueta: 'requieren atención', tono: atencion ? 'atencion' : 'bien', ruta: '/cartera' },
-          { icono: 'bi-check2-circle', cifra: `${cuantos(SemaforoDeCliente.AlDia)}`, etiqueta: `al día en ${MESES[ahora.getMonth()]}`, tono: 'bien', ruta: '/cartera' },
+          { icono: 'bi-exclamation-octagon', cifra: `${urgentes}`, etiqueta: urgentes === 1 ? 'cliente urgente' : 'clientes urgentes', tono: urgentes ? 'urgente' : 'bien', ruta },
+          { icono: 'bi-hourglass-split', cifra: `${atencion}`, etiqueta: 'requieren atención', tono: atencion ? 'atencion' : 'bien', ruta },
+          { icono: 'bi-check2-circle', cifra: `${cuantos(SemaforoDeCliente.AlDia)}`, etiqueta: `al día en ${MESES[ahora.getMonth()]}`, tono: 'bien', ruta },
         ]);
       },
       error: () => undefined,

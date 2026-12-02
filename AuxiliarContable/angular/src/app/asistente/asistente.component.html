@@ -41,9 +41,15 @@
     <div class="as-barra-acciones">
       @if (cliente(); as c) {
         @if (esCartera()) {
-          <a class="as-icono" [routerLink]="['/cartera']" title="Ver cartera" aria-label="Ver cartera">
-            <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
-          </a>
+          @if (esDespacho) {
+            <a class="as-icono" [routerLink]="['/cartera']" title="Ver cartera" aria-label="Ver cartera">
+              <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
+            </a>
+          } @else {
+            <a class="as-icono" [routerLink]="['/mesa']" title="Mesa de trabajo" aria-label="Mesa de trabajo">
+              <i class="bi bi-stars" aria-hidden="true"></i>
+            </a>
+          }
         } @else {
           <a class="as-icono" [routerLink]="['/mi-informacion']" [queryParams]="{ cliente: c.id }" title="Ver documentos" aria-label="Ver documentos">
             <i class="bi bi-folder2-open" aria-hidden="true"></i>
