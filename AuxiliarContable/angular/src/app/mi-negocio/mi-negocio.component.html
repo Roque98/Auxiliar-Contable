@@ -106,7 +106,7 @@
             <h3 class="mn-subtitulo-chico mn-grupo">{{ g.nombre }} <span class="ig-cifra">{{ g.total | currency: 'MXN' : 'symbol-narrow' }}</span></h3>
             <ul class="mn-tarjetas">
               @for (x of g.normas; track x.clave) {
-                <li><button type="button" class="mn-tarjeta-app" (click)="abrirNorma(x, g.nombre)">
+                <li><button type="button" class="mn-tarjeta-app" [class.mn-en-cero]="!x.saldo && !x.saldoAnterior" (click)="abrirNorma(x, g.nombre)">
                   <span class="mn-tarjeta-texto">
                     @if (x.clave !== 'otras') { <span class="mn-chip-nif">NIF {{ x.clave }}</span> }
                     <strong>{{ x.nombre }}</strong>
@@ -146,7 +146,12 @@
           <ul class="mn-tarjetas">
             @for (r of n.norma.rubros; track r.clave) {
               <li>
-                @if (r.virtual) {
+                @if (!r.virtual && !r.cuentas.length && !r.saldo && !r.saldoAnterior) {
+                  <div class="mn-tarjeta-app mn-tarjeta-fija mn-en-cero">
+                    <span class="mn-tarjeta-texto"><strong>{{ r.nombre }}</strong><small>{{ r.clave }} · sin movimientos todavía</small></span>
+                    <span class="mn-tarjeta-cifra"><span class="ig-cifra">{{ 0 | currency: 'MXN' : 'symbol-narrow' }}</span></span>
+                  </div>
+                } @else if (r.virtual) {
                   <div class="mn-tarjeta-app mn-tarjeta-fija">
                     <span class="mn-tarjeta-texto"><strong>{{ r.nombre }}</strong><small>NIF {{ r.nif }}</small></span>
                     <span class="mn-tarjeta-cifra"><span class="ig-cifra">{{ r.saldo | currency: 'MXN' : 'symbol-narrow' }}</span></span>
