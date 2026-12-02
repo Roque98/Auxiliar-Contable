@@ -125,6 +125,59 @@ public class AsistenteIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Lo_que_cuenta_por_tema_se_guarda_lo_nuevo_se_revisa_y_el_asistente_lo_lee()
+    {
+        var cosas = GetRequiredService<MiNegocio.ILoQueCuentaAppService>();
+        var proveedor = await ComoAsync(Usuario, () => cosas.GuardarAsync(_cliente, new MiNegocio.GuardarCosaQueCuentaDto
+        {
+            Tema = "proveedores", Titulo = "Harinera del Centro", Rfc = "hce010101ab1", Texto = "Le compramos harina cada semana, a 15 días.",
+        }));
+        (proveedor.NombreDelTema, proveedor.Rfc, proveedor.EstadoDeRevision).ShouldBe(("Proveedores", "HCE010101AB1", "no_aplica"));
+
+        // Sin números de cuenta ni CLABE; temas que no existen, no; lo ajeno no existe; el lector no cambia nada
+        await Should.ThrowAsync<UserFriendlyException>(() => ComoAsync(Usuario, () => cosas.GuardarAsync(_cliente,
+            new MiNegocio.GuardarCosaQueCuentaDto { Tema = "bancos", Titulo = "BBVA", Texto = "CLABE 012 180 00123456789 1" })));
+        await Should.ThrowAsync<UserFriendlyException>(() => ComoAsync(Usuario, () => cosas.GuardarAsync(_cliente,
+            new MiNegocio.GuardarCosaQueCuentaDto { Tema = "inventado", Titulo = "x" })));
+        await Should.ThrowAsync<EntityNotFoundException>(() => ComoAsync(Usuario, () => cosas.GuardarAsync(_otroCliente,
+            new MiNegocio.GuardarCosaQueCuentaDto { Id = proveedor.Id, Titulo = "y" })));
+        await Should.ThrowAsync<Exception>(() => ComoAsync(_lector, () => cosas.QuitarAsync(_cliente, proveedor.Id)));
+
+        // Una cuenta del catálogo y algo nuevo, que la IA revisa
+        await ComoAsync(Usuario, () => cosas.GuardarAsync(_cliente, new MiNegocio.GuardarCosaQueCuentaDto { Tema = "cuenta:184", Titulo = "Depósito del local" }));
+        var nueva = await ComoAsync(Usuario, () => cosas.GuardarAsync(_cliente, new MiNegocio.GuardarCosaQueCuentaDto
+        {
+            Tema = "nuevo", Titulo = "Tanda con vecinos", Texto = "Cada quincena pongo 2,000 en una tanda.",
+        }));
+        nueva.EstadoDeRevision.ShouldBe("pendiente");
+        _modelo.Contestar("```json\n{\"que_es\":\"Un ahorro informal: lo que aporta es un derecho a cobrar.\",\"estado_financiero\":\"Estado de situación financiera\","
+            + "\"seccion\":\"Activo a corto plazo\",\"cuenta\":\"107\",\"como_conciliar\":\"Retiros quincenales sin factura; pedir una nota de quién organiza la tanda.\"}\n```");
+        (await GetRequiredService<MiNegocio.RevisorDeLoQueCuenta>().ProcesarAsync()).ShouldBe(1);
+        var lista = await ComoAsync(_lector, () => cosas.GetAsync(_cliente));
+        lista.PuedeEditar.ShouldBeFalse();
+        lista.Cosas.Count.ShouldBe(3);
+        var revisada = lista.Cosas.Single(c => c.EsNueva);
+        (revisada.EstadoDeRevision, revisada.Cuenta).ShouldBe(("revisada", "107"));
+        revisada.Clasificacion.ShouldBe("Estado de situación financiera · Activo a corto plazo · 107 Deudores diversos");
+        revisada.Revision!.ShouldContain("Al conciliar: Retiros quincenales");
+
+        // El asistente lo tiene en sus instrucciones
+        _modelo.Reiniciar();
+        _modelo.Contestar("Va.");
+        await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("¿Cómo registro la tanda?")));
+        var instrucciones = _modelo.Solicitudes.Single().Instrucciones;
+        instrucciones.ShouldContain("Harinera del Centro (RFC HCE010101AB1): Le compramos harina cada semana");
+        instrucciones.ShouldContain("Tanda con vecinos");
+        instrucciones.ShouldContain("Revisión: Estado de situación financiera");
+
+        // Quitarlo
+        await ComoAsync(Usuario, () => cosas.QuitarAsync(_cliente, proveedor.Id));
+        (await ComoAsync(Usuario, () => cosas.GetAsync(_cliente))).Cosas.Count.ShouldBe(2);
+        (await ComoAsync(Usuario, () => cosas.GetTemasAsync())).ShouldContain(g => g.Estado == "Estado de situación financiera" && g.Seccion == "Pasivo"
+            && g.Temas.Any(t => t.Clave == "acreedores"));
+    }
+
+    [Fact]
     public async Task El_asistente_anota_en_mi_negocio_lo_nuevo_y_si_dice_que_es_sin_fines_de_lucro_cambian_los_estados()
     {
         var acerca = GetRequiredService<MiNegocio.IAcercaDelNegocioAppService>();

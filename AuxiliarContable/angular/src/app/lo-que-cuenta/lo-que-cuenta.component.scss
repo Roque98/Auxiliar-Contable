@@ -1,0 +1,61 @@
+/* «Platícame de…»: primero el teléfono; la lista y la forma a una columna, los temas como botones que se acomodan. */
+:host { display: block; margin-bottom: var(--ig-esp-4); }
+
+.lq-panel { display: flex; flex-direction: column; gap: var(--ig-esp-3); }
+.lq-cabeza { display: flex; flex-direction: column; gap: var(--ig-esp-1); }
+.lq-titulo { font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); margin: 0; }
+.lq-pregunta { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-md); max-width: 70ch; }
+
+.lq-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ig-esp-2); }
+.lq-cosa {
+  display: flex; gap: var(--ig-esp-2); align-items: flex-start; padding: var(--ig-esp-2) var(--ig-esp-3);
+  border-radius: var(--ig-radio-md); background: color-mix(in srgb, var(--ig-acento) 5%, transparent);
+  border: var(--ig-borde);
+}
+.lq-cosa-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lq-cosa-acciones { display: flex; gap: 2px; flex-shrink: 0; }
+.lq-rfc { color: var(--ig-texto-secundario); font-family: var(--ig-fuente-mono); font-size: var(--ig-texto-sm); }
+.lq-dijo { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--ig-texto-md); }
+.lq-revision { margin: var(--ig-esp-1) 0 0; padding: var(--ig-esp-1) var(--ig-esp-2); border-radius: var(--ig-radio); background: var(--ig-exito-suave);
+  color: var(--ig-exito-texto); font-size: var(--ig-texto-sm); }
+.lq-revision p { margin: 0; }
+.lq-revision-pendiente { background: var(--ig-alerta-suave); color: var(--ig-alerta-texto); }
+
+.lq-chip { align-self: flex-start; padding: 1px 8px; border-radius: var(--ig-radio-pastilla); font-size: var(--ig-texto-xs);
+  background: var(--ig-acento-suave); color: var(--ig-acento-texto); }
+.lq-chip-nuevo { background: var(--ig-alerta-suave); color: var(--ig-alerta-texto); }
+
+.lq-forma { display: flex; flex-direction: column; gap: var(--ig-esp-2); padding: var(--ig-esp-3); border-radius: var(--ig-radio-md);
+  background: color-mix(in srgb, var(--ig-acento) 6%, transparent); }
+.lq-forma-tema { margin: 0; display: flex; flex-direction: column; gap: var(--ig-esp-1); }
+.lq-campo { display: flex; flex-direction: column; gap: var(--ig-esp-1); font-size: var(--ig-texto-md); min-width: 0; }
+.lq-rfc-campo { text-transform: uppercase; max-width: 16rem; }
+.lq-texto { width: 100%; resize: vertical; font: inherit; line-height: 1.5; }
+.lq-acciones { display: flex; flex-wrap: wrap; gap: var(--ig-esp-2); }
+.lq-agregar { align-self: flex-start; }
+
+.lq-elegir { display: flex; flex-direction: column; gap: var(--ig-esp-3); }
+.lq-buscar { display: flex; align-items: center; gap: var(--ig-esp-2); }
+.lq-buscar input { flex: 1; min-width: 0; }
+.lq-nuevo {
+  display: flex; gap: var(--ig-esp-2); align-items: center; text-align: left; padding: var(--ig-esp-3); cursor: pointer;
+  border-radius: var(--ig-radio-md); background: var(--ig-alerta-suave); color: var(--ig-alerta-texto); font: inherit;
+  border: var(--ig-borde);
+}
+.lq-nuevo i { font-size: 1.3rem; }
+.lq-nuevo span { display: flex; flex-direction: column; gap: 2px; }
+.lq-nuevo:focus-visible, .lq-tema:focus-visible { outline: 3px solid var(--ig-acento); outline-offset: 2px; }
+.lq-grupo { display: flex; flex-direction: column; gap: var(--ig-esp-1); }
+.lq-grupo-titulo { margin: 0; font-size: var(--ig-texto-sm); color: var(--ig-texto-secundario); }
+.lq-temas { display: flex; flex-wrap: wrap; gap: var(--ig-esp-1); }
+.lq-tema {
+  padding: 6px 12px; border-radius: var(--ig-radio-pastilla); background: var(--ig-acento-suave); color: var(--ig-acento-texto);
+  font: inherit; font-size: var(--ig-texto-md); cursor: pointer; text-align: left;
+  border: var(--ig-borde);
+}
+.lq-tema:hover { background: color-mix(in srgb, var(--ig-acento) 30%, transparent); }
+.lq-tema-cuenta { font-size: var(--ig-texto-sm); }
+.lq-catalogo summary { cursor: pointer; font-weight: var(--ig-peso-semi); padding: var(--ig-esp-1) 0; }
+.lq-catalogo[open] { display: flex; flex-direction: column; gap: var(--ig-esp-2); }
+
+.lq-esqueleto { height: 6rem; }
