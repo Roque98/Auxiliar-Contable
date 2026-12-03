@@ -63,6 +63,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string BancosDelNegocio = "bancos_del_negocio";
     public const string InventariosDelNegocio = "inventarios_del_negocio";
     public const string RiesgosDelNegocio = "riesgos_del_negocio";
+    public const string PermisosDelNegocio = "permisos_del_negocio";
     public const string RentasDelNegocio = "rentas_del_negocio";
     public const string ResultadosDelNegocio = "estado_de_resultados";
     public const string FlujosDelNegocio = "flujos_de_efectivo";
@@ -371,6 +372,7 @@ public class HerramientasDelAsistente : ITransientDependency
     private readonly IRepository<Organizacion, Guid> _organizacionesRepo;
     private readonly IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> _acercaDelNegocio;
     private readonly IRepository<AuxiliarContable.MiNegocio.LoQueCuenta, Guid> _loQueCuenta;
+    private readonly AuxiliarContable.Permisos.IPermisosAppService _permisos;
     private readonly AuxiliarContable.MiNegocio.IdentificadorDeTerceros _identificador;
     private readonly AuxiliarContable.MiNegocio.IAcercaDelNegocioAppService _acercaDelServicio;
     private readonly IAsyncQueryableExecuter _async;
@@ -394,8 +396,10 @@ public class HerramientasDelAsistente : ITransientDependency
         IRepository<AuxiliarContable.MiNegocio.AcercaDelNegocio, Guid> acercaDelNegocio,
         AuxiliarContable.MiNegocio.IAcercaDelNegocioAppService acercaDelServicio,
         IRepository<AuxiliarContable.MiNegocio.LoQueCuenta, Guid> loQueCuenta,
-        AuxiliarContable.MiNegocio.IdentificadorDeTerceros identificador)
+        AuxiliarContable.MiNegocio.IdentificadorDeTerceros identificador,
+        AuxiliarContable.Permisos.IPermisosAppService permisos)
     {
+        _permisos = permisos;
         _identificador = identificador;
         _loQueCuenta = loQueCuenta;
         _acercaDelServicio = acercaDelServicio;
@@ -565,6 +569,15 @@ public class HerramientasDelAsistente : ITransientDependency
                 "te prestan X a Y % por N meses, pagarías Z», sin recomendar bancos). Úsala para «¿me alcanza para pagar?», «¿cuánto " +
                 "crédito puedo pedir?», «¿cómo voy a estar en tres meses?», «¿a dónde se va mi dinero?», «¿cuánto pago de comisiones?», «¿qué depósitos no tienen factura?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(PermisosDelNegocio,
+                "Los PERMISOS, licencias y trámites que le tocan al negocio del cliente activo por su giro y su municipio (por ahora " +
+                "Morelos, los 36 municipios): licencia de funcionamiento, protección civil, uso de suelo, ecología, sanitario, licencia " +
+                "de alcohol (nueva y refrendo) con su costo en UMA y pesos y el artículo de la Ley de Ingresos 2026 del municipio; y las " +
+                "obligaciones estatales (programa interno de protección civil, simulacros, impacto ambiental, ISN, impuestos al " +
+                "alcohol, hospedaje…). El giro sale de la actividad de su constancia y el municipio de su domicilio; «giro» (clave) y " +
+                "«municipio» (clave INEGI o nombre) consultan otro. Úsala para «¿qué permisos necesito?», «¿cuánto cuesta abrir…?», " +
+                "«¿necesito licencia de alcohol?». Las cifras son de la ley; el giro lo asigna el sistema: di que lo confirme en el municipio.",
+                """{"type":"object","properties":{"giro":{"type":"string","maxLength":20},"municipio":{"type":"string","maxLength":60}}}"""),
             new(RiesgosDelNegocio,
                 "El MAPA DE RIESGOS del negocio del cliente activo: un semáforo (rojo, ámbar, verde, sin datos) de liquidez a 13 " +
                 "semanas, capacidad de pago, dependencia de clientes y de proveedores, tipo de cambio, lista 69-B, cobranza vencida, " +
@@ -755,6 +768,7 @@ public class HerramientasDelAsistente : ITransientDependency
             BancosDelNegocio => "Revisó el dinero en bancos",
             InventariosDelNegocio => "Revisó el inventario",
             RiesgosDelNegocio => "Revisó el mapa de riesgos",
+            PermisosDelNegocio => "Revisó los permisos",
             RentasDelNegocio => "Revisó las rentas",
             ResultadosDelNegocio => "Revisó el estado de resultados",
             FlujosDelNegocio => "Revisó el flujo de efectivo",
@@ -1390,6 +1404,11 @@ public class HerramientasDelAsistente : ITransientDependency
                 BancosDelNegocio => await BancosDelNegocioAsync(organizacionId, uso.Entrada),
                 InventariosDelNegocio => await InventariosDelNegocioAsync(organizacionId, uso.Entrada),
                 RiesgosDelNegocio => await RiesgosDelNegocioAsync(organizacionId, uso.Entrada),
+                PermisosDelNegocio => JsonSerializer.Serialize(await _permisos.GetAsync(organizacionId, Opcional(uso.Entrada, "giro"), Opcional(uso.Entrada, "municipio")) is var pd
+                    ? new { pd.Cubierto, pd.Nota, pd.Municipio, pd.MunicipioDelDomicilio, pd.Giro, pd.GiroNombre, pd.Actividad, pd.Uma, pd.Municipales, pd.Estatales,
+                            pd.AperturaSinAlcoholUma, pd.AperturaConAlcoholUma, pd.ImpactoAmbiental, pd.TemasAparte, pd.Fuente,
+                            giros = pd.Giros.Select(g => g.Clave + " " + g.Nombre) }
+                    : null, Json),
                 RentasDelNegocio => await RentasDelNegocioAsync(organizacionId, uso.Entrada),
                 ResultadosDelNegocio => await ResultadosDelNegocioAsync(organizacionId, uso.Entrada),
                 FlujosDelNegocio => await FlujosDelNegocioAsync(organizacionId, uso.Entrada),

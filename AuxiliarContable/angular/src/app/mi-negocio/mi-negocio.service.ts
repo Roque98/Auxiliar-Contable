@@ -282,6 +282,21 @@ export interface ProveedorResumenDto {
   nivel69B?: 'grave' | 'alerta' | 'informativo' | null;
 }
 
+export interface PermisoDto {
+  clave: string; nombre: string; autoridad: string; periodicidad: string; concepto: string;
+  umaMin?: number | null; umaMax?: number | null; pesosMin?: number | null; pesosMax?: number | null; fundamento: string;
+  sinCuota: boolean; soloSiVendeAlcohol: boolean; nota?: string | null;
+}
+
+/** Qué permisos le tocan al negocio por su giro y su municipio (por ahora Morelos). */
+export interface PermisosDelNegocioDto {
+  cubierto: boolean; nota?: string | null; estado: string; municipioInegi?: string | null; municipio?: string | null;
+  municipioDelDomicilio: boolean; giro?: string | null; giroNombre?: string | null; actividad?: string | null; uma: number;
+  municipales: PermisoDto[]; estatales: PermisoDto[]; aperturaSinAlcoholUma?: number | null; aperturaConAlcoholUma?: number | null;
+  impactoAmbiental?: string | null; temasAparte?: string | null; fuente: string;
+  giros: { clave: string; nombre: string }[]; municipios: { clave: string; nombre: string }[];
+}
+
 /** El mapa de riesgos del cliente: un semáforo por riesgo, lo rojo primero. */
 export interface MapaDeRiesgosDto {
   anio: number;
@@ -648,6 +663,13 @@ export class MiNegocioService {
 
   proveedores(organizacionId: string, anio: number, mes: number): Observable<ProveedoresDto> {
     return this.rest.request<void, ProveedoresDto>({ method: 'GET', url: `${this.base}/proveedores/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  permisos(organizacionId: string, giro?: string | null, municipio?: string | null): Observable<PermisosDelNegocioDto> {
+    const params: Record<string, string> = {};
+    if (giro) params['giro'] = giro;
+    if (municipio) params['municipio'] = municipio;
+    return this.rest.request<void, PermisosDelNegocioDto>({ method: 'GET', url: `/api/app/permisos/${organizacionId}`, params }, this.api);
   }
 
   riesgos(organizacionId: string, anio: number, mes: number): Observable<MapaDeRiesgosDto> {
