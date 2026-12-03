@@ -558,6 +558,8 @@ export interface BancosDelNegocioDto {
   sinFactura: { fecha?: string | null; banco: string; concepto: string; contraparte: string; importe: number; entrada: boolean }[];
   /** Compras y ventas en otra moneda de los últimos doce meses (de los CFDI); null si todo es en pesos. */
   monedaExtranjera?: MonedaExtranjeraDto | null;
+  /** Seguros pagados en los últimos doce meses, por ramo y aseguradora (de la clave SAT de las facturas recibidas). */
+  seguros: { ramo: string; aseguradora: string; pagado: number; facturas: number; ultimoPago: string }[];
   avisos: string[];
 }
 

@@ -839,6 +839,23 @@
         <div><p class="mn-etiqueta">Comisiones bancarias del año</p><p class="ig-cifra mn-cifra">{{ bk.comisiones | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>intereses {{ bk.intereses | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
       </div>
 
+      <section class="ig-panel mn-dependencia" data-testid="seguros">
+        <p class="mn-etiqueta">Seguros que pagas (últimos doce meses, de tus facturas)</p>
+        @if (bk.seguros.length) {
+          <ul class="mn-lista">
+            @for (s of bk.seguros; track s.ramo + s.aseguradora) {
+              <li class="mn-fila mn-fila-fija">
+                <span class="mn-quien">{{ s.ramo }}<small>{{ s.aseguradora }} · {{ s.facturas }} factura(s) · último pago {{ s.ultimoPago }}</small></span>
+                <span class="ig-cifra">{{ s.pagado | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span>
+              </li>
+            }
+          </ul>
+          <p class="mn-nota">De la factura no sale cuánto cubre la póliza ni hasta cuándo: revisa la carátula para saber si lo asegurado alcanza.</p>
+        } @else {
+          <p class="mn-nota">No vemos facturas de seguros. Si tienes pólizas, sube sus facturas; si no, piensa qué te pasaría con un robo, un incendio o una inundación (en México menos de 2 de cada 10 negocios chicos tienen algún seguro).</p>
+        }
+      </section>
+
       @if (bk.monedaExtranjera; as me) {
         <section class="ig-panel mn-dependencia" data-testid="moneda-extranjera">
           <p class="mn-etiqueta">Moneda extranjera (de {{ me.desde }} a {{ me.hasta }}, de tus facturas)</p>

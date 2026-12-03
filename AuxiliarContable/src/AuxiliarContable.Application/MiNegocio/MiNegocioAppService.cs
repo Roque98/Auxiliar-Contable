@@ -1468,6 +1468,7 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
 
         dto.Avisos.AddRange(libro.Avisos);
         dto.MonedaExtranjera = await MonedaExtranjeraAsync(organizacionId, anio, mes);
+        dto.Seguros = await SegurosAsync(organizacionId, anio, mes);
         foreach (var m in dto.MonedaExtranjera?.Monedas.Where(m => m.Sensibilidad < 0 && m.ComprasPesos > 0) ?? [])
         {
             dto.Avisos.Add($"Compras {m.ComprasOriginal:N2} {m.Moneda} al año y vendes {m.VentasOriginal:N2} {m.Moneda}: si el {m.Moneda} sube 10 %, tu costo sube unos ${-m.Sensibilidad:N0} sin que suba tu ingreso. Revisa si puedes pasarlo al precio, pactar el tipo de cambio con tu proveedor o cubrirte.");
@@ -1950,6 +1951,33 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             Importe = Math.Round(p.Primera.Importe, 2), Fecha1 = p.Primera.Fecha.ToString("yyyy-MM-dd"), Uuid1 = p.Primera.Uuid,
             Fecha2 = p.Segunda.Fecha.ToString("yyyy-MM-dd"), Uuid2 = p.Segunda.Uuid,
         }).ToList();
+    }
+
+    /// <summary>Seguros pagados en los doce meses que terminan en el mes (CFDI recibidos vigentes con clave 841315 o 841316).</summary>
+    private async Task<List<SeguroPagadoDto>> SegurosAsync(Guid organizacionId, int anio, int mes)
+    {
+        var hasta = new DateOnly(anio, mes, DateTime.DaysInMonth(anio, mes));
+        var desde = hasta.AddYears(-1).AddDays(1);
+        var rfc = await RfcDelClienteAsync(organizacionId);
+        if (rfc.Length == 0)
+        {
+            return [];
+        }
+
+        var docs = await _documentos.GetQueryableAsync();
+        var q = from r in (await _renglones.GetQueryableAsync())
+                    .Where(r => r.OrganizacionId == organizacionId && r.ReceptorRfc == rfc
+                        && (r.ClaveProdServ.StartsWith("841315") || r.ClaveProdServ.StartsWith("841316")))
+                join d in docs on r.DocumentoId equals d.Id
+                where r.Fecha >= desde && r.Fecha <= hasta && r.TipoDeComprobante == "I" && (d.EstatusSat == null || d.EstatusSat != "Cancelado")
+                select new { r.ClaveProdServ, r.EmisorRfc, r.EmisorNombre, r.Fecha, r.Uuid, r.Importe, r.Descuento, r.TipoDeCambio };
+        var filas = await _ejecutor.ToListAsync(q.Take(10_000));
+        return AnalisisDeSeguros.Calcular(filas.Select(x => new AnalisisDeSeguros.Renglon(x.ClaveProdServ, x.EmisorRfc, x.EmisorNombre, x.Fecha,
+                x.Uuid ?? "", (x.Importe - x.Descuento) * (x.TipoDeCambio > 0 ? x.TipoDeCambio : 1))))
+            .Select(s => new SeguroPagadoDto
+            {
+                Ramo = s.Ramo, Aseguradora = s.Aseguradora, Pagado = s.Pagado, Facturas = s.Facturas, UltimoPago = s.UltimoPago.ToString("yyyy-MM-dd"),
+            }).ToList();
     }
 
     /// <summary>Compras y ventas en otra moneda de los doce meses que terminan en el mes, de los CFDI de ingreso vigentes.</summary>
