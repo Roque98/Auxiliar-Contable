@@ -13,12 +13,15 @@ namespace AuxiliarContable.MiNegocio;
 /// - Por proveedor: su precio promedio y el último; el mejor precio entre proveedores y lo que se habría ahorrado
 ///   comprando todo a ese precio.
 /// - Referencia anónima: el precio que pagan OTROS clientes del despacho, solo si son al menos
-///   <see cref="MinimoDeClientes"/> distintos; se da la mediana y el rango medio (25 %-75 %) de sus promedios, nunca
-///   quién ni a quién le compra.
+///   <see cref="MinimoDeClientes"/> distintos y ninguno compró más de <see cref="PesoMaximoDeUnCliente"/> del importe del
+///   grupo (que la cifra no retrate a uno solo); se da la mediana y el rango medio (25 %-75 %) de sus promedios, nunca
+///   quién ni a quién le compra. Regla del dueño del despacho (2-dic-2026): se cruza, pero nunca se revela ni se deja
+///   deducir quién es el otro cliente.
 /// </summary>
 public static class AnalisisDePrecios
 {
-    public const int MinimoDeClientes = 3;
+    public const int MinimoDeClientes = 5;
+    public const decimal PesoMaximoDeUnCliente = 0.5m;
     public const string ClaveGenerica = "01010101";
 
     public sealed record Linea(Guid Organizacion, string EmisorRfc, string EmisorNombre, DateOnly Fecha, string Clave, string ClaveUnidad,
@@ -90,10 +93,11 @@ public static class AnalisisDePrecios
     /// <summary>Un promedio por cliente (que ninguno pese más por comprar más), y de esos promedios la mediana y el rango medio.</summary>
     private static Referencia? Referenciar(IEnumerable<Linea> lineas)
     {
-        var porCliente = lineas.GroupBy(l => l.Organizacion)
-            .Select(c => c.Sum(l => l.Cantidad * l.Precio) / c.Sum(l => l.Cantidad))
-            .OrderBy(x => x).ToList();
-        return porCliente.Count < MinimoDeClientes
+        var grupos = lineas.GroupBy(l => l.Organizacion)
+            .Select(c => (Importe: c.Sum(l => l.Cantidad * l.Precio), Cantidad: c.Sum(l => l.Cantidad))).ToList();
+        var total = grupos.Sum(c => c.Importe);
+        var porCliente = grupos.Select(c => c.Importe / c.Cantidad).OrderBy(x => x).ToList();
+        return porCliente.Count < MinimoDeClientes || total <= 0 || grupos.Any(c => c.Importe / total > PesoMaximoDeUnCliente)
             ? null
             : new Referencia(porCliente.Count, R(Percentil(porCliente, 0.5m), 4), R(Percentil(porCliente, 0.25m), 4), R(Percentil(porCliente, 0.75m), 4));
     }

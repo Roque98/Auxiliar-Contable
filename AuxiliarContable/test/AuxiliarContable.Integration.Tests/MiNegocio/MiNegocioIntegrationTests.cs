@@ -266,7 +266,7 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         (tornillo.Clave, tornillo.Cantidad, tornillo.Promedio).ShouldBe(("31161500", 200m, 11m));
         tornillo.Proveedores.First(x => x.ElMejor).Rfc.ShouldBe("BBB010101BBB");
         p.AhorroPosible.ShouldBe(200m);                    // (12 − 10) × 100
-        tornillo.Referencia.ShouldBeNull();                // no hay otros tres clientes
+        tornillo.Referencia.ShouldBeNull();                // no hay otros cinco clientes
 
         var delProveedor = await ComoAsync(Usuario, () => _negocio.GetPreciosAsync(_cliente, Dia.Year, Dia.Month, Proveedor));
         delProveedor.Productos.ShouldHaveSingleItem();
