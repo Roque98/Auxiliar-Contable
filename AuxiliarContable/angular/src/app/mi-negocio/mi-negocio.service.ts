@@ -511,6 +511,27 @@ export interface ProductoDeInventarioDto {
   lentoMovimiento: boolean;
 }
 
+export interface MonedaExtranjeraDto {
+  desde: string;
+  hasta: string;
+  comprasPesos: number;
+  ventasPesos: number;
+  porcentajeDeCompras: number;
+  porcentajeDeVentas: number;
+  monedas: {
+    moneda: string;
+    comprasOriginal: number;
+    ventasOriginal: number;
+    comprasPesos: number;
+    ventasPesos: number;
+    tipoDeCambioPromedio: number;
+    /** Ventas − compras en esa moneda. */
+    posicion: number;
+    /** Pesos que cambiaría el margen si esa moneda sube 10 %. */
+    sensibilidad: number;
+  }[];
+}
+
 export interface BancosDelNegocioDto {
   anio: number;
   mes: number;
@@ -533,6 +554,8 @@ export interface BancosDelNegocioDto {
   conciliadaUtc?: string | null;
   cuentas: { banco: string; cuenta: string; tipo: string; periodo?: string | null; saldoFinal?: number | null; cuadra: boolean; movimientos: number; conciliados: number; sinFactura: number; importeSinFactura: number }[];
   sinFactura: { fecha?: string | null; banco: string; concepto: string; contraparte: string; importe: number; entrada: boolean }[];
+  /** Compras y ventas en otra moneda de los últimos doce meses (de los CFDI); null si todo es en pesos. */
+  monedaExtranjera?: MonedaExtranjeraDto | null;
   avisos: string[];
 }
 

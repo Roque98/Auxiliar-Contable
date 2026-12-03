@@ -301,6 +301,26 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Bancos_dice_cuanto_se_compra_en_dolares_y_cuanto_pegaria_una_subida()
+    {
+        await ComoAsync(Administrador, () => GetRequiredService<IPerfilFiscalAppService>().ResponderAsync(_cliente,
+            new ResponderDatoDelPerfilDto { Campo = CamposDelPerfil.Rfc, Valor = RfcCliente }));
+        // 100 piezas a 10 dólares con tipo de cambio de 18: 1,000 USD = 18,000 pesos
+        await ComoAsync(Usuario, () => GetRequiredService<IBovedaAppService>().SubirAsync(_cliente, TipoDeDocumento.Cfdi,
+            new RemoteStreamContent(new MemoryStream(Encoding.UTF8.GetBytes(
+                $"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="{Dia:yyyy-MM-dd}T10:00:00" Total="1160" Moneda="USD" TipoCambio="18" TipoDeComprobante="I"><cfdi:Emisor Rfc="{Proveedor}" Nombre="IMPORTADORA"/><cfdi:Receptor Rfc="{RfcCliente}" Nombre="TIENDA"/><cfdi:Conceptos><cfdi:Concepto ClaveProdServ="31161500" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Tornillo" Cantidad="100" ValorUnitario="10" Importe="1000"/></cfdi:Conceptos><cfdi:Complemento><tfd:TimbreFiscalDigital UUID="7A9619FF-8B86-D011-B42D-00C04FC96511"/></cfdi:Complemento></cfdi:Comprobante>""")),
+                "usd.xml", "application/xml"),
+            Dia.Year, Dia.Month));
+
+        var b = await ComoAsync(Usuario, () => _negocio.GetBancosAsync(_cliente, Dia.Year, Dia.Month));
+        var me = b.MonedaExtranjera.ShouldNotBeNull();
+        (me.ComprasPesos, me.PorcentajeDeCompras).ShouldBe((18000m, 100m));
+        var usd = me.Monedas.ShouldHaveSingleItem();
+        (usd.Moneda, usd.ComprasOriginal, usd.Posicion, usd.Sensibilidad).ShouldBe(("USD", 1000m, -1000m, -1800m));
+        b.Avisos.ShouldContain(a => a.Contains("si el USD sube 10 %"));
+    }
+
+    [Fact]
     public async Task Lo_de_otro_cliente_no_existe()
     {
         var otro = await CrearOrganizacionAsync("Otra tienda");

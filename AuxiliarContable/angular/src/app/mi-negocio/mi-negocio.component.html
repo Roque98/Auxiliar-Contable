@@ -839,6 +839,25 @@
         <div><p class="mn-etiqueta">Comisiones bancarias del año</p><p class="ig-cifra mn-cifra">{{ bk.comisiones | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>intereses {{ bk.intereses | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
       </div>
 
+      @if (bk.monedaExtranjera; as me) {
+        <section class="ig-panel mn-dependencia" data-testid="moneda-extranjera">
+          <p class="mn-etiqueta">Moneda extranjera (de {{ me.desde }} a {{ me.hasta }}, de tus facturas)</p>
+          <p>El {{ me.porcentajeDeCompras | number: '1.0-1' }} % de tus compras y el {{ me.porcentajeDeVentas | number: '1.0-1' }} % de tus ventas fueron en otra moneda.</p>
+          <ul class="mn-lista">
+            @for (m of me.monedas; track m.moneda) {
+              <li class="mn-fila mn-fila-fija">
+                <span class="mn-quien">{{ m.moneda }}
+                  <small>compras {{ m.comprasOriginal | number: '1.0-0' }} · ventas {{ m.ventasOriginal | number: '1.0-0' }} · tipo de cambio promedio {{ m.tipoDeCambioPromedio | number: '1.2-4' }}</small></span>
+                <span class="mn-cifras">
+                  <span class="ig-cifra" [class.mn-alerta]="m.sensibilidad < 0" [class.mn-exito]="m.sensibilidad > 0">{{ m.sensibilidad | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span>
+                  <small>si el {{ m.moneda }} sube 10 %</small>
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       @if (bk.porMes.length) {
         <h3 class="mn-subtitulo-chico">Entradas y salidas por mes (últimos 12)</h3>
         <ul class="mn-grafica" aria-label="Entradas y salidas por mes">
