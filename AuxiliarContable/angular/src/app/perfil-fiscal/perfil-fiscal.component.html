@@ -75,6 +75,18 @@
       }
     }
 
+    @if (p.clasesScian.length) {
+      <div class="pf-scian" data-testid="clases-scian">
+        <p><strong>Tu giro según INEGI (SCIAN 2023)</strong>, de las actividades de tu constancia. Con él te comparamos contra negocios como el tuyo.</p>
+        <ul class="pf-avisos">
+          @for (s of p.clasesScian; track s.actividad) {
+            <li><i class="bi bi-diagram-3" aria-hidden="true"></i><span><strong>{{ s.codigo }}</strong> {{ s.titulo }}@if (s.porcentaje != null) { · {{ s.porcentaje }} %}
+              @if (s.similitud < 1) {<small> (la más parecida a «{{ s.actividad }}»)</small>}</span></li>
+          }
+        </ul>
+      </div>
+    }
+
     @if (p.puedeEditar) {
       <label class="ig-btn pf-subir" [class.ig-btn-principal]="!p.csf" [class.ig-btn-secundario]="!!p.csf"
              [class.pf-subir-ocupado]="subiendo()">

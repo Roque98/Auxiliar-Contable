@@ -300,6 +300,9 @@ public class PerfilFiscalAppService : AuxiliarContableAppService, IPerfilFiscalA
                 };
             }).ToList(),
         };
+        dto.ClasesScian = MiNegocio.ClasificadorScian.Sugerir(MiNegocio.ClasificadorScian.Actividades(perfil?.Dato(CamposDelPerfil.ActividadesEconomicas)?.Valor))
+            .Select(s => new ClaseScianDto { Actividad = s.Actividad, Codigo = s.Codigo, Titulo = s.Titulo, Similitud = s.Similitud, Porcentaje = s.Porcentaje })
+            .ToList();
 
         if (perfil?.UltimaCsfId is { } csfId && await _documentos.FindAsync(csfId) is { } csf
             && csf.OrganizacionId == organizacionId)
