@@ -55,6 +55,7 @@
 
       <!-- Adentro: la hoja índice con sus separadores de color. -->
       <div class="cp-interior">
+        <div class="cp-argollas" aria-hidden="true"><span class="cp-argolla"></span><span class="cp-argolla"></span></div>
         <!-- Hojeando: la hoja de encima es la página del PDF; al voltear, gira sobre las argollas. -->
         <div class="cp-hoja cp-hoja-pdf" [hidden]="!hojeando()" tabindex="0" role="group"
           [attr.aria-label]="'Hoja ' + hoja() + ' de ' + totalDeHojas() + '. Flechas para pasar de hoja.'"
