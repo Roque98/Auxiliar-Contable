@@ -354,6 +354,7 @@ export const SECCIONES: Seccion[] = [
           'Abre Perfil fiscal y toca «Subir mi constancia»: se guarda en tu expediente y se leen de ella tu RFC, nombre, código postal, regímenes, obligaciones y actividades.',
           'Revisa lo que dice «De tu constancia» y confírmalo (o toca «Confirmar todo»). Si algo está mal, corrígelo.',
           'Completa lo que la constancia no dice (a qué te dedicas, si facturas, tus bancos, si tienes trabajadores).',
+          'Abajo de la constancia aparece «Tu giro según INEGI»: cada actividad traducida a su clase del SCIAN 2023 (por ejemplo 461110, tiendas de abarrotes). Con ella se compara tu negocio contra los de tu mismo giro. Si una actividad no tiene el nombre exacto, se muestra la clase más parecida; si ves que no es, corrige la actividad.',
         ],
         nota: 'Nada se da por bueno hasta que lo confirmas. Cada dato dice de dónde salió: de tu constancia, de ti o del despacho.',
       },

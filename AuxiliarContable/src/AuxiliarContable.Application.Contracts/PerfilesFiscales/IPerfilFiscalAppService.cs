@@ -63,6 +63,24 @@ public class PerfilFiscalDto
 
     /// <summary>La última constancia subida, o null si nunca se subió.</summary>
     public CsfDelPerfilDto? Csf { get; set; }
+
+    /// <summary>La clase SCIAN 2023 (INEGI) de cada actividad económica que se reconoce, de mayor a menor porcentaje.</summary>
+    public List<ClaseScianDto> ClasesScian { get; set; } = [];
+}
+
+/// <summary>Una actividad de la constancia traducida a su clase del SCIAN 2023 de INEGI.</summary>
+public class ClaseScianDto
+{
+    public string Actividad { get; set; } = string.Empty;
+    /// <summary>La clase SCIAN de 6 dígitos.</summary>
+    public string Clase { get; set; } = string.Empty;
+
+    public string Titulo { get; set; } = string.Empty;
+
+    /// <summary>1 = el mismo nombre; menos de 1 = la clase con más palabras en común.</summary>
+    public double Similitud { get; set; }
+
+    public int? Porcentaje { get; set; }
 }
 
 public class OpcionDelCampoDto

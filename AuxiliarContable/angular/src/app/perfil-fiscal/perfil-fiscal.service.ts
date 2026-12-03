@@ -68,6 +68,8 @@ export interface PerfilFiscalDto {
   puedeEditar: boolean;
   campos: DatoDelPerfilDto[];
   csf?: CsfDelPerfilDto | null;
+  /** La clase SCIAN 2023 (INEGI) de cada actividad de la constancia que se reconoce. */
+  clasesScian: { actividad: string; clase: string; titulo: string; similitud: number; porcentaje?: number | null }[];
 }
 
 /** `PerfilFiscalAppService` (`/api/app/perfil-fiscal`). */
