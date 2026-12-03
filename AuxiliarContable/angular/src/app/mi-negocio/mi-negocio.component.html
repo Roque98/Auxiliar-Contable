@@ -839,6 +839,51 @@
         <div><p class="mn-etiqueta">Comisiones bancarias del año</p><p class="ig-cifra mn-cifra">{{ bk.comisiones | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p><small>intereses {{ bk.intereses | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</small></div>
       </div>
 
+      @if (bk.proyeccion; as pr) {
+        <section class="ig-panel mn-dependencia" data-testid="proyeccion">
+          <p class="mn-etiqueta">Tu dinero en las próximas 13 semanas</p>
+          <p class="mn-nota">Al ritmo de los últimos tres meses: entran unos {{ pr.entradaSemanal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} y salen unos {{ pr.salidaSemanal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} por semana.
+            @if (pr.principalPorcentaje > 0) { La otra columna supone que {{ pr.principalNombre }} ({{ pr.principalPorcentaje | number: '1.0-1' }} % de tus ventas) te compra la mitad. }</p>
+          <ul class="mn-lista">
+            @for (s of pr.semanas; track s.inicio) {
+              <li class="mn-fila mn-fila-fija">
+                <span class="mn-quien">Semana del {{ s.inicio }}</span>
+                <span class="ig-cifra" [class.mn-alerta]="s.normal < 0">{{ s.normal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span>
+                @if (pr.principalPorcentaje > 0) { <span class="ig-cifra" [class.mn-alerta]="s.presion < 0">{{ s.presion | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span> }
+              </li>
+            }
+          </ul>
+          <p class="mn-nota">No es un pronóstico de ventas: repite lo que ha pasado para avisarte con tiempo. Lo que ya te deben y lo que debes entra a este ritmo; un cobro o un pago grande fuera de lo normal lo mueve.</p>
+        </section>
+      }
+
+      @if (bk.capacidad; as cap) {
+        <section class="ig-panel mn-dependencia" data-testid="capacidad-de-credito">
+          <p class="mn-etiqueta">¿Cuánto crédito aguantas?</p>
+          @if (cap.utilidadDeOperacionMensual > 0) {
+            <p class="mn-nota">Tu operación deja unos {{ cap.utilidadDeOperacionMensual | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} al mes (utilidad de operación, promedio de {{ cap.meses }} mes(es)). Para que te sobre un margen, el pago de todos tus créditos no debería pasar de esa cifra entre la cobertura: con 1.25 son {{ cap.pagoMaximo | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} al mes.</p>
+            <div class="mn-indicadores">
+              <label class="mn-campo">Monto que te prestarían<input class="ig-control" type="number" min="0" [(ngModel)]="credito.monto" /></label>
+              <label class="mn-campo">Tasa anual (%)<input class="ig-control" type="number" min="0" step="0.1" [(ngModel)]="credito.tasa" /></label>
+              <label class="mn-campo">Plazo (meses)<input class="ig-control" type="number" min="1" [(ngModel)]="credito.plazo" /></label>
+              <label class="mn-campo">Lo que ya pagas de otros créditos al mes<input class="ig-control" type="number" min="0" [(ngModel)]="credito.otros" /></label>
+              <label class="mn-campo">Cobertura mínima<input class="ig-control" type="number" min="1" step="0.05" [(ngModel)]="credito.dscr" /></label>
+            </div>
+            @if (credito.tasa != null) {
+              <p class="mn-nota">A {{ credito.tasa }} % anual y {{ credito.plazo }} meses, lo más que podrías pedir con esa cobertura es unos <strong>{{ montoMaximo(cap.utilidadDeOperacionMensual) | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</strong>.</p>
+            }
+            @if (credito.monto && credito.tasa != null) {
+              <p class="mn-nota">Si te prestan {{ credito.monto | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} a {{ credito.tasa }} % por {{ credito.plazo }} meses, pagarías unos {{ pagoMensual(credito.monto, credito.tasa, credito.plazo) | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} al mes
+                y tu cobertura quedaría en <strong [class.mn-alerta]="(cobertura(cap.utilidadDeOperacionMensual) ?? 99) < credito.dscr">{{ cobertura(cap.utilidadDeOperacionMensual) | number: '1.2-2' }}</strong>
+                {{ (cobertura(cap.utilidadDeOperacionMensual) ?? 99) < credito.dscr ? '(abajo de la mínima: el pago te apretaría)' : '(arriba de la mínima)' }}.</p>
+            }
+            <p class="mn-nota">Compara ofertas por su costo anual total (CAT) y pregunta por comisiones y seguros. La cobertura de 1.25 es una referencia común, no una regla: cada banco pide la suya.</p>
+          } @else {
+            <p class="mn-nota">Este año tu operación no deja utilidad, así que no hay de dónde pagar un crédito nuevo sin apretar la caja. Si lo necesitas, primero revisa precios y gastos.</p>
+          }
+        </section>
+      }
+
       <section class="ig-panel mn-dependencia" data-testid="seguros">
         <p class="mn-etiqueta">Seguros que pagas (últimos doce meses, de tus facturas)</p>
         @if (bk.seguros.length) {

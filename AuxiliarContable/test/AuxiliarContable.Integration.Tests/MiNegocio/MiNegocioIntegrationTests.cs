@@ -246,6 +246,8 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         bancos.Salidas.ShouldHaveSingleItem().Importe.ShouldBe(5800m);
         bancos.MesConciliado.ShouldBeNull();
         bancos.Avisos.ShouldContain(a => a.Contains("estados de cuenta"));
+        bancos.Proyeccion.ShouldNotBeNull().Semanas.Count.ShouldBe(13);
+        bancos.Capacidad.ShouldNotBeNull().Meses.ShouldBeGreaterThan(0);
     }
 
     private const string RfcCliente = "TMN010101AB1";

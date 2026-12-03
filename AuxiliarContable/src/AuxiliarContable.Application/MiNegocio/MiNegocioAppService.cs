@@ -1421,6 +1421,43 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         dto.PorCobrar = Math.Round(clientes.Where(c => c.Saldo > 0).Sum(c => c.Saldo), 2);
         dto.PorCobrarVencido = Math.Round(clientes.Sum(c => AnalisisDeClientes.Antiguedad(c, anio, mes).Skip(2).Sum(t => t.Importe)), 2);
 
+        // Las próximas 13 semanas al ritmo de los últimos tres meses, y el escenario de que el cliente principal compre la mitad
+        var ventas = clientes.Sum(c => c.VentasDelAnio);
+        var principal = clientes.Where(c => c.Rfc is not ("XAXX010101000" or "XEXX010101000")).MaxBy(c => c.VentasDelAnio);
+        var parte = ventas > 0 && principal is not null ? principal.VentasDelAnio / ventas : 0;
+        var proy = AnalisisDeProyeccion.Calcular(b.Saldo, b.PorMes.Select(f => new AnalisisDeProyeccion.Mes(f.Clave / 100, f.Clave % 100, f.Entradas, f.Salidas)),
+            parte, new DateOnly(anio, mes, 1).AddMonths(1));
+        if (proy is not null)
+        {
+            dto.Proyeccion = new ProyeccionDeEfectivoDto
+            {
+                EntradaSemanal = proy.EntradaSemanal, SalidaSemanal = proy.SalidaSemanal, EntradaSemanalPresion = proy.EntradaSemanalPresion,
+                PrincipalPorcentaje = Math.Round(parte * 100, 1), PrincipalNombre = principal?.Nombre ?? "",
+                Semanas = proy.Semanas.Select(s => new SemanaProyectadaDto { Inicio = s.Inicio.ToString("yyyy-MM-dd"), Normal = s.Normal, Presion = s.Presion }).ToList(),
+                EnRojoNormal = proy.EnRojoNormal?.ToString("yyyy-MM-dd"), EnRojoPresion = proy.EnRojoPresion?.ToString("yyyy-MM-dd"),
+            };
+            if (proy.EnRojoNormal is { } rojo)
+            {
+                dto.Avisos.Add($"Si sigues al ritmo de los últimos tres meses, en la semana del {rojo:dd/MM/yyyy} el dinero de caja y bancos ya no alcanza: es momento de acelerar cobros, mover pagos o buscar una línea de crédito antes de que urja.");
+            }
+            else if (proy.EnRojoPresion is { } rojoPresion && parte > 0)
+            {
+                dto.Avisos.Add($"Al ritmo actual alcanza las 13 semanas, pero si {principal!.Nombre} te comprara la mitad, en la semana del {rojoPresion:dd/MM/yyyy} el dinero ya no alcanzaría.");
+            }
+        }
+
+        // Capacidad de pago: la utilidad de operación del año promediada al mes
+        var resultados = await GetResultadosAsync(organizacionId, anio, mes);
+        if (resultados.MesesConPolizas > 0)
+        {
+            var mensual = Math.Round(resultados.UtilidadDeOperacion / resultados.MesesConPolizas, 2);
+            dto.Capacidad = new CapacidadDeCreditoDto
+            {
+                UtilidadDeOperacionMensual = mensual, Meses = resultados.MesesConPolizas,
+                PagoMaximo = mensual > 0 ? Math.Round(mensual / 1.25m, 2) : 0,
+            };
+        }
+
         // Los estados de cuenta: la última conciliación hasta el mes
         var clave = anio * 100 + mes;
         var conciliacion = (await _conciliaciones.GetListAsync(x => x.OrganizacionId == organizacionId && x.Anio * 100 + x.Mes <= clave))

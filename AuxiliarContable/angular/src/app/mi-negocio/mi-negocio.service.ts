@@ -562,6 +562,13 @@ export interface BancosDelNegocioDto {
   monedaExtranjera?: MonedaExtranjeraDto | null;
   /** Seguros pagados en los últimos doce meses, por ramo y aseguradora (de la clave SAT de las facturas recibidas). */
   seguros: { ramo: string; aseguradora: string; pagado: number; facturas: number; ultimoPago: string }[];
+  /** Las próximas 13 semanas al ritmo de los últimos tres meses (y si el cliente principal comprara la mitad). */
+  proyeccion?: {
+    entradaSemanal: number; salidaSemanal: number; entradaSemanalPresion: number; principalPorcentaje: number; principalNombre: string;
+    semanas: { inicio: string; normal: number; presion: number }[]; enRojoNormal?: string | null; enRojoPresion?: string | null;
+  } | null;
+  /** Utilidad de operación al mes y el pago de crédito que deja una cobertura (DSCR) de 1.25. */
+  capacidad?: { utilidadDeOperacionMensual: number; meses: number; dscrMinimo: number; pagoMaximo: number } | null;
   avisos: string[];
 }
 
