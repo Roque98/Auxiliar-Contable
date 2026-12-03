@@ -457,6 +457,27 @@ public class ClientesDto
     public List<string> Avisos { get; set; } = [];
 }
 
+public class GastoRecurrenteDto
+{
+    public string Rfc { get; set; } = "";
+    public string Nombre { get; set; } = "";
+
+    /// <summary>Concepto con más importe en sus facturas (la descripción del CFDI).</summary>
+    public string Concepto { get; set; } = "";
+
+    /// <summary>Meses con un importe parecido al típico.</summary>
+    public int Meses { get; set; }
+
+    /// <summary>Importe típico al mes (mediana), en pesos y sin impuestos.</summary>
+    public decimal ImporteTipico { get; set; }
+
+    /// <summary>Lo facturado por ese proveedor en los doce meses.</summary>
+    public decimal TotalDelPeriodo { get; set; }
+
+    public string PrimerMes { get; set; } = "";
+    public string UltimoMes { get; set; } = "";
+}
+
 public class PosibleDuplicadoDto
 {
     public string Rfc { get; set; } = "";
@@ -1125,6 +1146,9 @@ public class ProveedoresDto
 
     /// <summary>Facturas de compra de los últimos doce meses que podrían estar repetidas (mismo proveedor e importe, a pocos días).</summary>
     public List<PosibleDuplicadoDto> PosiblesDuplicados { get; set; } = [];
+
+    /// <summary>Gastos que se repiten cada mes con el mismo proveedor y casi por lo mismo: suelen ser un contrato.</summary>
+    public List<GastoRecurrenteDto> Recurrentes { get; set; } = [];
     public ListaSatDto Lista69B { get; set; } = new();
     public List<string> Avisos { get; set; } = [];
 }

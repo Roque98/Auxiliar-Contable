@@ -251,6 +251,9 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     private const string RfcCliente = "TMN010101AB1";
 
     private Task SubirCompraAsync(string uuid, string emisor, decimal cantidad, decimal precio) =>
+        SubirCompraAsync(uuid, emisor, cantidad, precio, Dia);
+
+    private Task SubirCompraAsync(string uuid, string emisor, decimal cantidad, decimal precio, DateTime Dia) =>
         ComoAsync(Usuario, () => GetRequiredService<IBovedaAppService>().SubirAsync(_cliente, TipoDeDocumento.Cfdi,
             new RemoteStreamContent(new MemoryStream(Encoding.UTF8.GetBytes(
                 $"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="{Dia:yyyy-MM-dd}T10:00:00" Total="{cantidad * precio * 1.16m}" TipoDeComprobante="I"><cfdi:Emisor Rfc="{emisor}" Nombre="PROVEEDOR {emisor[..3]}"/><cfdi:Receptor Rfc="{RfcCliente}" Nombre="TIENDA"/><cfdi:Conceptos><cfdi:Concepto ClaveProdServ="31161500" ClaveUnidad="H87" Unidad="Pieza" Descripcion="Tornillo" Cantidad="{cantidad}" ValorUnitario="{precio}" Importe="{cantidad * precio}"/></cfdi:Conceptos><cfdi:Complemento><tfd:TimbreFiscalDigital UUID="{uuid}"/></cfdi:Complemento></cfdi:Comprobante>""")),
@@ -353,6 +356,22 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         var b = await ComoAsync(Usuario, () => _negocio.GetBancosAsync(_cliente, Dia.Year, Dia.Month));
         var s = b.Seguros.ShouldHaveSingleItem();
         (s.Ramo, s.Aseguradora, s.Pagado, s.Facturas).ShouldBe(("Edificio o contenidos (daños, incendio)", "ASEGURADORA DE PRUEBA", 6000m, 1));
+    }
+
+    [Fact]
+    public async Task Proveedores_junta_los_pagos_que_se_repiten_cada_mes()
+    {
+        await ComoAsync(Administrador, () => GetRequiredService<IPerfilFiscalAppService>().ResponderAsync(_cliente,
+            new ResponderDatoDelPerfilDto { Campo = CamposDelPerfil.Rfc, Valor = RfcCliente }));
+        // El mismo proveedor, por lo mismo, tres meses seguidos
+        await SubirCompraAsync("7A9619FF-8B86-D011-B42D-00C04FC96531", Proveedor, 100, 12m, Dia.AddMonths(-2));
+        await SubirCompraAsync("7A9619FF-8B86-D011-B42D-00C04FC96532", Proveedor, 100, 12m, Dia.AddMonths(-1));
+        await SubirCompraAsync("7A9619FF-8B86-D011-B42D-00C04FC96533", Proveedor, 100, 12m);
+
+        var p = await ComoAsync(Usuario, () => _negocio.GetProveedoresAsync(_cliente, Dia.Year, Dia.Month));
+        var r = p.Recurrentes.ShouldHaveSingleItem();
+        (r.Rfc, r.Meses, r.ImporteTipico, r.Concepto).ShouldBe((Proveedor, 3, 1200m, "Tornillo"));
+        p.Avisos.ShouldContain(a => a.Contains("contrato por escrito"));
     }
 
     [Fact]

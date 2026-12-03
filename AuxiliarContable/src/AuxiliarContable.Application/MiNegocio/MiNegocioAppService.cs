@@ -1158,6 +1158,12 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         dto.Dependencia = Dependencia(dto.Proveedores.Select(p => (p.Rfc, p.Nombre, p.ComprasDelAnio)), (rfc, clase) =>
             dto.Proveedores.Where(p => p.Rfc == rfc).ToList().ForEach(p => p.Clase = clase));
         dto.PosiblesDuplicados = await PosiblesDuplicadosAsync(organizacionId, anio, mes);
+        dto.Recurrentes = await RecurrentesAsync(organizacionId, anio, mes);
+        if (dto.Recurrentes.Count > 0)
+        {
+            dto.Avisos.Add($"Pagas cada mes casi lo mismo a {dto.Recurrentes.Count} proveedor(es), unos {dto.Recurrentes.Sum(r => r.ImporteTipico) * 12:C0} al año sin impuestos: conviene tener su contrato por escrito (precio, plazo, aumentos y penas).");
+        }
+
         if (dto.PosiblesDuplicados.Count > 0)
         {
             dto.Avisos.Add($"Hay {dto.PosiblesDuplicados.Count} par(es) de facturas del mismo proveedor, por el mismo importe y a pocos días: revisa que no se paguen ni se deduzcan dos veces (puede ser una compra que sí se repitió).");
@@ -1978,6 +1984,32 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             {
                 Ramo = s.Ramo, Aseguradora = s.Aseguradora, Pagado = s.Pagado, Facturas = s.Facturas, UltimoPago = s.UltimoPago.ToString("yyyy-MM-dd"),
             }).ToList();
+    }
+
+    /// <summary>Gastos de los doce meses que terminan en el mes que se repiten cada mes con el mismo proveedor y casi por lo mismo.</summary>
+    private async Task<List<GastoRecurrenteDto>> RecurrentesAsync(Guid organizacionId, int anio, int mes)
+    {
+        var hasta = new DateOnly(anio, mes, DateTime.DaysInMonth(anio, mes));
+        var desde = hasta.AddYears(-1).AddDays(1);
+        var rfc = await RfcDelClienteAsync(organizacionId);
+        if (rfc.Length == 0)
+        {
+            return [];
+        }
+
+        var docs = await _documentos.GetQueryableAsync();
+        var q = from r in (await _renglones.GetQueryableAsync()).Where(r => r.OrganizacionId == organizacionId && r.ReceptorRfc == rfc)
+                join d in docs on r.DocumentoId equals d.Id
+                where r.Fecha >= desde && r.Fecha <= hasta && r.TipoDeComprobante == "I" && (d.EstatusSat == null || d.EstatusSat != "Cancelado")
+                select new { r.EmisorRfc, r.EmisorNombre, r.Fecha, r.Importe, r.Descuento, r.TipoDeCambio, r.Descripcion };
+        var filas = await _ejecutor.ToListAsync(q.Take(100_000));
+        var facturas = filas.Select(f => new AnalisisDeRecurrentes.Factura(f.EmisorRfc, f.EmisorNombre, f.Fecha,
+            (f.Importe - f.Descuento) * (f.TipoDeCambio > 0 ? f.TipoDeCambio : 1), f.Descripcion));
+        return AnalisisDeRecurrentes.Buscar(facturas).Take(30).Select(r => new GastoRecurrenteDto
+        {
+            Rfc = r.Rfc, Nombre = r.Nombre, Concepto = r.Concepto, Meses = r.Meses, ImporteTipico = r.ImporteTipico,
+            TotalDelPeriodo = r.TotalDelPeriodo, PrimerMes = r.PrimerMes, UltimoMes = r.UltimoMes,
+        }).ToList();
     }
 
     /// <summary>Compras y ventas en otra moneda de los doce meses que terminan en el mes, de los CFDI de ingreso vigentes.</summary>
