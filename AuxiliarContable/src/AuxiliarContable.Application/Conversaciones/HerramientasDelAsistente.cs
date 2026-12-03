@@ -62,6 +62,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string ClientesDelNegocio = "clientes_del_negocio";
     public const string BancosDelNegocio = "bancos_del_negocio";
     public const string InventariosDelNegocio = "inventarios_del_negocio";
+    public const string RiesgosDelNegocio = "riesgos_del_negocio";
     public const string RentasDelNegocio = "rentas_del_negocio";
     public const string ResultadosDelNegocio = "estado_de_resultados";
     public const string FlujosDelNegocio = "flujos_de_efectivo";
@@ -564,6 +565,13 @@ public class HerramientasDelAsistente : ITransientDependency
                 "te prestan X a Y % por N meses, pagarías Z», sin recomendar bancos). Úsala para «¿me alcanza para pagar?», «¿cuánto " +
                 "crédito puedo pedir?», «¿cómo voy a estar en tres meses?», «¿a dónde se va mi dinero?», «¿cuánto pago de comisiones?», «¿qué depósitos no tienen factura?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
+            new(RiesgosDelNegocio,
+                "El MAPA DE RIESGOS del negocio del cliente activo: un semáforo (rojo, ámbar, verde, sin datos) de liquidez a 13 " +
+                "semanas, capacidad de pago, dependencia de clientes y de proveedores, tipo de cambio, lista 69-B, cobranza vencida, " +
+                "pagos atrasados a proveedores, facturas posiblemente duplicadas, seguros y pagos recurrentes sin contrato; cada uno " +
+                "con su señal y qué hacer, lo rojo primero. Úsala para «¿qué riesgos tengo?», «¿qué debo atender primero?», «¿cómo " +
+                "está mi negocio?». Habla de las 3 a 5 casillas rojas o ámbar con su plan; los umbrales son de método del despacho.",
+                """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             new(InventariosDelNegocio,
                 "El INVENTARIO del negocio del cliente activo, de su contabilidad y sus CFDI: saldo de inventarios (115) por " +
                 "subcuenta y la estimación de obsoletos (116), entradas y salidas por mes, costo de ventas, ventas y margen bruto, " +
@@ -746,6 +754,7 @@ public class HerramientasDelAsistente : ITransientDependency
             ClientesDelNegocio => "Revisó a los clientes y la cobranza",
             BancosDelNegocio => "Revisó el dinero en bancos",
             InventariosDelNegocio => "Revisó el inventario",
+            RiesgosDelNegocio => "Revisó el mapa de riesgos",
             RentasDelNegocio => "Revisó las rentas",
             ResultadosDelNegocio => "Revisó el estado de resultados",
             FlujosDelNegocio => "Revisó el flujo de efectivo",
@@ -1049,6 +1058,14 @@ public class HerramientasDelAsistente : ITransientDependency
         var b = await _negocio.GetBancosAsync(organizacionId, anio, mes);
         b.SinFactura = b.SinFactura.Take(20).ToList();
         return JsonSerializer.Serialize(b, Json);
+    }
+
+    private async Task<string> RiesgosDelNegocioAsync(Guid organizacionId, JsonElement entrada)
+    {
+        var hoy = DateTime.Today;
+        var anio = Entero(entrada, "anio") ?? hoy.Year;
+        var mes = Entero(entrada, "mes") ?? (anio == hoy.Year ? hoy.Month : 12);
+        return JsonSerializer.Serialize(await _negocio.GetRiesgosAsync(organizacionId, anio, mes), Json);
     }
 
     private async Task<string> InventariosDelNegocioAsync(Guid organizacionId, JsonElement entrada)
@@ -1372,6 +1389,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 ClientesDelNegocio => await ClientesDelNegocioAsync(organizacionId, uso.Entrada),
                 BancosDelNegocio => await BancosDelNegocioAsync(organizacionId, uso.Entrada),
                 InventariosDelNegocio => await InventariosDelNegocioAsync(organizacionId, uso.Entrada),
+                RiesgosDelNegocio => await RiesgosDelNegocioAsync(organizacionId, uso.Entrada),
                 RentasDelNegocio => await RentasDelNegocioAsync(organizacionId, uso.Entrada),
                 ResultadosDelNegocio => await ResultadosDelNegocioAsync(organizacionId, uso.Entrada),
                 FlujosDelNegocio => await FlujosDelNegocioAsync(organizacionId, uso.Entrada),

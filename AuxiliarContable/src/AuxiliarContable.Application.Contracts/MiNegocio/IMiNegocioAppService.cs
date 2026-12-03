@@ -79,6 +79,9 @@ public interface IMiNegocioAppService : IApplicationService
     /// </summary>
     Task<BancosDelNegocioDto> GetBancosAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>El mapa de riesgos del cliente: un semáforo con lo que miden Bancos, Proveedores y Clientes, rojo primero.</summary>
+    Task<MapaDeRiesgosDto> GetRiesgosAsync(Guid organizacionId, int anio, int mes);
+
     /// <summary>
     /// El inventario: saldo de 115 por subcuenta (y la estimación de obsoletos 116), entradas, salidas y saldo por mes,
     /// costo de ventas y margen, rotación y días de inventario, el ciclo del dinero (inventario + cobro − pago) y, de los
@@ -388,6 +391,30 @@ public class CapacidadDeCreditoDto
 
     /// <summary>El pago mensual de créditos que deja esa cobertura (antes de restar lo que ya se paga).</summary>
     public decimal PagoMaximo { get; set; }
+}
+
+public class MapaDeRiesgosDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public List<RiesgoDto> Riesgos { get; set; } = [];
+}
+
+public class RiesgoDto
+{
+    /// <summary>F1…F5 (financieros), C1-C2 (cobranza y pagos), N… (no financieros).</summary>
+    public string Clave { get; set; } = "";
+
+    public string Nombre { get; set; } = "";
+
+    /// <summary>rojo, ambar, verde o sin_datos.</summary>
+    public string Nivel { get; set; } = "";
+
+    public string Senal { get; set; } = "";
+    public string QueHacer { get; set; } = "";
+
+    /// <summary>La pestaña de «Mi negocio» donde se ve el detalle.</summary>
+    public string Pestana { get; set; } = "";
 }
 
 public class SeguroPagadoDto

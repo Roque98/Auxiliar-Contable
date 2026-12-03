@@ -282,6 +282,13 @@ export interface ProveedorResumenDto {
   nivel69B?: 'grave' | 'alerta' | 'informativo' | null;
 }
 
+/** El mapa de riesgos del cliente: un semáforo por riesgo, lo rojo primero. */
+export interface MapaDeRiesgosDto {
+  anio: number;
+  mes: number;
+  riesgos: { clave: string; nombre: string; nivel: 'rojo' | 'ambar' | 'verde' | 'sin_datos'; senal: string; queHacer: string; pestana: string }[];
+}
+
 export interface ProveedoresDto {
   anio: number;
   mes: number;
@@ -635,6 +642,10 @@ export class MiNegocioService {
 
   proveedores(organizacionId: string, anio: number, mes: number): Observable<ProveedoresDto> {
     return this.rest.request<void, ProveedoresDto>({ method: 'GET', url: `${this.base}/proveedores/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
+
+  riesgos(organizacionId: string, anio: number, mes: number): Observable<MapaDeRiesgosDto> {
+    return this.rest.request<void, MapaDeRiesgosDto>({ method: 'GET', url: `${this.base}/riesgos/${organizacionId}`, params: { anio, mes } }, this.api);
   }
 
   bancos(organizacionId: string, anio: number, mes: number): Observable<BancosDelNegocioDto> {
