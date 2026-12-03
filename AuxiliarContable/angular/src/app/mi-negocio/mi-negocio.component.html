@@ -1205,6 +1205,18 @@
           </li>
         }
       </ul>
+      @if (p.recurrentes.length) {
+        <h3 class="mn-subtitulo-chico">Pagos que se repiten cada mes</h3>
+        <p class="mn-nota">Mismo proveedor y casi el mismo importe en varios meses: suele ser un contrato (renta, vigilancia, limpieza, software, asesoría). Si no lo tienes por escrito, conviene tenerlo, con precio, plazo, aumentos y penas.</p>
+        <ul class="mn-lista" data-testid="gastos-recurrentes">
+          @for (r of p.recurrentes; track r.rfc) {
+            <li class="mn-fila mn-fila-fija">
+              <span class="mn-quien">{{ r.nombre }}<small>{{ r.concepto }} · importe al mes en {{ r.meses }} meses, de {{ r.primerMes }} a {{ r.ultimoMes }}</small></span>
+              <span class="ig-cifra">{{ r.importeTipico | currency: 'MXN' : 'symbol-narrow' }}</span>
+            </li>
+          }
+        </ul>
+      }
       @if (p.posiblesDuplicados.length) {
         <h3 class="mn-subtitulo-chico">Facturas que podrían estar repetidas</h3>
         <p class="mn-nota">Mismo proveedor, mismo importe y a pocos días, con folio distinto. Puede ser una compra que sí se repitió; revisa que no se pague ni se deduzca dos veces.</p>
