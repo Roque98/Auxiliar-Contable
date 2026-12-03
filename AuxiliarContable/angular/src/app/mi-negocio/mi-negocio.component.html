@@ -1326,6 +1326,21 @@
           }
         </section>
       }
+      @if (cl.gobierno; as go) {
+        <section class="ig-panel mn-dependencia" data-testid="ventas-a-gobierno">
+          <p class="mn-etiqueta">Ventas a gobierno</p>
+          <p>El <strong>{{ go.porcentaje | number: '1.0-1' }} %</strong> de tus ventas del año ({{ go.ventas | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}) es a gobierno@if (go.diasPromedio != null) {; te paga en unos <strong [class.mn-alerta]="go.diasPromedio > go.plazoDeLey * 2">{{ go.diasPromedio }} días</strong> y la ley marca {{ go.plazoDeLey }}}.</p>
+          <ul class="mn-lista">
+            @for (g of go.clientes; track g.rfc) {
+              <li class="mn-fila mn-fila-fija">
+                <span class="mn-quien">{{ g.nombre }}<small>{{ g.nivel }}{{ g.declarado ? ' (dicho por ti)' : ' (por el nombre)' }}@if (g.diasDeCobro != null) { · paga en {{ g.diasDeCobro }} días@if (g.diasDeMas != null && g.diasDeMas > 0) {, {{ g.diasDeMas }} de más} }@if (g.vencido > 0) { · {{ g.vencido | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} con más de 90 días }</small></span>
+                <span class="ig-cifra">{{ g.ventas | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span>
+              </li>
+            }
+          </ul>
+          <p class="mn-nota">Plazo de ley: {{ go.fundamentoDelPlazo }}. Lo reconocemos por el nombre del cliente; si alguno no es (o falta uno), ábrelo y dilo en «¿Es gobierno?».</p>
+        </section>
+      }
       @for (a of cl.avisos; track a) {
         <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
       }
@@ -1515,6 +1530,19 @@
       <div><p class="mn-etiqueta">Te paga en promedio</p><p class="ig-cifra mn-cifra">{{ f.diasPromedioDeCobro != null ? f.diasPromedioDeCobro + ' días' : '—' }}</p><small>de la factura a crédito al cobro</small></div>
       <div><p class="mn-etiqueta">Cobrado en el año</p><p class="ig-cifra mn-cifra">{{ f.cobradoEnElAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
     </div>
+    @if (f.rfc && f.rfc.length === 12) {
+      <label class="mn-campo">¿Es gobierno?
+        <select class="ig-control" #gob (change)="marcarGobierno(f.rfc, gob.value)">
+          <option value="">Lo que diga su nombre (automático)</option>
+          <option value="federal">Sí, federal</option>
+          <option value="estatal">Sí, estatal</option>
+          <option value="municipal">Sí, municipal</option>
+          <option value="paraestatal">Sí, paraestatal (Pemex, CFE…)</option>
+          <option value="publico">Sí, otro ente público</option>
+          <option value="no">No es gobierno</option>
+        </select></label>
+      @if (gobiernoGuardado(); as g) { <p class="mn-nota">{{ g }}</p> }
+    }
     @if (f.saldo > 0) {
       <h3 class="mn-subtitulo-chico">Antigüedad de lo que te debe</h3>
       <ul class="mn-antiguedad">

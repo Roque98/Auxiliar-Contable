@@ -152,6 +152,18 @@ export class MiNegocioComponent implements OnInit {
     this.api.quitarRegistroDePermiso(id, r.id).subscribe({ next: x => this.permisos.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudo quitar.')) });
   }
 
+  /** Lo que se guardó al marcar un cliente como gobierno (para el aviso en la ficha). */
+  readonly gobiernoGuardado = signal<string | null>(null);
+
+  marcarGobierno(rfc: string, nivel: string): void {
+    const id = this.clienteId();
+    if (!id) return;
+    this.api.marcarGobierno(id, this.anio, this.mes, rfc, nivel).subscribe({
+      next: c => { this.clientesDelNegocio.set(c); this.gobiernoGuardado.set(nivel === '' ? 'Listo: vuelve a lo que diga el nombre.' : nivel === 'no' ? 'Listo: no es gobierno.' : 'Listo: es gobierno (' + nivel + ').'); },
+      error: e => this.error.set(mensajeDeError(e, 'No se pudo guardar.')),
+    });
+  }
+
   registroDe(pm: PermisosDelNegocioDto, clave: string): RegistroDePermisoDto | undefined {
     return pm.registros.find(r => r.clave === clave);
   }

@@ -1285,6 +1285,21 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             dto.Avisos.Add($"Hay ${dto.Vencido:N2} con más de 90 días sin cobrar: revisa la cobranza y, si ya es incobrable, cómo deducirlo (art. 27-XV LISR) y reconocerlo (NIF C-3).");
         }
 
+        dto.Gobierno = await GobiernoAsync(organizacionId, dto);
+        if (dto.Gobierno is { } gob)
+        {
+            if (gob.Porcentaje > AnalisisDeGobierno.PorcentajeQueAlerta)
+            {
+                dto.Avisos.Add($"El {gob.Porcentaje:N1} % de tus ventas del año es a gobierno. Si se atrasa, tu caja lo resiente: ten una línea de crédito o factoraje lista y no dependas de un solo pagador."
+                    + (DateOnly.FromDateTime(Clock.Now) < AnalisisDeGobierno.Elecciones2027 ? " Con las elecciones del 6 de junio de 2027 y el cambio de autoridades, los pagos suelen frenarse: cobra lo pendiente antes." : ""));
+            }
+
+            if (gob.DiasPromedio is { } dg && dg > gob.PlazoDeLey * 2)
+            {
+                dto.Avisos.Add($"Gobierno te paga en unos {dg} días; la ley marca {gob.PlazoDeLey} ({gob.FundamentoDelPlazo}). Por el atraso puedes pedir los gastos financieros (en adquisiciones, solo si los solicitas: LAASSP art. 73); conviene revisarlo con tu abogado.");
+            }
+        }
+
         dto.VentasReales = await VentasRealesAsync(organizacionId, anio, mes);
         if (dto.VentasReales is { Estado: AnalisisDeVentasReales.Cayendo or AnalisisDeVentasReales.Estancado } vr)
         {
@@ -1294,6 +1309,100 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         }
 
         return dto;
+    }
+
+    public async Task<ClientesDto> MarcarGobiernoAsync(Guid organizacionId, int anio, int mes, MarcarGobiernoDto entrada)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Subir);
+        var rfc = (entrada.Rfc ?? "").Trim().ToUpperInvariant();
+        if (rfc.Length is < 12 or > 13)
+        {
+            throw new UserFriendlyException("Ese RFC no es válido.");
+        }
+
+        var nivel = (entrada.Nivel ?? "").Trim().ToLowerInvariant();
+        if (nivel.Length > 0 && nivel is not (AnalisisDeGobierno.Federal or AnalisisDeGobierno.Estatal or AnalisisDeGobierno.Municipal
+                or AnalisisDeGobierno.Paraestatal or AnalisisDeGobierno.Publico or "no"))
+        {
+            throw new UserFriendlyException("El nivel es federal, estatal, municipal, paraestatal, público o no.");
+        }
+
+        var repo = LazyServiceProvider.LazyGetRequiredService<IRepository<ClasificacionDeClientes, Guid>>();
+        var fila = await repo.FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId);
+        var marcas = GobiernoDeclarado(fila?.Datos);
+        if (nivel.Length == 0)
+        {
+            marcas.Remove(rfc);
+        }
+        else
+        {
+            marcas[rfc] = nivel;
+        }
+
+        var datos = System.Text.Json.JsonSerializer.Serialize(new { gobierno = marcas });
+        if (fila is null)
+        {
+            fila = new ClasificacionDeClientes(GuidGenerator.Create(), organizacionId);
+            fila.Cambiar(datos);
+            await repo.InsertAsync(fila, autoSave: true);
+        }
+        else
+        {
+            fila.Cambiar(datos);
+            await repo.UpdateAsync(fila, autoSave: true);
+        }
+
+        return await GetClientesAsync(organizacionId, anio, mes);
+    }
+
+    private static Dictionary<string, string> GobiernoDeclarado(string? datos)
+    {
+        try
+        {
+            using var d = System.Text.Json.JsonDocument.Parse(string.IsNullOrWhiteSpace(datos) ? "{}" : datos);
+            return d.RootElement.TryGetProperty("gobierno", out var g) && g.ValueKind == System.Text.Json.JsonValueKind.Object
+                ? g.EnumerateObject().Where(p => p.Value.ValueKind == System.Text.Json.JsonValueKind.String)
+                    .ToDictionary(p => p.Name, p => p.Value.GetString()!, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>Ventas a gobierno del año: por el nombre del cliente o lo que se declaró; plazo de obra si el negocio construye (SCIAN 23).</summary>
+    private async Task<VentasAGobiernoDto?> GobiernoAsync(Guid organizacionId, ClientesDto clientes)
+    {
+        var repo = LazyServiceProvider.LazyGetRequiredService<IRepository<ClasificacionDeClientes, Guid>>();
+        var marcas = GobiernoDeclarado((await repo.FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId))?.Datos);
+        var perfil = await _perfiles.GetAsync(organizacionId);
+        var actividades = ClasificadorScian.Actividades(perfil.Campos.FirstOrDefault(c => c.Clave == CamposDelPerfil.ActividadesEconomicas)?.Valor);
+        var obra = ClasificadorScian.Sugerir(actividades).FirstOrDefault()?.Codigo.StartsWith("23", StringComparison.Ordinal) == true;
+        var r = AnalisisDeGobierno.Calcular(clientes.Clientes.Where(c => !c.PublicoEnGeneral).Select(c => new AnalisisDeGobierno.Cliente(
+            c.Rfc, c.Nombre, c.VentasDelAnio, c.Saldo, c.Vencido, c.DiasPromedioDeCobro, marcas.GetValueOrDefault(c.Rfc))), clientes.VentasDelAnio, obra);
+        if (r is null)
+        {
+            return null;
+        }
+
+        foreach (var g in r.Clientes)
+        {
+            clientes.Clientes.Where(c => c.Rfc == g.Rfc).ToList().ForEach(c => c.Gobierno = g.Nivel);
+        }
+
+        return new VentasAGobiernoDto
+        {
+            Ventas = r.Ventas, Porcentaje = r.Porcentaje, PorNivel = r.PorNivel, Saldo = r.Saldo, Vencido = r.Vencido, DiasPromedio = r.DiasPromedio,
+            PlazoDeLey = r.PlazoDeLey,
+            FundamentoDelPlazo = obra ? "obra pública: 20 días naturales desde que se autoriza la estimación, LOPSRM art. 54"
+                                      : "adquisiciones: 17 días hábiles desde que se verifica la factura, LAASSP art. 73",
+            Clientes = r.Clientes.Select(g => new ClienteDeGobiernoDto
+            {
+                Rfc = g.Rfc, Nombre = g.Nombre, Nivel = g.Nivel, Declarado = g.Declarado, Ventas = g.Ventas, Porcentaje = g.Porcentaje,
+                Saldo = g.Saldo, Vencido = g.Vencido, DiasDeCobro = g.DiasDeCobro, DiasDeMas = g.DiasDeMas,
+            }).ToList(),
+        };
     }
 
     /// <summary>Ventas facturadas (ingresos menos notas de crédito, vigentes, sin IVA) de 24 meses, sin inflación con el INPC.</summary>
@@ -1615,6 +1724,8 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             Recurrentes = p.Recurrentes.Count, RecurrentesAlAnio = p.Recurrentes.Sum(r => r.ImporteTipico) * 12,
             VentasReales = c.VentasReales?.Estado ?? "", CrecimientoReal = c.VentasReales?.CrecimientoReal ?? 0,
             CrecimientoNominal = c.VentasReales?.CrecimientoNominal ?? 0,
+            GobiernoPorcentaje = c.Gobierno?.Porcentaje ?? 0, GobiernoDias = c.Gobierno?.DiasPromedio, GobiernoPlazo = c.Gobierno?.PlazoDeLey ?? 0,
+            GobiernoVencido = c.Gobierno?.Vencido ?? 0,
             PermisosCubierto = pm.Cubierto && pm.Giro != null,
             PermisosVencidos = pm.Registros.Count(x => x.Estado == Permisos.CalendarioDePermisos.Vencido),
             PermisosPorVencer = pm.Registros.Count(x => x.Estado == Permisos.CalendarioDePermisos.PorVencer),

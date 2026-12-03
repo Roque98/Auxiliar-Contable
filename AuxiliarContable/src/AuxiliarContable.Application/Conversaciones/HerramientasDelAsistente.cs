@@ -65,6 +65,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string RiesgosDelNegocio = "riesgos_del_negocio";
     public const string PermisosDelNegocio = "permisos_del_negocio";
     public const string GuardarPermiso = "guardar_permiso";
+    public const string MarcarGobierno = "marcar_cliente_gobierno";
     public const string RentasDelNegocio = "rentas_del_negocio";
     public const string ResultadosDelNegocio = "estado_de_resultados";
     public const string FlujosDelNegocio = "flujos_de_efectivo";
@@ -579,6 +580,11 @@ public class HerramientasDelAsistente : ITransientDependency
                 "«municipio» (clave INEGI o nombre) consultan otro. Úsala para «¿qué permisos necesito?», «¿cuánto cuesta abrir…?», " +
                 "«¿necesito licencia de alcohol?». Las cifras son de la ley; el giro lo asigna el sistema: di que lo confirme en el municipio.",
                 """{"type":"object","properties":{"giro":{"type":"string","maxLength":20},"municipio":{"type":"string","maxLength":60}}}"""),
+            new(MarcarGobierno,
+                "GUARDA que un cliente del negocio ES o NO ES gobierno, solo si el usuario lo dice expresamente (no hay padrón oficial " +
+                "y el sistema lo adivina por el nombre). nivel: federal, estatal, municipal, paraestatal (Pemex, CFE…), publico, «no», " +
+                "o vacío para volver a lo automático. Devuelve las ventas a gobierno recalculadas.",
+                """{"type":"object","properties":{"rfc":{"type":"string","minLength":12,"maxLength":13},"nivel":{"type":"string","enum":["federal","estatal","municipal","paraestatal","publico","no",""]}},"required":["rfc","nivel"]}"""),
             new(GuardarPermiso,
                 "GUARDA un permiso, licencia o multa que el usuario te DICE en el chat (solo si lo dice expresamente): clave del " +
                 "catálogo de permisos_del_negocio (M-FUNC, M-PC, M-SUELO, M-AMB, M-SANIT, M-ALC, E12…), OTRO con «nombre», o MULTA " +
@@ -777,6 +783,7 @@ public class HerramientasDelAsistente : ITransientDependency
             RiesgosDelNegocio => "Revisó el mapa de riesgos",
             PermisosDelNegocio => "Revisó los permisos",
             GuardarPermiso => "Guardó el permiso en tu calendario",
+            MarcarGobierno => "Guardó si el cliente es gobierno",
             RentasDelNegocio => "Revisó las rentas",
             ResultadosDelNegocio => "Revisó el estado de resultados",
             FlujosDelNegocio => "Revisó el flujo de efectivo",
@@ -1067,7 +1074,7 @@ public class HerramientasDelAsistente : ITransientDependency
         var c = await _negocio.GetClientesAsync(organizacionId, anio, mes);
         return JsonSerializer.Serialize(new
         {
-            c.Anio, c.Mes, c.HayContabilidad, c.VentasDelAnio, c.SaldoTotal, c.Vencido, c.Dependencia, c.VentasReales, c.Avisos,
+            c.Anio, c.Mes, c.HayContabilidad, c.VentasDelAnio, c.SaldoTotal, c.Vencido, c.Dependencia, c.VentasReales, c.Gobierno, c.Avisos,
             Clientes = c.Clientes.Take(40), Mas = Math.Max(0, c.Clientes.Count - 40),
         }, Json);
     }
@@ -1425,6 +1432,8 @@ public class HerramientasDelAsistente : ITransientDependency
                 InventariosDelNegocio => await InventariosDelNegocioAsync(organizacionId, uso.Entrada),
                 RiesgosDelNegocio => await RiesgosDelNegocioAsync(organizacionId, uso.Entrada),
                 GuardarPermiso => await GuardarPermisoAsync(organizacionId, uso.Entrada),
+                MarcarGobierno => JsonSerializer.Serialize((await _negocio.MarcarGobiernoAsync(organizacionId, DateTime.Today.Year, DateTime.Today.Month,
+                    new AuxiliarContable.MiNegocio.MarcarGobiernoDto { Rfc = Texto(uso.Entrada, "rfc"), Nivel = Opcional(uso.Entrada, "nivel") })).Gobierno, Json),
                 PermisosDelNegocio => JsonSerializer.Serialize(await _permisos.GetAsync(organizacionId, Opcional(uso.Entrada, "giro"), Opcional(uso.Entrada, "municipio")) is var pd
                     ? new { pd.Cubierto, pd.Nota, pd.Municipio, pd.MunicipioDelDomicilio, pd.Giro, pd.GiroNombre, pd.Actividad, pd.Uma, pd.Municipales, pd.Estatales,
                             pd.Registros, pd.SinRegistro, pd.CompraAlcohol, pd.TieneLicenciaDeAlcohol,

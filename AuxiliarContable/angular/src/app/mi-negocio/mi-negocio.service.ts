@@ -430,6 +430,12 @@ export interface ClientesDto {
     ultimosDoceReal: number; anterioresDoceReal: number; crecimientoReal: number; inflacion: number; mesDelIndice: string;
     meses: { periodo: string; nominal: number; real: number }[];
   } | null;
+  /** Ventas a gobierno y cuánto tarda en pagar contra el plazo de ley. */
+  gobierno?: {
+    ventas: number; porcentaje: number; porNivel: Record<string, number>; saldo: number; vencido: number; diasPromedio?: number | null;
+    plazoDeLey: number; fundamentoDelPlazo: string;
+    clientes: { rfc: string; nombre: string; nivel: string; declarado: boolean; ventas: number; porcentaje: number; saldo: number; vencido: number; diasDeCobro?: number | null; diasDeMas?: number | null }[];
+  } | null;
   avisos: string[];
 }
 
@@ -700,6 +706,11 @@ export class MiNegocioService {
 
   quitarRegistroDePermiso(organizacionId: string, registroId: string): Observable<PermisosDelNegocioDto> {
     return this.rest.request<void, PermisosDelNegocioDto>({ method: 'POST', url: `/api/app/permisos/quitar-registro`, params: { organizacionId, registroId } }, this.api);
+  }
+
+  marcarGobierno(organizacionId: string, anio: number, mes: number, rfc: string, nivel: string): Observable<ClientesDto> {
+    return this.rest.request<unknown, ClientesDto>(
+      { method: 'POST', url: `${this.base}/marcar-gobierno/${organizacionId}`, params: { anio, mes }, body: { rfc, nivel } }, this.api);
   }
 
   riesgos(organizacionId: string, anio: number, mes: number): Observable<MapaDeRiesgosDto> {
