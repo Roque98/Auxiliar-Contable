@@ -337,6 +337,25 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Bancos_trae_los_seguros_que_paga_por_la_clave_sat()
+    {
+        await ComoAsync(Administrador, () => GetRequiredService<IPerfilFiscalAppService>().ResponderAsync(_cliente,
+            new ResponderDatoDelPerfilDto { Campo = CamposDelPerfil.Rfc, Valor = RfcCliente }));
+        var sinSeguros = await ComoAsync(Usuario, () => _negocio.GetBancosAsync(_cliente, Dia.Year, Dia.Month));
+        sinSeguros.Seguros.ShouldBeEmpty();
+
+        await ComoAsync(Usuario, () => GetRequiredService<IBovedaAppService>().SubirAsync(_cliente, TipoDeDocumento.Cfdi,
+            new RemoteStreamContent(new MemoryStream(Encoding.UTF8.GetBytes(
+                $"""<?xml version="1.0" encoding="UTF-8"?><cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" xmlns:tfd="http://www.sat.gob.mx/TimbreFiscalDigital" Version="4.0" Fecha="{Dia:yyyy-MM-dd}T10:00:00" Total="6960" TipoDeComprobante="I"><cfdi:Emisor Rfc="SEG010101AB1" Nombre="ASEGURADORA DE PRUEBA"/><cfdi:Receptor Rfc="{RfcCliente}" Nombre="TIENDA"/><cfdi:Conceptos><cfdi:Concepto ClaveProdServ="84131501" ClaveUnidad="E48" Unidad="Servicio" Descripcion="Prima seguro de incendio" Cantidad="1" ValorUnitario="6000" Importe="6000"/></cfdi:Conceptos><cfdi:Complemento><tfd:TimbreFiscalDigital UUID="7A9619FF-8B86-D011-B42D-00C04FC96531"/></cfdi:Complemento></cfdi:Comprobante>""")),
+                "seguro.xml", "application/xml"),
+            Dia.Year, Dia.Month));
+
+        var b = await ComoAsync(Usuario, () => _negocio.GetBancosAsync(_cliente, Dia.Year, Dia.Month));
+        var s = b.Seguros.ShouldHaveSingleItem();
+        (s.Ramo, s.Aseguradora, s.Pagado, s.Facturas).ShouldBe(("Edificio o contenidos (daños, incendio)", "ASEGURADORA DE PRUEBA", 6000m, 1));
+    }
+
+    [Fact]
     public async Task Lo_de_otro_cliente_no_existe()
     {
         var otro = await CrearOrganizacionAsync("Otra tienda");

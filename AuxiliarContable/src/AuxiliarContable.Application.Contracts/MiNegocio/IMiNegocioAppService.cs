@@ -335,7 +335,22 @@ public class BancosDelNegocioDto
     /// <summary>Compras y ventas en otra moneda de los últimos doce meses (de los CFDI); null si todo es en pesos.</summary>
     public MonedaExtranjeraDto? MonedaExtranjera { get; set; }
 
+    /// <summary>Seguros pagados en los últimos doce meses (de la clave SAT de los CFDI recibidos), por ramo y aseguradora.</summary>
+    public List<SeguroPagadoDto> Seguros { get; set; } = [];
+
     public List<string> Avisos { get; set; } = [];
+}
+
+public class SeguroPagadoDto
+{
+    public string Ramo { get; set; } = "";
+    public string Aseguradora { get; set; } = "";
+
+    /// <summary>Lo pagado en el año, sin IVA.</summary>
+    public decimal Pagado { get; set; }
+
+    public int Facturas { get; set; }
+    public string UltimoPago { get; set; } = "";
 }
 
 public class MonedaExtranjeraDto
