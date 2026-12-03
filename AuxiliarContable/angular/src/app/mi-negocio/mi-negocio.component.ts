@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConcentradoService, CuentaContableDto, RubroContableDto, FacturaExplicadaDto, MovimientoDeCuentaDto, PataDelSoporteDto, PolizaDetalladaDto, SoporteDePolizaDto } from '../concentrado/concentrado.service';
 import { DocumentosService } from '../documentos/documentos.service';
+import { TipoDeDocumento } from '../documentos/tipos';
 import { mesPorOmision } from '../concentrado/concentrado';
 import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
@@ -11,7 +12,7 @@ import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-
 import { AcercaDelNegocioComponent } from '../acerca-del-negocio/acerca-del-negocio.component';
 import { LoQueCuentaComponent } from '../lo-que-cuenta/lo-que-cuenta.component';
 import { TEMAS_DE_PESTANA } from '../lo-que-cuenta/temas';
-import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, MapaDeRiesgosDto, PermisosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto, NormaDelBalanceDto, SeccionDelBalanceDto } from './mi-negocio.service';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, MapaDeRiesgosDto, PermisosDelNegocioDto, RegistroDePermisoDto, GuardarRegistroDePermisoDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto, NormaDelBalanceDto, SeccionDelBalanceDto } from './mi-negocio.service';
 
 import { DE_LOS_ESTADOS, DEL_NEGOCIO, Modo, Pestana, encabezadoDe, pestanasDe } from './pestanas';
 
@@ -91,6 +92,69 @@ export class MiNegocioComponent implements OnInit {
   /** El giro y municipio que se eligieron en «Permisos» (vacío: los del perfil). */
   giroDePermisos = '';
   municipioDePermisos = '';
+  /** El permiso que se está capturando en el calendario (null: ninguno). */
+  readonly registro = signal<GuardarRegistroDePermisoDto | null>(null);
+  archivoDelPermiso: File | null = null;
+  readonly guardandoPermiso = signal(false);
+
+  /** Guarda el giro y el municipio elegidos para que el calendario y los avisos usen esos. */
+  elegirGiroYMunicipio(): void {
+    const id = this.clienteId();
+    if (!id) return;
+    this.api.elegirGiroYMunicipio(id, this.giroDePermisos || null, this.municipioDePermisos || null)
+      .subscribe({ next: x => this.permisos.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudo guardar.')) });
+  }
+
+  nuevoRegistro(clave = 'M-FUNC'): void {
+    this.registro.set({ clave, nombre: null, folio: null, emitido: null, vence: null, nota: null, atendida: false });
+    this.archivoDelPermiso = null;
+  }
+
+  editarRegistro(r: RegistroDePermisoDto): void {
+    this.registro.set({ id: r.id, clave: r.clave, nombre: r.nombre, folio: r.folio, emitido: r.emitido, vence: r.vence, documentoId: r.documentoId, nota: r.nota, atendida: r.atendida });
+    this.archivoDelPermiso = null;
+  }
+
+  elegirArchivoDelPermiso(evento: Event): void {
+    this.archivoDelPermiso = (evento.target as HTMLInputElement).files?.[0] ?? null;
+  }
+
+  /** Sube la foto o el PDF a la bóveda (si hay) y guarda el registro. */
+  guardarRegistro(): void {
+    const id = this.clienteId();
+    const r = this.registro();
+    if (!id || !r) return;
+    this.guardandoPermiso.set(true);
+    const guardar = (documentoId?: string | null) =>
+      this.api.guardarRegistroDePermiso(id, { ...r, documentoId: documentoId ?? r.documentoId ?? null }).subscribe({
+        next: x => { this.permisos.set(x); this.registro.set(null); this.guardandoPermiso.set(false); },
+        error: e => { this.error.set(mensajeDeError(e, 'No se pudo guardar.')); this.guardandoPermiso.set(false); },
+      });
+    if (this.archivoDelPermiso) {
+      this.documentos.subir(id, TipoDeDocumento.Otro, this.archivoDelPermiso).subscribe({
+        next: s => guardar(s.documento.id),
+        error: e => { this.error.set(mensajeDeError(e, 'No se pudo subir el documento.')); this.guardandoPermiso.set(false); },
+      });
+    } else {
+      guardar();
+    }
+  }
+
+  confirmarRegistro(r: RegistroDePermisoDto): void {
+    const id = this.clienteId();
+    if (!id) return;
+    this.api.confirmarRegistroDePermiso(id, r.id).subscribe({ next: x => this.permisos.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudo confirmar.')) });
+  }
+
+  quitarRegistro(r: RegistroDePermisoDto): void {
+    const id = this.clienteId();
+    if (!id) return;
+    this.api.quitarRegistroDePermiso(id, r.id).subscribe({ next: x => this.permisos.set(x), error: e => this.error.set(mensajeDeError(e, 'No se pudo quitar.')) });
+  }
+
+  registroDe(pm: PermisosDelNegocioDto, clave: string): RegistroDePermisoDto | undefined {
+    return pm.registros.find(r => r.clave === clave);
+  }
   readonly inventarios = signal<InventariosDto | null>(null);
   readonly rentas = signal<ArrendamientosDto | null>(null);
   /** Lo que el negocio dice de sus rentas, mientras lo edita. */

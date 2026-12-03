@@ -1600,6 +1600,7 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         static MapaDeRiesgos.Dependencia? Dep(DependenciaDto? d) => d is null ? null : new(d.Hhi, d.Principal, d.PrincipalNombre);
         static DateOnly? Fecha(string? s) => DateOnly.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : null;
         var peor = b.MonedaExtranjera?.Monedas.OrderBy(m => m.Sensibilidad).FirstOrDefault();
+        var pm = await LazyServiceProvider.LazyGetRequiredService<Permisos.IPermisosAppService>().GetAsync(organizacionId);
         var riesgos = MapaDeRiesgos.Armar(new MapaDeRiesgos.Entrada
         {
             HayContabilidad = b.HayContabilidad, Saldo = b.Saldo, DiasDeEfectivo = b.DiasDeEfectivo, HayProyeccion = b.Proyeccion is not null,
@@ -1614,6 +1615,12 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             Recurrentes = p.Recurrentes.Count, RecurrentesAlAnio = p.Recurrentes.Sum(r => r.ImporteTipico) * 12,
             VentasReales = c.VentasReales?.Estado ?? "", CrecimientoReal = c.VentasReales?.CrecimientoReal ?? 0,
             CrecimientoNominal = c.VentasReales?.CrecimientoNominal ?? 0,
+            PermisosCubierto = pm.Cubierto && pm.Giro != null,
+            PermisosVencidos = pm.Registros.Count(x => x.Estado == Permisos.CalendarioDePermisos.Vencido),
+            PermisosPorVencer = pm.Registros.Count(x => x.Estado == Permisos.CalendarioDePermisos.PorVencer),
+            PermisosSinRegistro = pm.SinRegistro.Count(x => x.StartsWith("M-", StringComparison.Ordinal) && x != "M-ALC"),
+            AlcoholSinLicencia = pm.CompraAlcohol && !pm.TieneLicenciaDeAlcohol,
+            Hoy = DateOnly.FromDateTime(Clock.Now),
         });
         return new MapaDeRiesgosDto
         {

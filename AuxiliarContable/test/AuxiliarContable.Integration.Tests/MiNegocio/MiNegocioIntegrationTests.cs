@@ -381,6 +381,31 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task El_cliente_registra_un_permiso_y_el_despacho_lo_confirma()
+    {
+        var permisos = GetRequiredService<AuxiliarContable.Permisos.IPermisosAppService>();
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        var p = await ComoAsync(Usuario, () => permisos.GuardarRegistroAsync(_cliente, new AuxiliarContable.Permisos.GuardarRegistroDePermisoDto
+        {
+            Clave = "M-FUNC", Folio = "LF-123", Vence = hoy.AddDays(20),
+        }));
+        var r = p.Registros.ShouldHaveSingleItem();
+        (r.Nombre, r.CapturadoPor, r.Confirmado, r.Estado, r.Dias).ShouldBe(("Licencia de funcionamiento", "cliente", false, "por_vencer", 20));
+        p.EsDespacho.ShouldBeFalse();
+
+        var confirmado = await ComoAsync(Administrador, () => permisos.ConfirmarRegistroAsync(_cliente, r.Id));
+        confirmado.Registros.ShouldHaveSingleItem().Confirmado.ShouldBeTrue();
+        await Should.ThrowAsync<Volo.Abp.UserFriendlyException>(() => ComoAsync(Usuario, () => permisos.ConfirmarRegistroAsync(_cliente, r.Id)));
+
+        var elegido = await ComoAsync(Usuario, () => permisos.ElegirAsync(_cliente, new AuxiliarContable.Permisos.ElegirGiroYMunicipioDto { Giro = "BAR", Municipio = "Cuernavaca" }));
+        (elegido.Cubierto, elegido.Municipio, elegido.Giro).ShouldBe((true, "Cuernavaca", "BAR"));
+        elegido.SinRegistro.ShouldContain("M-ALC");
+
+        var quitado = await ComoAsync(Usuario, () => permisos.QuitarRegistroAsync(_cliente, r.Id));
+        quitado.Registros.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Lo_de_otro_cliente_no_existe()
     {
         var otro = await CrearOrganizacionAsync("Otra tienda");

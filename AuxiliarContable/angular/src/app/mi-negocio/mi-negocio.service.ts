@@ -288,6 +288,17 @@ export interface PermisoDto {
   sinCuota: boolean; soloSiVendeAlcohol: boolean; nota?: string | null;
 }
 
+export interface RegistroDePermisoDto {
+  id: string; clave: string; nombre: string; folio?: string | null; emitido?: string | null; vence?: string | null; limite?: string | null;
+  dias?: number | null; estado: 'vencido' | 'por_vencer' | 'vigente' | 'sin_fecha'; documentoId?: string | null; capturadoPor: string;
+  confirmado: boolean; nota?: string | null; atendida: boolean;
+}
+
+export interface GuardarRegistroDePermisoDto {
+  id?: string | null; clave: string; nombre?: string | null; folio?: string | null; emitido?: string | null; vence?: string | null;
+  documentoId?: string | null; nota?: string | null; atendida?: boolean;
+}
+
 /** Qué permisos le tocan al negocio por su giro y su municipio (por ahora Morelos). */
 export interface PermisosDelNegocioDto {
   cubierto: boolean; nota?: string | null; estado: string; municipioInegi?: string | null; municipio?: string | null;
@@ -295,6 +306,8 @@ export interface PermisosDelNegocioDto {
   municipales: PermisoDto[]; estatales: PermisoDto[]; aperturaSinAlcoholUma?: number | null; aperturaConAlcoholUma?: number | null;
   impactoAmbiental?: string | null; temasAparte?: string | null; fuente: string;
   giros: { clave: string; nombre: string }[]; municipios: { clave: string; nombre: string }[];
+  registros: RegistroDePermisoDto[]; puedeEditar: boolean; esDespacho: boolean; compraAlcohol: boolean; tieneLicenciaDeAlcohol: boolean;
+  sinRegistro: string[];
 }
 
 /** El mapa de riesgos del cliente: un semáforo por riesgo, lo rojo primero. */
@@ -670,6 +683,23 @@ export class MiNegocioService {
     if (giro) params['giro'] = giro;
     if (municipio) params['municipio'] = municipio;
     return this.rest.request<void, PermisosDelNegocioDto>({ method: 'GET', url: `/api/app/permisos/${organizacionId}`, params }, this.api);
+  }
+
+  elegirGiroYMunicipio(organizacionId: string, giro: string | null, municipio: string | null): Observable<PermisosDelNegocioDto> {
+    return this.rest.request<unknown, PermisosDelNegocioDto>({ method: 'POST', url: `/api/app/permisos/elegir/${organizacionId}`, body: { giro, municipio } }, this.api);
+  }
+
+  guardarRegistroDePermiso(organizacionId: string, registro: GuardarRegistroDePermisoDto): Observable<PermisosDelNegocioDto> {
+    return this.rest.request<GuardarRegistroDePermisoDto, PermisosDelNegocioDto>(
+      { method: 'POST', url: `/api/app/permisos/guardar-registro/${organizacionId}`, body: registro }, this.api);
+  }
+
+  confirmarRegistroDePermiso(organizacionId: string, registroId: string): Observable<PermisosDelNegocioDto> {
+    return this.rest.request<void, PermisosDelNegocioDto>({ method: 'POST', url: `/api/app/permisos/confirmar-registro`, params: { organizacionId, registroId } }, this.api);
+  }
+
+  quitarRegistroDePermiso(organizacionId: string, registroId: string): Observable<PermisosDelNegocioDto> {
+    return this.rest.request<void, PermisosDelNegocioDto>({ method: 'POST', url: `/api/app/permisos/quitar-registro`, params: { organizacionId, registroId } }, this.api);
   }
 
   riesgos(organizacionId: string, anio: number, mes: number): Observable<MapaDeRiesgosDto> {

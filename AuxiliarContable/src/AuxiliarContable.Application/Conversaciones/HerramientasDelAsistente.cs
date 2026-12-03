@@ -64,6 +64,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string InventariosDelNegocio = "inventarios_del_negocio";
     public const string RiesgosDelNegocio = "riesgos_del_negocio";
     public const string PermisosDelNegocio = "permisos_del_negocio";
+    public const string GuardarPermiso = "guardar_permiso";
     public const string RentasDelNegocio = "rentas_del_negocio";
     public const string ResultadosDelNegocio = "estado_de_resultados";
     public const string FlujosDelNegocio = "flujos_de_efectivo";
@@ -578,6 +579,12 @@ public class HerramientasDelAsistente : ITransientDependency
                 "«municipio» (clave INEGI o nombre) consultan otro. Úsala para «¿qué permisos necesito?», «¿cuánto cuesta abrir…?», " +
                 "«¿necesito licencia de alcohol?». Las cifras son de la ley; el giro lo asigna el sistema: di que lo confirme en el municipio.",
                 """{"type":"object","properties":{"giro":{"type":"string","maxLength":20},"municipio":{"type":"string","maxLength":60}}}"""),
+            new(GuardarPermiso,
+                "GUARDA un permiso, licencia o multa que el usuario te DICE en el chat (solo si lo dice expresamente): clave del " +
+                "catálogo de permisos_del_negocio (M-FUNC, M-PC, M-SUELO, M-AMB, M-SANIT, M-ALC, E12…), OTRO con «nombre», o MULTA " +
+                "(multa o sello: «vence» = fecha en que se lo notificaron; hay 15 días para el recurso). Fechas AAAA-MM-DD. Si lo " +
+                "dice el despacho queda confirmado; si es el cliente, el despacho lo confirma después. Devuelve cómo quedó el calendario.",
+                """{"type":"object","properties":{"clave":{"type":"string","maxLength":10},"nombre":{"type":"string","maxLength":200},"folio":{"type":"string","maxLength":60},"emitido":{"type":"string","format":"date"},"vence":{"type":"string","format":"date"},"nota":{"type":"string","maxLength":500},"atendida":{"type":"boolean"}},"required":["clave"]}"""),
             new(RiesgosDelNegocio,
                 "El MAPA DE RIESGOS del negocio del cliente activo: un semáforo (rojo, ámbar, verde, sin datos) de liquidez a 13 " +
                 "semanas, capacidad de pago, dependencia de clientes y de proveedores, tipo de cambio, lista 69-B, cobranza vencida, " +
@@ -769,6 +776,7 @@ public class HerramientasDelAsistente : ITransientDependency
             InventariosDelNegocio => "Revisó el inventario",
             RiesgosDelNegocio => "Revisó el mapa de riesgos",
             PermisosDelNegocio => "Revisó los permisos",
+            GuardarPermiso => "Guardó el permiso en tu calendario",
             RentasDelNegocio => "Revisó las rentas",
             ResultadosDelNegocio => "Revisó el estado de resultados",
             FlujosDelNegocio => "Revisó el flujo de efectivo",
@@ -1072,6 +1080,18 @@ public class HerramientasDelAsistente : ITransientDependency
         var b = await _negocio.GetBancosAsync(organizacionId, anio, mes);
         b.SinFactura = b.SinFactura.Take(20).ToList();
         return JsonSerializer.Serialize(b, Json);
+    }
+
+    private async Task<string> GuardarPermisoAsync(Guid organizacionId, JsonElement entrada)
+    {
+        static DateOnly? Fecha(string? s) => DateOnly.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : null;
+        var p = await _permisos.GuardarRegistroAsync(organizacionId, new AuxiliarContable.Permisos.GuardarRegistroDePermisoDto
+        {
+            Clave = Texto(entrada, "clave"), Nombre = Opcional(entrada, "nombre"), Folio = Opcional(entrada, "folio"),
+            Emitido = Fecha(Opcional(entrada, "emitido")), Vence = Fecha(Opcional(entrada, "vence")), Nota = Opcional(entrada, "nota"),
+            Atendida = entrada.TryGetProperty("atendida", out var at) && at.ValueKind == JsonValueKind.True,
+        });
+        return JsonSerializer.Serialize(new { guardado = true, p.Registros, p.SinRegistro, nota = "Dile en una frase qué quedó y cuándo le avisaremos." }, Json);
     }
 
     private async Task<string> RiesgosDelNegocioAsync(Guid organizacionId, JsonElement entrada)
@@ -1404,8 +1424,10 @@ public class HerramientasDelAsistente : ITransientDependency
                 BancosDelNegocio => await BancosDelNegocioAsync(organizacionId, uso.Entrada),
                 InventariosDelNegocio => await InventariosDelNegocioAsync(organizacionId, uso.Entrada),
                 RiesgosDelNegocio => await RiesgosDelNegocioAsync(organizacionId, uso.Entrada),
+                GuardarPermiso => await GuardarPermisoAsync(organizacionId, uso.Entrada),
                 PermisosDelNegocio => JsonSerializer.Serialize(await _permisos.GetAsync(organizacionId, Opcional(uso.Entrada, "giro"), Opcional(uso.Entrada, "municipio")) is var pd
                     ? new { pd.Cubierto, pd.Nota, pd.Municipio, pd.MunicipioDelDomicilio, pd.Giro, pd.GiroNombre, pd.Actividad, pd.Uma, pd.Municipales, pd.Estatales,
+                            pd.Registros, pd.SinRegistro, pd.CompraAlcohol, pd.TieneLicenciaDeAlcohol,
                             pd.AperturaSinAlcoholUma, pd.AperturaConAlcoholUma, pd.ImpactoAmbiental, pd.TemasAparte, pd.Fuente,
                             giros = pd.Giros.Select(g => g.Clave + " " + g.Nombre) }
                     : null, Json),
