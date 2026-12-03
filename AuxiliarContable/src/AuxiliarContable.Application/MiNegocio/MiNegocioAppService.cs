@@ -1525,6 +1525,38 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         return dto;
     }
 
+    // ------------------------------------------------------------------------------------------- riesgos
+
+    public async Task<MapaDeRiesgosDto> GetRiesgosAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var b = await GetBancosAsync(organizacionId, anio, mes);
+        var p = await GetProveedoresAsync(organizacionId, anio, mes);
+        var c = await GetClientesAsync(organizacionId, anio, mes);
+        static MapaDeRiesgos.Dependencia? Dep(DependenciaDto? d) => d is null ? null : new(d.Hhi, d.Principal, d.PrincipalNombre);
+        static DateOnly? Fecha(string? s) => DateOnly.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : null;
+        var peor = b.MonedaExtranjera?.Monedas.OrderBy(m => m.Sensibilidad).FirstOrDefault();
+        var riesgos = MapaDeRiesgos.Armar(new MapaDeRiesgos.Entrada
+        {
+            HayContabilidad = b.HayContabilidad, Saldo = b.Saldo, DiasDeEfectivo = b.DiasDeEfectivo, HayProyeccion = b.Proyeccion is not null,
+            EnRojoNormal = Fecha(b.Proyeccion?.EnRojoNormal), EnRojoPresion = Fecha(b.Proyeccion?.EnRojoPresion),
+            UtilidadDeOperacionMensual = b.Capacidad?.UtilidadDeOperacionMensual,
+            Clientes = Dep(c.Dependencia), Proveedores = Dep(p.Dependencia), VentasDelAnio = c.VentasDelAnio,
+            SensibilidadCambiaria = Math.Min(0, peor?.Sensibilidad ?? 0), Moneda = peor?.Moneda ?? "",
+            Proveedores69BGrave = p.Proveedores.Count(x => x.Nivel69B == "grave"), Proveedores69BAlerta = p.Proveedores.Count(x => x.Nivel69B == "alerta"),
+            Clientes69BGrave = c.Clientes.Count(x => x.Nivel69B == "grave"), Clientes69BAlerta = c.Clientes.Count(x => x.Nivel69B == "alerta"),
+            PorCobrar = b.PorCobrar, PorCobrarVencido = b.PorCobrarVencido, PorPagar = b.PorPagar, PorPagarVencido = b.PorPagarVencido,
+            PosiblesDuplicados = p.PosiblesDuplicados.Count, Seguros = b.Seguros.Count,
+            Recurrentes = p.Recurrentes.Count, RecurrentesAlAnio = p.Recurrentes.Sum(r => r.ImporteTipico) * 12,
+        });
+        return new MapaDeRiesgosDto
+        {
+            Anio = anio, Mes = mes,
+            Riesgos = riesgos.Select(r => new RiesgoDto { Clave = r.Clave, Nombre = r.Nombre, Nivel = r.Nivel, Senal = r.Senal, QueHacer = r.QueHacer, Pestana = r.Pestana }).ToList(),
+        };
+    }
+
     // ------------------------------------------------------------------------------------------- inventarios
 
     public async Task<InventariosDto> GetInventariosAsync(Guid organizacionId, int anio, int mes)

@@ -1,4 +1,4 @@
-export type Pestana = 'platica' | 'paquete' | 'balance' | 'resultados' | 'flujos' | 'capital' | 'actividades' | 'notas' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios';
+export type Pestana = 'platica' | 'paquete' | 'balance' | 'resultados' | 'flujos' | 'capital' | 'actividades' | 'notas' | 'bancos' | 'inventarios' | 'rentas' | 'proveedores' | 'clientes' | 'precios' | 'riesgos';
 
 /** La misma pantalla sirve a dos entradas del menú: «Estados financieros» y «Mi negocio». */
 export type Modo = 'estados' | 'negocio';
@@ -21,6 +21,7 @@ export const DE_LOS_ESTADOS: DefDePestana[] = [
 
 export const DEL_NEGOCIO: DefDePestana[] = [
   { clave: 'platica', etiqueta: 'Platícame de tu negocio', icono: 'bi-chat-quote' },
+  { clave: 'riesgos', etiqueta: 'Riesgos', icono: 'bi-shield-exclamation' },
   { clave: 'proveedores', etiqueta: 'Proveedores', icono: 'bi-truck' },
   { clave: 'clientes', etiqueta: 'Clientes', icono: 'bi-people' },
   { clave: 'precios', etiqueta: 'Precios', icono: 'bi-tags' },

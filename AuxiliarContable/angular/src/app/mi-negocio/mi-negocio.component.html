@@ -819,6 +819,22 @@
       </section>
       <ng-container *ngTemplateOutlet="productos; context: { $implicit: pr }"></ng-container>
     }
+  } @else if (pestana() === 'riesgos') {
+    @if (riesgos(); as rg) {
+      <p class="mn-nota">Lo que más conviene atender, rojo primero, con lo que ya miden tus pestañas al cierre de {{ nombreDelMes(rg.mes) }} {{ rg.anio }}. Los límites de cada color son de método del despacho: se ajustan con el tiempo.</p>
+      <ul class="mn-lista" data-testid="mapa-de-riesgos">
+        @for (r of rg.riesgos; track r.clave) {
+          <li class="ig-alerta" [class.ig-alerta-error]="r.nivel === 'rojo'" [class.ig-alerta-aviso]="r.nivel === 'ambar'" [class.ig-alerta-exito]="r.nivel === 'verde'">
+            <p><strong>{{ r.nombre }}</strong> · {{ r.nivel === 'rojo' ? 'Atender ya' : r.nivel === 'ambar' ? 'Vigilar' : r.nivel === 'verde' ? 'Bien' : 'Sin datos' }}</p>
+            <p>{{ r.senal }}</p>
+            @if (r.queHacer !== '—') { <p><small>Qué hacer: {{ r.queHacer }}</small></p> }
+            @if (r.pestana === 'bancos' || r.pestana === 'proveedores' || r.pestana === 'clientes') {
+              <button type="button" class="ig-btn ig-btn-secundario" (click)="cambiarPestana(r.pestana)">Ver el detalle</button>
+            }
+          </li>
+        }
+      </ul>
+    }
   } @else if (pestana() === 'bancos') {
     @if (bancos(); as bk) {
       <section class="ig-panel mn-ecuacion">

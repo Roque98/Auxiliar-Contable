@@ -248,6 +248,10 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         bancos.Avisos.ShouldContain(a => a.Contains("estados de cuenta"));
         bancos.Proyeccion.ShouldNotBeNull().Semanas.Count.ShouldBe(13);
         bancos.Capacidad.ShouldNotBeNull().Meses.ShouldBeGreaterThan(0);
+
+        var riesgos = await ComoAsync(Usuario, () => _negocio.GetRiesgosAsync(_cliente, Dia.Year, Dia.Month));
+        riesgos.Riesgos.Select(r => r.Clave).ShouldContain("F1");
+        riesgos.Riesgos.ShouldAllBe(r => r.Nivel == "rojo" || r.Nivel == "ambar" || r.Nivel == "verde" || r.Nivel == "sin_datos");
     }
 
     private const string RfcCliente = "TMN010101AB1";

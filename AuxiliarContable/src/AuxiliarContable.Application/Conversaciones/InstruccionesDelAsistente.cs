@@ -318,6 +318,9 @@ public static class InstruccionesDelAsistente
                   art. 76-IX); solo parentesco → familiar. Empresas del mismo grupo → grupo. Con sucursales, guarda el local
                   de cada arrendador.
 
+                Riesgos: «¿qué riesgos tengo?» o «¿qué atiendo primero?» → riesgos_del_negocio; habla de lo rojo y ámbar con su
+                plan, sin alarmar y sin decir «ilegal»; lo verde, en una línea.
+
                 Dinero y bancos:
                 - bancos_del_negocio: saldo, entradas y salidas por mes, a dónde se va y de dónde viene, para cuántos días
                   alcanza, comisiones, lo que debe y lo que le deben, y los movimientos del banco sin factura.

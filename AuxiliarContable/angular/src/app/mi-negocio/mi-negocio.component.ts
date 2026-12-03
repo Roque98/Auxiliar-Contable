@@ -11,7 +11,7 @@ import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-
 import { AcercaDelNegocioComponent } from '../acerca-del-negocio/acerca-del-negocio.component';
 import { LoQueCuentaComponent } from '../lo-que-cuenta/lo-que-cuenta.component';
 import { TEMAS_DE_PESTANA } from '../lo-que-cuenta/temas';
-import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto, NormaDelBalanceDto, SeccionDelBalanceDto } from './mi-negocio.service';
+import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, MapaDeRiesgosDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto, NormaDelBalanceDto, SeccionDelBalanceDto } from './mi-negocio.service';
 
 import { DE_LOS_ESTADOS, DEL_NEGOCIO, Modo, Pestana, encabezadoDe, pestanasDe } from './pestanas';
 
@@ -86,6 +86,7 @@ export class MiNegocioComponent implements OnInit {
   readonly precios = signal<PreciosDto | null>(null);
   readonly clientesDelNegocio = signal<ClientesDto | null>(null);
   readonly bancos = signal<BancosDelNegocioDto | null>(null);
+  readonly riesgos = signal<MapaDeRiesgosDto | null>(null);
   readonly inventarios = signal<InventariosDto | null>(null);
   readonly rentas = signal<ArrendamientosDto | null>(null);
   /** Lo que el negocio dice de sus rentas, mientras lo edita. */
@@ -238,6 +239,8 @@ export class MiNegocioComponent implements OnInit {
       this.api.resultados(id, this.anio, this.mes).subscribe({ next: r => { this.resultados.set(r); listo(); }, error: fallo });
     } else if (this.pestana() === 'precios') {
       this.api.precios(id, this.anio, this.mes, null, this.lado()).subscribe({ next: p => { this.precios.set(p); listo(); }, error: fallo });
+    } else if (this.pestana() === 'riesgos') {
+      this.api.riesgos(id, this.anio, this.mes).subscribe({ next: x => { this.riesgos.set(x); listo(); }, error: fallo });
     } else if (this.pestana() === 'bancos') {
       this.api.bancos(id, this.anio, this.mes).subscribe({ next: x => { this.bancos.set(x); listo(); }, error: fallo });
     } else if (this.pestana() === 'rentas') {
