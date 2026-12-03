@@ -653,6 +653,7 @@ public class AuxiliarContableHttpApiHostModule : AbpModule
         await context.AddBackgroundWorkerAsync<Contabilidad.ConciliacionIntegralWorker>();
         await context.AddBackgroundWorkerAsync<MiNegocio.RevisorDeLoQueCuentaWorker>();
         await context.AddBackgroundWorkerAsync<Contabilidad.RecordatorioDeLoQueFaltaWorker>();
+        await context.AddBackgroundWorkerAsync<Contabilidad.AvisosDePermisosWorker>();
         await context.AddBackgroundWorkerAsync<Nomina.RecordatorioRepseWorker>();
 
         await FecharFacturasSinFechaAsync(context.ServiceProvider);

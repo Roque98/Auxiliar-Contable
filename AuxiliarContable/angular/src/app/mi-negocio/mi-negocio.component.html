@@ -825,12 +825,12 @@
         <p class="mn-nota">Los permisos, licencias y trámites que le tocan a tu negocio por su giro y su municipio, con su costo de la Ley de Ingresos 2026. Por ahora, Morelos.</p>
         <div class="mn-indicadores">
           <label class="mn-campo">Municipio
-            <select class="ig-control" [(ngModel)]="municipioDePermisos" (ngModelChange)="cargar()">
+            <select class="ig-control" [(ngModel)]="municipioDePermisos" (ngModelChange)="pm.puedeEditar ? elegirGiroYMunicipio() : cargar()">
               <option value="">{{ pm.municipioDelDomicilio ? pm.municipio + ' (de tu domicilio)' : 'Elige…' }}</option>
               @for (m of pm.municipios; track m.clave) { <option [value]="m.clave">{{ m.nombre }}</option> }
             </select></label>
           <label class="mn-campo">Giro
-            <select class="ig-control" [(ngModel)]="giroDePermisos" (ngModelChange)="cargar()">
+            <select class="ig-control" [(ngModel)]="giroDePermisos" (ngModelChange)="pm.puedeEditar ? elegirGiroYMunicipio() : cargar()">
               <option value="">{{ pm.actividad ? pm.giroNombre + ' (de tu constancia)' : 'Elige…' }}</option>
               @for (g of pm.giros; track g.clave) { <option [value]="g.clave">{{ g.nombre }}</option> }
             </select></label>
@@ -839,6 +839,62 @@
       </section>
       @if (pm.nota) { <div class="ig-alerta ig-alerta-aviso" role="status">{{ pm.nota }}</div> }
       @if (pm.cubierto && pm.giro) {
+        <section class="ig-panel mn-dependencia" data-testid="calendario-de-permisos">
+          <p class="mn-etiqueta">Tu calendario de permisos</p>
+          @if (pm.compraAlcohol && !pm.tieneLicenciaDeAlcohol) {
+            <div class="ig-alerta ig-alerta-error" role="status">Tus facturas de compra tienen cerveza, vino o licor y no vemos licencia de bebidas alcohólicas vigente. Si vendes alcohol, súbela; el inspector pide las facturas de lo que tienes en existencia.</div>
+          }
+          @if (pm.registros.length) {
+            <ul class="mn-lista">
+              @for (r of pm.registros; track r.id) {
+                <li class="ig-alerta" [class.ig-alerta-error]="r.estado === 'vencido'" [class.ig-alerta-aviso]="r.estado === 'por_vencer'" [class.ig-alerta-exito]="r.estado === 'vigente'">
+                  <p><strong>{{ r.nombre }}</strong>@if (r.folio) { · folio {{ r.folio }} }
+                    · {{ r.estado === 'vencido' ? 'Vencido' : r.estado === 'por_vencer' ? 'Vence pronto' : r.estado === 'vigente' ? 'Vigente' : 'Sin fecha' }}
+                    @if (r.limite) { ({{ r.clave === 'MULTA' ? 'recurso hasta' : 'vence' }} {{ r.limite }}@if (r.dias != null && r.dias >= 0) {, en {{ r.dias }} días}) }</p>
+                  <p><small>Lo capturó {{ r.capturadoPor === 'despacho' ? 'el despacho' : 'el cliente' }} · {{ r.confirmado ? 'confirmado por el despacho' : 'por confirmar' }}@if (r.documentoId) { · con documento }@if (r.nota) { · {{ r.nota }} }</small></p>
+                  @if (pm.puedeEditar) {
+                    <p>
+                      <button type="button" class="ig-btn ig-btn-secundario" (click)="editarRegistro(r)">Cambiar</button>
+                      @if (pm.esDespacho && !r.confirmado) { <button type="button" class="ig-btn ig-btn-principal" (click)="confirmarRegistro(r)">Confirmar</button> }
+                      <button type="button" class="ig-btn ig-btn-secundario" (click)="quitarRegistro(r)">Quitar</button>
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="mn-nota">Todavía no hay permisos registrados. Agrega tu licencia de funcionamiento y lo demás que ya tengas: te avisamos 60 y 30 días antes de que venzan.</p>
+          }
+          @if (pm.puedeEditar) {
+            @if (registro(); as reg) {
+              <div class="mn-indicadores">
+                <label class="mn-campo">Qué es
+                  <select class="ig-control" [(ngModel)]="reg.clave">
+                    @for (p of pm.municipales; track p.clave) { <option [value]="p.clave">{{ p.nombre }}</option> }
+                    @for (p of pm.estatales; track p.clave) { <option [value]="p.clave">{{ p.nombre }}</option> }
+                    <option value="OTRO">Otro permiso</option>
+                    <option value="MULTA">Multa o sello</option>
+                  </select></label>
+                @if (reg.clave === 'OTRO' || reg.clave === 'MULTA') {
+                  <label class="mn-campo">Nombre<input class="ig-control" [(ngModel)]="reg.nombre" maxlength="200" /></label>
+                }
+                <label class="mn-campo">Folio<input class="ig-control" [(ngModel)]="reg.folio" maxlength="60" /></label>
+                @if (reg.clave !== 'MULTA') { <label class="mn-campo">Fecha de emisión<input class="ig-control" type="date" [(ngModel)]="reg.emitido" /></label> }
+                <label class="mn-campo">{{ reg.clave === 'MULTA' ? 'Fecha en que te notificaron' : 'Vence' }}<input class="ig-control" type="date" [(ngModel)]="reg.vence" /></label>
+                @if (reg.clave === 'MULTA') { <label class="mn-campo"><input type="checkbox" [(ngModel)]="reg.atendida" /> Ya se presentó el recurso o se pagó</label> }
+                <label class="mn-campo">Foto o PDF<input class="ig-control" type="file" accept="application/pdf,image/*" (change)="elegirArchivoDelPermiso($event)" /></label>
+                <label class="mn-campo">Nota<input class="ig-control" [(ngModel)]="reg.nota" maxlength="500" /></label>
+              </div>
+              <p>
+                <button type="button" class="ig-btn ig-btn-principal" [disabled]="guardandoPermiso()" (click)="guardarRegistro()">{{ guardandoPermiso() ? 'Guardando…' : 'Guardar' }}</button>
+                <button type="button" class="ig-btn ig-btn-secundario" (click)="registro.set(null)">Cancelar</button>
+              </p>
+              @if (!pm.esDespacho) { <p class="mn-nota">El despacho lo revisa y lo confirma.</p> }
+            } @else {
+              <button type="button" class="ig-btn ig-btn-secundario" (click)="nuevoRegistro(pm.sinRegistro[0] ?? 'M-FUNC')">Agregar permiso, licencia o multa</button>
+            }
+          }
+        </section>
         @if (pm.aperturaSinAlcoholUma != null) {
           <p class="mn-nota">Para abrir, lo mínimo de pago único en {{ pm.municipio }} es de unas {{ pm.aperturaSinAlcoholUma | number: '1.0-1' }} UMA ({{ pm.aperturaSinAlcoholUma * pm.uma | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }})@if (pm.aperturaConAlcoholUma != null) {; con venta de alcohol, {{ pm.aperturaConAlcoholUma | number: '1.0-1' }} UMA ({{ pm.aperturaConAlcoholUma * pm.uma | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }})}.</p>
         }
@@ -853,6 +909,7 @@
               }
               <p><small>{{ p.concepto }}@if (p.fundamento) { · {{ p.fundamento }}}</small></p>
               @if (p.nota) { <p><small>{{ p.nota }}</small></p> }
+              @if (registroDe(pm, p.clave); as rg) { <p><small><strong>Registrado:</strong> {{ rg.limite ? 'vence ' + rg.limite : 'sin fecha' }}{{ rg.confirmado ? '' : ' (por confirmar)' }}</small></p> }
             </li>
           }
         </ul>
@@ -880,7 +937,7 @@
             <p><strong>{{ r.nombre }}</strong> · {{ r.nivel === 'rojo' ? 'Atender ya' : r.nivel === 'ambar' ? 'Vigilar' : r.nivel === 'verde' ? 'Bien' : 'Sin datos' }}</p>
             <p>{{ r.senal }}</p>
             @if (r.queHacer !== '—') { <p><small>Qué hacer: {{ r.queHacer }}</small></p> }
-            @if (r.pestana === 'bancos' || r.pestana === 'proveedores' || r.pestana === 'clientes') {
+            @if (r.pestana === 'bancos' || r.pestana === 'proveedores' || r.pestana === 'clientes' || r.pestana === 'permisos') {
               <button type="button" class="ig-btn ig-btn-secundario" (click)="cambiarPestana(r.pestana)">Ver el detalle</button>
             }
           </li>

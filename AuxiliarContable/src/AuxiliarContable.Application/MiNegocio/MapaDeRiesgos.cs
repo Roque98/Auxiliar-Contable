@@ -52,6 +52,18 @@ public static class MapaDeRiesgos
         public decimal CrecimientoReal { get; init; }
         public decimal CrecimientoNominal { get; init; }
         public int Recurrentes { get; init; }
+
+        /// <summary>Hay catálogo de permisos para su municipio (Morelos) y giro.</summary>
+        public bool PermisosCubierto { get; init; }
+
+        public int PermisosVencidos { get; init; }
+        public int PermisosPorVencer { get; init; }
+
+        /// <summary>Licencia de funcionamiento u otro permiso del catálogo sin ningún registro.</summary>
+        public int PermisosSinRegistro { get; init; }
+
+        public bool AlcoholSinLicencia { get; init; }
+        public DateOnly Hoy { get; init; } = DateOnly.FromDateTime(DateTime.Today);
         public decimal RecurrentesAlAnio { get; init; }
     }
 
@@ -145,6 +157,22 @@ public static class MapaDeRiesgos
         r.Add(new("N5a", "Desastre o robo sin seguro", e.Seguros > 0 ? Verde : Ambar,
             e.Seguros > 0 ? $"Pagas {e.Seguros} seguro(s) según tus facturas." : "No vemos facturas de seguros.",
             e.Seguros > 0 ? "Revisa en la carátula que lo asegurado alcance." : "Piensa qué te pasaría con un robo, un incendio o una inundación; cotiza un paquete pyme.", "bancos"));
+
+        // N6b Permisos y clausura
+        if (e.PermisosCubierto)
+        {
+            var alcoholRojo = e.AlcoholSinLicencia && e.Hoy.Month >= 3;
+            var nivel = e.PermisosVencidos > 0 || alcoholRojo ? Rojo : e.PermisosPorVencer > 0 || e.PermisosSinRegistro > 0 || e.AlcoholSinLicencia ? Ambar : Verde;
+            var partes = new List<string>();
+            if (e.PermisosVencidos > 0) { partes.Add($"{e.PermisosVencidos} vencido(s)"); }
+            if (e.PermisosPorVencer > 0) { partes.Add($"{e.PermisosPorVencer} por vencer en 60 días"); }
+            if (e.PermisosSinRegistro > 0) { partes.Add($"{e.PermisosSinRegistro} sin registrar"); }
+            if (e.AlcoholSinLicencia) { partes.Add("compras alcohol y no vemos licencia"); }
+            r.Add(new("N6b", "Permisos y clausura", nivel,
+                partes.Count == 0 ? "Tus permisos registrados están vigentes." : "Permisos: " + string.Join("; ", partes) + ".",
+                nivel == Verde ? "—" : "Renueva lo vencido y sube lo que ya tienes: una clausura de protección civil o de alcoholes puede durar hasta 30 días hábiles.",
+                "permisos"));
+        }
 
         // N8 Ventas reales (techo del negocio)
         if (e.VentasReales is AnalisisDeVentasReales.Creciendo or AnalisisDeVentasReales.Estancado or AnalisisDeVentasReales.Cayendo)
