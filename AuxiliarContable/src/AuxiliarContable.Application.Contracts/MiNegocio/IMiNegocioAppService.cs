@@ -442,6 +442,20 @@ public class ClientesDto
     public List<string> Avisos { get; set; } = [];
 }
 
+public class PosibleDuplicadoDto
+{
+    public string Rfc { get; set; } = "";
+    public string Nombre { get; set; } = "";
+
+    /// <summary>Subtotal en pesos (sin impuestos) de cada una.</summary>
+    public decimal Importe { get; set; }
+
+    public string Fecha1 { get; set; } = "";
+    public string Uuid1 { get; set; } = "";
+    public string Fecha2 { get; set; } = "";
+    public string Uuid2 { get; set; } = "";
+}
+
 /// <summary>Qué tanto depende el negocio de pocos clientes o proveedores (sin el público en general).</summary>
 public class DependenciaDto
 {
@@ -1093,6 +1107,9 @@ public class ProveedoresDto
 
     public List<ProveedorResumenDto> Proveedores { get; set; } = [];
     public DependenciaDto? Dependencia { get; set; }
+
+    /// <summary>Facturas de compra de los últimos doce meses que podrían estar repetidas (mismo proveedor e importe, a pocos días).</summary>
+    public List<PosibleDuplicadoDto> PosiblesDuplicados { get; set; } = [];
     public ListaSatDto Lista69B { get; set; } = new();
     public List<string> Avisos { get; set; } = [];
 }
