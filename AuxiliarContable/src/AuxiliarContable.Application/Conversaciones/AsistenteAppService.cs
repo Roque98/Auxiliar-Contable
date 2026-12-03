@@ -228,6 +228,14 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
                 }
             }
 
+            // El aviso del Excel fue un falso positivo y el modelo lo dice: esa vuelta no se le enseña a la persona.
+            if (usos.Count == 0 && excelPedido && respuesta.Texto.Trim().Trim('«', '»', '.', '"') == ExcelDelCalculo.SinCalculo)
+            {
+                Logger.LogInformation("Chat: se pidió el Excel de un cálculo que no lo era; se descarta.");
+                await GuardarAsync(RolDelMensaje.Asistente, string.Empty, bloques, respuesta.Uso.TokensDeEntrada + respuesta.Uso.TokensDeSalida);
+                break;
+            }
+
             await GuardarAsync(RolDelMensaje.Asistente, respuesta.Texto, bloques,
                 respuesta.Uso.TokensDeEntrada + respuesta.Uso.TokensDeSalida);
 

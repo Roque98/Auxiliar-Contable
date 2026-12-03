@@ -17,16 +17,27 @@ public static class ExcelDelCalculo
     private static readonly Regex EncabezadoDeCalculo = new(@"(?i)\b(operaci[oó]n|c[aá]lculo|f[oó]rmula|procedimiento)\b",
         RegexOptions.CultureInvariant);
 
-    // Una cuenta dentro de una celda: «320.21 × 30», «9,606.30 − 7,168.52», «2,437.78 * 10.88 %», «3,400 ÷ 7».
-    private static readonly Regex Cuenta = new(@"\d[\d,]*(\.\d+)?\s*%?\s*(×|÷|−|\*|\s[+\-/x]\s)\s*\$?\d",
+    // Una cuenta dentro de una celda: «320.21 × 30», «9,606.30 − 7,168.52», «2,437.78 * 10.88 %», «3,400 ÷ 7». El signo va con
+    // espacios: «61×61» o «1.22×2.44» son MEDIDAS de un producto, no cuentas (3-dic-2026: una tabla de claves SAT de plafón y
+    // tablaroca se tomó por cálculo y el asistente armó un Excel inventado con el ejemplo de sus instrucciones).
+    private static readonly Regex Cuenta = new(@"\d[\d,]*(\.\d+)?\s*%?\s+(×|÷|−|\*|[+\-/x])\s+\$?\d",
         RegexOptions.CultureInvariant);
+
+    // Medidas: «61 x 61 cm», «1.22 × 2.44 m», «2 x 4 pulgadas».
+    private static readonly Regex Medida = new(@"\d\s*[x×]\s*\d[\d.,]*\s*(cm|mm|m|mts|metros|in|pulg\w*|"")(\W|$)",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     public const string Aviso =
         "Tu respuesta trae un cálculo y todavía no armaste su Excel con fórmulas. Llama ahora generar_archivo con formato " +
         "«excel» y «calculo»: el mismo desglose paso a paso (hoja «Datos» con los supuestos en amarillo, una hoja por " +
         "cálculo, las tablas que usaste) y que los resultados coincidan con los que diste. Si lo regresa con error, " +
-        "corrígelo. Después contesta SOLO una línea: «Te dejé abajo el Excel con fórmulas: si cambias los datos amarillos, " +
-        "todo se recalcula.». No repitas la respuesta.";
+        "corrígelo. Usa SOLO las cifras de tu respuesta de este turno, NUNCA los ejemplos de tus instrucciones. Después " +
+        "contesta SOLO una línea: «Te dejé abajo el Excel con fórmulas: si cambias los datos amarillos, todo se " +
+        "recalcula.». No repitas la respuesta. Si tu respuesta en realidad NO trae un cálculo con importes (p. ej. es una " +
+        "tabla de claves, medidas o datos), no armes nada y contesta exactamente: " + SinCalculo;
+
+    /// <summary>Lo que contesta el modelo cuando el aviso fue un falso positivo: no se le enseña a la persona.</summary>
+    public const string SinCalculo = "SIN_CALCULO";
 
     /// <summary>¿La respuesta es un cálculo de varios pasos? Una tabla con columna de operación o con dos cuentas o más.</summary>
     public static bool EsCalculo(string? texto)
@@ -48,7 +59,7 @@ public static class ExcelDelCalculo
             return true;
         }
 
-        return tabla.SelectMany(l => l.Split('|')).Count(c => Cuenta.IsMatch(c)) >= 2;
+        return tabla.SelectMany(l => l.Split('|')).Count(c => Cuenta.IsMatch(c) && !Medida.IsMatch(c)) >= 2;
     }
 
     /// <summary>¿Este uso armó un Excel con «calculo»?</summary>
