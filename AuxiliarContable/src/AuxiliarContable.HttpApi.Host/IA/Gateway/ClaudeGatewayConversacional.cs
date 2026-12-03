@@ -114,6 +114,14 @@ public class ClaudeGatewayConversacional : IModeloConversacional
                         $"claude-gateway respondió {codigo}.");
                 }
 
+                var d = Diagnostico(contenido);
+                if (d.Rara)
+                {
+                    // Para entender respuestas raras (3-dic-2026: «no pude consultar la ley» sin pedir herramientas).
+                    _logger.LogWarning("claude-gateway: subtype={Subtype} turnos={Turnos} error={Error} estructurada={Estructurada} denegadas={Denegadas} salida={Salida}",
+                        d.Subtype, d.Turnos, d.EsError, d.Estructurada, d.Denegadas, d.TokensDeSalida);
+                }
+
                 return Leer(contenido, solicitud.Herramientas);
             }
         }
@@ -240,6 +248,33 @@ public class ClaudeGatewayConversacional : IModeloConversacional
     }
 
     /// <summary>La respuesta del gateway a bloques del turno. Una herramienta que no se ofreció no se ejecuta.</summary>
+    public sealed record DiagnosticoDelGateway(string Subtype, int Turnos, bool EsError, bool Estructurada, int Denegadas, int TokensDeSalida)
+    {
+        /// <summary>Lo normal es «success», 1-2 turnos (el de la salida estructurada), sin error ni herramientas denegadas.</summary>
+        public bool Rara => Subtype != "success" || EsError || !Estructurada || Denegadas > 0 || Turnos > 3;
+    }
+
+    /// <summary>Lo que dice claude -p de su corrida (subtype, num_turns, is_error, permission_denials), para el registro.</summary>
+    public static DiagnosticoDelGateway Diagnostico(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var r = doc.RootElement;
+            return new DiagnosticoDelGateway(
+                r.TryGetProperty("subtype", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() ?? "" : "",
+                Entero(r, "num_turns"),
+                r.TryGetProperty("is_error", out var e) && e.ValueKind == JsonValueKind.True,
+                r.TryGetProperty("structured_output", out var o) && o.ValueKind == JsonValueKind.Object,
+                r.TryGetProperty("permission_denials", out var p) && p.ValueKind == JsonValueKind.Array ? p.GetArrayLength() : 0,
+                r.TryGetProperty("usage", out var u) && u.ValueKind == JsonValueKind.Object ? Entero(u, "output_tokens") : 0);
+        }
+        catch (JsonException)
+        {
+            return new DiagnosticoDelGateway("no_json", 0, true, false, 0, 0);
+        }
+    }
+
     public static RespuestaDeConversacion Leer(string json, IReadOnlyList<HerramientaDelModelo> herramientas)
     {
         using var doc = JsonDocument.Parse(json);
