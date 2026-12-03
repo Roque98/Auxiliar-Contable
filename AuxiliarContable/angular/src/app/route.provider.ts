@@ -78,8 +78,6 @@ export const ORDEN_DEL_EQUIPO = [
   '::Menu:Sentencias',
   '::Menu:CoberturaMunicipal',
   '::Menu:Ayuda',
-  // No está en la lista del usuario: va al final, en espera de que diga qué hacer con ella
-  '::Menu:Normativa',
 ];
 
 /** Quién es «el despacho» (Owner o Developer): los únicos con permiso de roles. El auxiliar es Administrador. */
@@ -320,15 +318,6 @@ function configureRoutes() {
       invisible: true,
     },
 
-    // Análisis normativo del despacho: núcleo fiscal + leyes que activa el perfil del cliente. Solo el equipo.
-    {
-      path: '/normativa',
-      name: '::Menu:Normativa',
-      iconClass: 'bi bi-journal-check',
-      order: 1.47,
-      layout: eLayoutType.application,
-      requiredPolicy: 'AuxiliarContable.Organizaciones',
-    },
 
     // Mi información: facturas, dinero, control interno y todo (cada operación con sus tres patas). Mismo criterio.
     {
