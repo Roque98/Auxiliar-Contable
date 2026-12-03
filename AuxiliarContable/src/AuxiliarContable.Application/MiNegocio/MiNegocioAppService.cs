@@ -1444,6 +1444,12 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         }
 
         dto.Avisos.AddRange(libro.Avisos);
+        dto.MonedaExtranjera = await MonedaExtranjeraAsync(organizacionId, anio, mes);
+        foreach (var m in dto.MonedaExtranjera?.Monedas.Where(m => m.Sensibilidad < 0 && m.ComprasPesos > 0) ?? [])
+        {
+            dto.Avisos.Add($"Compras {m.ComprasOriginal:N2} {m.Moneda} al año y vendes {m.VentasOriginal:N2} {m.Moneda}: si el {m.Moneda} sube 10 %, tu costo sube unos ${-m.Sensibilidad:N0} sin que suba tu ingreso. Revisa si puedes pasarlo al precio, pactar el tipo de cambio con tu proveedor o cubrirte.");
+        }
+
         if (dto.DiasDeEfectivo is < 30 and >= 0 && dto.PorPagar > dto.Saldo)
         {
             dto.Avisos.Add($"El dinero alcanza para unos {dto.DiasDeEfectivo} días de salidas y se debe más a proveedores de lo que hay en caja y bancos: prioriza pagos y acelera la cobranza.");
@@ -1893,6 +1899,42 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         var filas = await _ejecutor.ToListAsync(q.Take(100_000));
         return filas.Select(f => new Fila(f.OrganizacionId, f.EmisorRfc, f.EmisorNombre, f.ReceptorRfc, f.ReceptorNombre, f.Fecha, f.ClaveProdServ,
             f.ClaveUnidad, f.Unidad, f.Descripcion, f.Cantidad, f.Cantidad == 0 ? 0 : (f.Importe - f.Descuento) / f.Cantidad * f.TipoDeCambio)).ToList();
+    }
+
+    /// <summary>Compras y ventas en otra moneda de los doce meses que terminan en el mes, de los CFDI de ingreso vigentes.</summary>
+    private async Task<MonedaExtranjeraDto?> MonedaExtranjeraAsync(Guid organizacionId, int anio, int mes)
+    {
+        var hasta = new DateOnly(anio, mes, DateTime.DaysInMonth(anio, mes));
+        var desde = hasta.AddYears(-1).AddDays(1);
+        var rfc = await RfcDelClienteAsync(organizacionId);
+        if (rfc.Length == 0)
+        {
+            return null;
+        }
+
+        var docs = await _documentos.GetQueryableAsync();
+        var q = from r in (await _renglones.GetQueryableAsync()).Where(r => r.OrganizacionId == organizacionId)
+                join d in docs on r.DocumentoId equals d.Id
+                where r.Fecha >= desde && r.Fecha <= hasta && r.TipoDeComprobante == "I" && (d.EstatusSat == null || d.EstatusSat != "Cancelado")
+                select new { r.EmisorRfc, r.ReceptorRfc, r.Moneda, r.TipoDeCambio, r.Importe, r.Descuento };
+        var filas = await _ejecutor.ToListAsync(q.Take(100_000));
+        var renglones = filas.Where(f => f.EmisorRfc == rfc || f.ReceptorRfc == rfc)
+            .Select(f => new AnalisisCambiario.Renglon(f.EmisorRfc == rfc, f.Moneda, f.Importe - f.Descuento, f.TipoDeCambio));
+        if (AnalisisCambiario.Calcular(renglones) is not { } e)
+        {
+            return null;
+        }
+
+        return new MonedaExtranjeraDto
+        {
+            Desde = desde.ToString("yyyy-MM-dd"), Hasta = hasta.ToString("yyyy-MM-dd"), ComprasPesos = e.ComprasPesos, VentasPesos = e.VentasPesos,
+            PorcentajeDeCompras = e.PorcentajeDeCompras, PorcentajeDeVentas = e.PorcentajeDeVentas,
+            Monedas = e.Monedas.Select(m => new ExposicionPorMonedaDto
+            {
+                Moneda = m.Moneda, ComprasOriginal = m.ComprasOriginal, VentasOriginal = m.VentasOriginal, ComprasPesos = m.ComprasPesos,
+                VentasPesos = m.VentasPesos, TipoDeCambioPromedio = m.TipoDeCambioPromedio, Posicion = m.Posicion, Sensibilidad = m.Sensibilidad,
+            }).ToList(),
+        };
     }
 
     /// <summary>El RFC del perfil del cliente; si no lo tiene, el que más aparece en sus facturas (es él).</summary>

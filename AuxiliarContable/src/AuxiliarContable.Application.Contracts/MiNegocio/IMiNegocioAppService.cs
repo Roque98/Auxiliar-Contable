@@ -331,7 +331,41 @@ public class BancosDelNegocioDto
     public DateTime? ConciliadaUtc { get; set; }
     public List<CuentaBancariaDto> Cuentas { get; set; } = [];
     public List<MovimientoSinFacturaDto> SinFactura { get; set; } = [];
+
+    /// <summary>Compras y ventas en otra moneda de los últimos doce meses (de los CFDI); null si todo es en pesos.</summary>
+    public MonedaExtranjeraDto? MonedaExtranjera { get; set; }
+
     public List<string> Avisos { get; set; } = [];
+}
+
+public class MonedaExtranjeraDto
+{
+    public string Desde { get; set; } = "";
+    public string Hasta { get; set; } = "";
+    public decimal ComprasPesos { get; set; }
+    public decimal VentasPesos { get; set; }
+
+    /// <summary>% de las compras (en pesos) que fueron en otra moneda.</summary>
+    public decimal PorcentajeDeCompras { get; set; }
+
+    public decimal PorcentajeDeVentas { get; set; }
+    public List<ExposicionPorMonedaDto> Monedas { get; set; } = [];
+}
+
+public class ExposicionPorMonedaDto
+{
+    public string Moneda { get; set; } = "";
+    public decimal ComprasOriginal { get; set; }
+    public decimal VentasOriginal { get; set; }
+    public decimal ComprasPesos { get; set; }
+    public decimal VentasPesos { get; set; }
+    public decimal TipoDeCambioPromedio { get; set; }
+
+    /// <summary>Ventas − compras en la moneda: negativo, una subida de esa moneda le encarece; positivo, le favorece.</summary>
+    public decimal Posicion { get; set; }
+
+    /// <summary>Pesos que cambiaría el margen si esa moneda sube 10 % (negativo: pierde).</summary>
+    public decimal Sensibilidad { get; set; }
 }
 
 public class FlujoDelMesDto
