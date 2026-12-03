@@ -1204,6 +1204,19 @@
             {{ d.claseA }} (A) juntan el 80 %, {{ d.claseB }} (B) el siguiente 15 % y {{ d.claseC }} (C) el resto.@if (d.publicoEnGeneral) { Fuera del índice: {{ d.publicoEnGeneral | number: '1.0-1' }} % al público en general. }</p>
         </section>
       }
+      @if (cl.ventasReales; as vr) {
+        <section class="ig-panel mn-dependencia" data-testid="ventas-reales">
+          <p class="mn-etiqueta">Tus ventas sin inflación (últimos doce meses contra los doce anteriores)</p>
+          @if (vr.estado === 'creciendo' || vr.estado === 'estancado' || vr.estado === 'cayendo') {
+            <p><span class="ig-etiqueta" [class.mn-alerta]="vr.estado === 'cayendo'">{{ vr.estado === 'creciendo' ? 'Creciendo' : vr.estado === 'estancado' ? 'Estancado' : 'Cayendo' }}</span>
+              En pesos {{ vr.crecimientoNominal >= 0 ? 'subieron' : 'bajaron' }} {{ (vr.crecimientoNominal < 0 ? -vr.crecimientoNominal : vr.crecimientoNominal) | number: '1.0-1' }} %;
+              con una inflación de {{ vr.inflacion | number: '1.0-1' }} %, en realidad {{ vr.crecimientoReal >= 0 ? 'crecieron' : 'bajaron' }} <strong>{{ (vr.crecimientoReal < 0 ? -vr.crecimientoReal : vr.crecimientoReal) | number: '1.0-1' }} %</strong>.</p>
+            <p class="mn-nota">Últimos doce meses {{ vr.ultimosDoceReal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} contra {{ vr.anterioresDoceReal | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}, en pesos de {{ vr.mesDelIndice }} (INPC de Banxico), de tus facturas de venta menos notas de crédito.</p>
+          } @else {
+            <p class="mn-nota">{{ vr.nota }}</p>
+          }
+        </section>
+      }
       @for (a of cl.avisos; track a) {
         <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
       }

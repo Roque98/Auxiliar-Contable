@@ -9,6 +9,7 @@ using AuxiliarContable.Organizaciones;
 using AuxiliarContable.PerfilesFiscales;
 using AuxiliarContable.Proveedores;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Logging;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
@@ -1284,7 +1285,69 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             dto.Avisos.Add($"Hay ${dto.Vencido:N2} con más de 90 días sin cobrar: revisa la cobranza y, si ya es incobrable, cómo deducirlo (art. 27-XV LISR) y reconocerlo (NIF C-3).");
         }
 
+        dto.VentasReales = await VentasRealesAsync(organizacionId, anio, mes);
+        if (dto.VentasReales is { Estado: AnalisisDeVentasReales.Cayendo or AnalisisDeVentasReales.Estancado } vr)
+        {
+            dto.Avisos.Add(vr.Estado == AnalisisDeVentasReales.Cayendo
+                ? $"Quitando la inflación, tus ventas de los últimos doce meses bajaron {-vr.CrecimientoReal:N1} % contra los doce anteriores (en pesos subieron {vr.CrecimientoNominal:N1} %). Revisa precios, clientes perdidos y competencia."
+                : $"Quitando la inflación, tus ventas están prácticamente iguales que hace un año ({vr.CrecimientoReal:N1} % real). Si llevas así varios meses, puede ser el techo del negocio: vale la pena pensar en qué sigue.");
+        }
+
         return dto;
+    }
+
+    /// <summary>Ventas facturadas (ingresos menos notas de crédito, vigentes, sin IVA) de 24 meses, sin inflación con el INPC.</summary>
+    private async Task<VentasRealesDto> VentasRealesAsync(Guid organizacionId, int anio, int mes)
+    {
+        var indice = LazyServiceProvider.LazyGetRequiredService<Economia.IIndiceDePrecios>();
+        if (!indice.EstaConfigurado)
+        {
+            return new VentasRealesDto { Estado = "sin_indice", Nota = "Falta conectar el INPC de Banxico para quitarle la inflación a tus ventas." };
+        }
+
+        var rfc = await RfcDelClienteAsync(organizacionId);
+        if (rfc.Length == 0)
+        {
+            return new VentasRealesDto { Estado = "sin_datos", Nota = "Falta el RFC en el perfil fiscal." };
+        }
+
+        var hasta = new DateOnly(anio, mes, DateTime.DaysInMonth(anio, mes));
+        var desde = new DateOnly(anio, mes, 1).AddMonths(-23);
+        await _lector.LeerPendientesAsync(organizacionId, 2000);
+        var docs = await _documentos.GetQueryableAsync();
+        var q = from x in (await _renglones.GetQueryableAsync()).Where(x => x.OrganizacionId == organizacionId && x.EmisorRfc == rfc)
+                join d in docs on x.DocumentoId equals d.Id
+                where x.Fecha >= desde && x.Fecha <= hasta && (x.TipoDeComprobante == "I" || x.TipoDeComprobante == "E")
+                      && (d.EstatusSat == null || d.EstatusSat != "Cancelado")
+                select new { x.Fecha, x.TipoDeComprobante, x.Importe, x.Descuento, x.TipoDeCambio };
+        var filas = await _ejecutor.ToListAsync(q.Take(200_000));
+        var ventas = filas.GroupBy(f => f.Fecha.Year * 100 + f.Fecha.Month).ToDictionary(g => g.Key,
+            g => g.Sum(f => (f.TipoDeComprobante == "E" ? -1 : 1) * (f.Importe - f.Descuento) * (f.TipoDeCambio > 0 ? f.TipoDeCambio : 1)));
+
+        IReadOnlyDictionary<int, decimal> inpc;
+        try
+        {
+            inpc = await indice.InpcAsync(anio - 3);
+        }
+        catch (Economia.IndiceNoDisponibleException ex)
+        {
+            Logger.LogWarning("INPC no disponible: {Mensaje}", ex.Message);
+            return new VentasRealesDto { Estado = "sin_indice", Nota = "Banxico no respondió; intenta más tarde." };
+        }
+
+        var r = AnalisisDeVentasReales.Calcular(ventas, inpc, anio * 100 + mes);
+        if (r is null)
+        {
+            return new VentasRealesDto { Estado = "sin_datos", Nota = $"Hacen falta al menos {AnalisisDeVentasReales.MesesMinimos} meses con facturas de venta en cada uno de los dos últimos años." };
+        }
+
+        return new VentasRealesDto
+        {
+            Estado = r.Estado, UltimosDoceNominal = r.UltimosDoceNominal, AnterioresDoceNominal = r.AnterioresDoceNominal,
+            CrecimientoNominal = r.CrecimientoNominal, UltimosDoceReal = r.UltimosDoceReal, AnterioresDoceReal = r.AnterioresDoceReal,
+            CrecimientoReal = r.CrecimientoReal, Inflacion = r.Inflacion, MesDelIndice = $"{r.MesDelIndice / 100}-{r.MesDelIndice % 100:00}",
+            Meses = r.Meses.Select(m => new VentaRealDelMesDto { Periodo = $"{m.Clave / 100}-{m.Clave % 100:00}", Nominal = m.Nominal, Real = m.Real }).ToList(),
+        };
     }
 
     public async Task<FichaDeClienteDto> GetClienteAsync(Guid organizacionId, int anio, int mes, string rfc)
@@ -1549,6 +1612,8 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
             PorCobrar = b.PorCobrar, PorCobrarVencido = b.PorCobrarVencido, PorPagar = b.PorPagar, PorPagarVencido = b.PorPagarVencido,
             PosiblesDuplicados = p.PosiblesDuplicados.Count, Seguros = b.Seguros.Count,
             Recurrentes = p.Recurrentes.Count, RecurrentesAlAnio = p.Recurrentes.Sum(r => r.ImporteTipico) * 12,
+            VentasReales = c.VentasReales?.Estado ?? "", CrecimientoReal = c.VentasReales?.CrecimientoReal ?? 0,
+            CrecimientoNominal = c.VentasReales?.CrecimientoNominal ?? 0,
         });
         return new MapaDeRiesgosDto
         {

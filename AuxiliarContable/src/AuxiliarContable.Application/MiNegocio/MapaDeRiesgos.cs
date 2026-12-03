@@ -46,6 +46,11 @@ public static class MapaDeRiesgos
         public decimal PorPagarVencido { get; init; }
         public int PosiblesDuplicados { get; init; }
         public int Seguros { get; init; }
+        /// <summary>creciendo, estancado, cayendo, sin_indice o sin_datos (de AnalisisDeVentasReales).</summary>
+        public string VentasReales { get; init; } = "";
+
+        public decimal CrecimientoReal { get; init; }
+        public decimal CrecimientoNominal { get; init; }
         public int Recurrentes { get; init; }
         public decimal RecurrentesAlAnio { get; init; }
     }
@@ -140,6 +145,16 @@ public static class MapaDeRiesgos
         r.Add(new("N5a", "Desastre o robo sin seguro", e.Seguros > 0 ? Verde : Ambar,
             e.Seguros > 0 ? $"Pagas {e.Seguros} seguro(s) según tus facturas." : "No vemos facturas de seguros.",
             e.Seguros > 0 ? "Revisa en la carátula que lo asegurado alcance." : "Piensa qué te pasaría con un robo, un incendio o una inundación; cotiza un paquete pyme.", "bancos"));
+
+        // N8 Ventas reales (techo del negocio)
+        if (e.VentasReales is AnalisisDeVentasReales.Creciendo or AnalisisDeVentasReales.Estancado or AnalisisDeVentasReales.Cayendo)
+        {
+            r.Add(new("N8", "Ventas sin inflación", e.VentasReales == AnalisisDeVentasReales.Cayendo ? Rojo : e.VentasReales == AnalisisDeVentasReales.Estancado ? Ambar : Verde,
+                $"Últimos doce meses contra los doce anteriores: {e.CrecimientoReal:+0.0;-0.0;0} % sin inflación ({e.CrecimientoNominal:+0.0;-0.0;0} % en pesos).",
+                e.VentasReales == AnalisisDeVentasReales.Creciendo ? "—"
+                    : "Revisa precios contra la inflación, clientes que dejaron de comprar y competencia; si ya topaste, piensa en otra sucursal, otro formato o un negocio de al lado.",
+                "clientes"));
+        }
 
         // Contratos (recurrentes): solo informa; el CFDI no dice si hay contrato firmado
         if (e.Recurrentes > 0)

@@ -530,7 +530,43 @@ public class ClientesDto
     public List<ClienteResumenDto> Clientes { get; set; } = [];
     public DependenciaDto? Dependencia { get; set; }
     public ListaSatDto Lista69B { get; set; } = new();
+
+    /// <summary>Ventas facturadas sin inflación (INPC de Banxico): últimos doce meses contra los doce anteriores.</summary>
+    public VentasRealesDto? VentasReales { get; set; }
+
     public List<string> Avisos { get; set; } = [];
+}
+
+public class VentasRealesDto
+{
+    /// <summary>creciendo, estancado, cayendo; o sin_indice (falta el INPC) o sin_datos (faltan meses).</summary>
+    public string Estado { get; set; } = "";
+
+    public string? Nota { get; set; }
+    public decimal UltimosDoceNominal { get; set; }
+    public decimal AnterioresDoceNominal { get; set; }
+    public decimal CrecimientoNominal { get; set; }
+
+    /// <summary>En pesos del último INPC publicado.</summary>
+    public decimal UltimosDoceReal { get; set; }
+
+    public decimal AnterioresDoceReal { get; set; }
+    public decimal CrecimientoReal { get; set; }
+
+    /// <summary>Inflación promedio de los últimos doce meses contra los doce anteriores, en %.</summary>
+    public decimal Inflacion { get; set; }
+
+    /// <summary>El mes (AAAA-MM) del INPC con que se expresan los pesos.</summary>
+    public string MesDelIndice { get; set; } = "";
+
+    public List<VentaRealDelMesDto> Meses { get; set; } = [];
+}
+
+public class VentaRealDelMesDto
+{
+    public string Periodo { get; set; } = "";
+    public decimal Nominal { get; set; }
+    public decimal Real { get; set; }
 }
 
 public class GastoRecurrenteDto
