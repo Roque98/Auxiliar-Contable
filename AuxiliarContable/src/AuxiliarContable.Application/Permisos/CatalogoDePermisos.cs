@@ -102,7 +102,7 @@ public static class CatalogoDePermisos
 
     private static readonly Lazy<List<(Giro Giro, Regex Re)>> Reglas = new(() =>
         Carga.Value.Giros.Where(g => g.Regex.Length > 0)
-            .Select(g => (g, new Regex(g.Regex, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200)))).ToList());
+            .Select(g => (g, new Regex(g.Regex, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2)))).ToList());
 
     public static Datos Morelos => Carga.Value;
 
@@ -120,13 +120,26 @@ public static class CatalogoDePermisos
             // Nombres del SAT que confunden las reglas: «Salones y clínicas de belleza» no es un hospital.
             : Regex.IsMatch(t, "belleza|peluquer|barberi|estetica|tatuaj") ? "ESTETICA"
             : null;
-        clave ??= Reglas.Value.FirstOrDefault(r => r.Re.IsMatch(t)).Giro?.Clave;
+        clave ??= Reglas.Value.FirstOrDefault(r => Coincide(r.Re, t)).Giro?.Clave;
         clave ??= Regex.IsMatch(t, @"fabricacion|elaboracion|manufactur|industri|maquila") ? "INDUSTRIA"
             : Regex.IsMatch(t, @"contabilidad|auditoria|consultori|asesoria|abogad|juridic|notari|arquitect|ingenieri|diseno|publicidad|profesional|despacho")
                 ? "OFICINA"
             : Regex.IsMatch(t, @"comercio|venta|tienda") ? "COMERCIO"
             : "SERVICIO";
         return Morelos.Giros.FirstOrDefault(g => g.Clave == clave);
+    }
+
+    /// <summary>Una regla que tarda demasiado (máquina lenta o texto raro) no cuenta, en vez de tirar la consulta.</summary>
+    private static bool Coincide(Regex re, string texto)
+    {
+        try
+        {
+            return re.IsMatch(texto);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 
     /// <summary>El municipio de Morelos que menciona un domicilio (el nombre más largo gana: «Emiliano Zapata» antes que «Zapata»).</summary>
