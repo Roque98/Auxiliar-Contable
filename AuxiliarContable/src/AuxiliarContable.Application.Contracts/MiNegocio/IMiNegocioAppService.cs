@@ -70,6 +70,10 @@ public interface IMiNegocioAppService : IApplicationService
 
     Task<ClientesDto> GetClientesAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>Dice si un cliente es gobierno y de qué nivel (federal, estatal, municipal, paraestatal, publico), «no» si no lo es,
+    /// o vacío para volver a lo que adivina el nombre. Manda sobre lo automático.</summary>
+    Task<ClientesDto> MarcarGobiernoAsync(Guid organizacionId, int anio, int mes, MarcarGobiernoDto entrada);
+
     Task<FichaDeClienteDto> GetClienteAsync(Guid organizacionId, int anio, int mes, string rfc);
 
     /// <summary>
@@ -534,7 +538,62 @@ public class ClientesDto
     /// <summary>Ventas facturadas sin inflación (INPC de Banxico): últimos doce meses contra los doce anteriores.</summary>
     public VentasRealesDto? VentasReales { get; set; }
 
+    /// <summary>Ventas a gobierno y cuánto tarda en pagar contra el plazo de ley; null si no le vende a gobierno.</summary>
+    public VentasAGobiernoDto? Gobierno { get; set; }
+
     public List<string> Avisos { get; set; } = [];
+}
+
+public class MarcarGobiernoDto
+{
+    public string Rfc { get; set; } = "";
+
+    /// <summary>federal, estatal, municipal, paraestatal, publico, no; vacío = lo automático.</summary>
+    public string? Nivel { get; set; }
+}
+
+public class VentasAGobiernoDto
+{
+    public decimal Ventas { get; set; }
+
+    /// <summary>% de las ventas del año.</summary>
+    public decimal Porcentaje { get; set; }
+
+    /// <summary>% de las ventas del año por nivel (federal, estatal, municipal, paraestatal, publico).</summary>
+    public Dictionary<string, decimal> PorNivel { get; set; } = [];
+
+    public decimal Saldo { get; set; }
+
+    /// <summary>Lo que debe gobierno con más de 90 días.</summary>
+    public decimal Vencido { get; set; }
+
+    /// <summary>Días promedio reales de cobro (ponderado por ventas).</summary>
+    public int? DiasPromedio { get; set; }
+
+    /// <summary>Plazo de referencia de la ley en días naturales: 24 (adquisiciones, LAASSP 73) o 20 (obra, LOPSRM 54).</summary>
+    public int PlazoDeLey { get; set; }
+
+    public string FundamentoDelPlazo { get; set; } = "";
+    public List<ClienteDeGobiernoDto> Clientes { get; set; } = [];
+}
+
+public class ClienteDeGobiernoDto
+{
+    public string Rfc { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public string Nivel { get; set; } = "";
+
+    /// <summary>Lo dijo el despacho o el cliente (si no, salió del nombre).</summary>
+    public bool Declarado { get; set; }
+
+    public decimal Ventas { get; set; }
+    public decimal Porcentaje { get; set; }
+    public decimal Saldo { get; set; }
+    public decimal Vencido { get; set; }
+    public int? DiasDeCobro { get; set; }
+
+    /// <summary>Días de más contra el plazo de ley (negativo: paga antes).</summary>
+    public int? DiasDeMas { get; set; }
 }
 
 public class VentasRealesDto
@@ -654,6 +713,9 @@ public class ClienteResumenDto
     public decimal Vencido { get; set; }
 
     public bool PublicoEnGeneral { get; set; }
+
+    /// <summary>Nivel de gobierno (federal, estatal, municipal, paraestatal, publico) si es ente público; null si no.</summary>
+    public string? Gobierno { get; set; }
 
     /// <summary>A, B o C (Pareto de las ventas del año); vacío para el público en general.</summary>
     public string Clase { get; set; } = "";

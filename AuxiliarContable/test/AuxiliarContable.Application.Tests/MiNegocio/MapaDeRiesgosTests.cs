@@ -33,10 +33,11 @@ public class MapaDeRiesgosTests
             PorCobrar = 50_000m, PorCobrarVencido = 30_000m, PosiblesDuplicados = 2, Recurrentes = 1, RecurrentesAlAnio = 120_000m,
             VentasReales = AnalisisDeVentasReales.Cayendo, CrecimientoReal = -4.8m, CrecimientoNominal = 0m,
             PermisosCubierto = true, PermisosVencidos = 1, Hoy = new DateOnly(2026, 12, 3),
+            GobiernoPorcentaje = 40m, GobiernoDias = 95, GobiernoPlazo = 24, GobiernoVencido = 100_000m,
         });
-        m.Where(r => r.Nivel == MapaDeRiesgos.Rojo).Select(r => r.Clave).ShouldBe(["F1", "F2", "F3a", "F4", "F5", "C1", "N8", "N6b"], ignoreOrder: true);
+        m.Where(r => r.Nivel == MapaDeRiesgos.Rojo).Select(r => r.Clave).ShouldBe(["F1", "F2", "F3a", "F3c", "F4", "F5", "C1", "N8", "N6b"], ignoreOrder: true);
         m.Single(r => r.Clave == "N8").Senal.ShouldContain("-4.8 %");
-        m.Take(8).ShouldAllBe(r => r.Nivel == MapaDeRiesgos.Rojo);
+        m.Take(9).ShouldAllBe(r => r.Nivel == MapaDeRiesgos.Rojo);
         m.Single(r => r.Clave == "F3b").Nivel.ShouldBe(MapaDeRiesgos.Ambar);       // el principal pasa del 30 %
         m.Single(r => r.Clave == "N5a").Nivel.ShouldBe(MapaDeRiesgos.Ambar);       // sin seguros
         m.Single(r => r.Clave == "N6d").Senal.ShouldContain("120,000");

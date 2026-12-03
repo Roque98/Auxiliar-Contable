@@ -72,6 +72,7 @@ public class AuxiliarContableDbContext :
     public DbSet<MiNegocio.LoQueCuenta> LoQueCuentan { get; set; }
     public DbSet<MiNegocio.RestriccionesDelPatrimonio> RestriccionesDelPatrimonio { get; set; }
     public DbSet<Permisos.ExpedienteDePermisos> ExpedientesDePermisos { get; set; }
+    public DbSet<MiNegocio.ClasificacionDeClientes> ClasificacionesDeClientes { get; set; }
 
     public DbSet<Contabilidad.PartidaPendiente> PartidasPendientes { get; set; }
 
@@ -395,6 +396,15 @@ public class AuxiliarContableDbContext :
         builder.Entity<MiNegocio.DeclaracionDeRentas>(b =>
         {
             b.ToTable(AuxiliarContableConsts.DbTablePrefix + "DeclaracionesDeRentas", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Datos).IsRequired().HasColumnType("text");
+            b.HasIndex(x => x.OrganizacionId).IsUnique();
+        });
+
+        // AppClasificacionesDeClientes: lo que se declara de los clientes (cuáles son gobierno y de qué nivel), JSON.
+        builder.Entity<MiNegocio.ClasificacionDeClientes>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "ClasificacionesDeClientes", AuxiliarContableConsts.DbSchema);
             b.ConfigureByConvention();
             b.Property(x => x.Datos).IsRequired().HasColumnType("text");
             b.HasIndex(x => x.OrganizacionId).IsUnique();

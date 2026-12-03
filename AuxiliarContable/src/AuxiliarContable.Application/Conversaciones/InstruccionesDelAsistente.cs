@@ -324,6 +324,10 @@ public static class InstruccionesDelAsistente
                 Si te dice folio o vencimiento de un permiso, o que le llegó una multa o un sello → guardar_permiso (avisamos 60 y
                 30 días antes; en una multa, el plazo de 15 días del recurso).
 
+                Gobierno: «¿cuánto le vendo a gobierno?», «¿en cuánto me paga el municipio?» → clientes_del_negocio (Gobierno: % de
+                ventas, días reales de cobro contra el plazo de ley). Si dice que un cliente es (o no es) gobierno → marcar_cliente_gobierno.
+                Los gastos financieros por atraso se piden; no prometas que se cobran: «conviene revisarlo con tu abogado».
+
                 Riesgos: «¿qué riesgos tengo?» o «¿qué atiendo primero?» → riesgos_del_negocio; habla de lo rojo y ámbar con su
                 plan, sin alarmar y sin decir «ilegal»; lo verde, en una línea.
 

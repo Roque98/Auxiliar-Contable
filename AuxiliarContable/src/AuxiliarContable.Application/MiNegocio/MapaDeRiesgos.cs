@@ -53,6 +53,13 @@ public static class MapaDeRiesgos
         public decimal CrecimientoNominal { get; init; }
         public int Recurrentes { get; init; }
 
+        /// <summary>% de las ventas del año a gobierno (0 si no le vende).</summary>
+        public decimal GobiernoPorcentaje { get; init; }
+
+        public int? GobiernoDias { get; init; }
+        public int GobiernoPlazo { get; init; }
+        public decimal GobiernoVencido { get; init; }
+
         /// <summary>Hay catálogo de permisos para su municipio (Morelos) y giro.</summary>
         public bool PermisosCubierto { get; init; }
 
@@ -114,6 +121,19 @@ public static class MapaDeRiesgos
         // F3 Concentración (clientes y proveedores)
         r.Add(Concentracion("F3a", "Dependencia de clientes", e.Clientes, "clientes", "te compra", "Busca clientes nuevos y no dejes que uno pase del 30 %; pacta plazos por escrito con el principal."));
         r.Add(Concentracion("F3b", "Dependencia de proveedores", e.Proveedores, "proveedores", "te vende", "Ten al menos un proveedor alterno probado para lo que más compras."));
+
+        // F3c Gobierno (solo si le vende)
+        if (e.GobiernoPorcentaje > 0)
+        {
+            var lento = e.GobiernoDias is { } dg && e.GobiernoPlazo > 0 && dg > e.GobiernoPlazo * 2;
+            var nivel = e.GobiernoPorcentaje > 50 || (lento && e.GobiernoPorcentaje > AnalisisDeGobierno.PorcentajeQueAlerta) ? Rojo
+                : e.GobiernoPorcentaje > AnalisisDeGobierno.PorcentajeQueAlerta || lento || e.GobiernoVencido > 0 ? Ambar : Verde;
+            r.Add(new("F3c", "Dependencia de gobierno", nivel,
+                $"El {e.GobiernoPorcentaje:N1} % de tus ventas es a gobierno" + (e.GobiernoDias is { } d ? $"; te paga en unos {d} días (la ley marca {e.GobiernoPlazo})" : "")
+                + (e.GobiernoVencido > 0 ? $"; debe ${e.GobiernoVencido:N0} con más de 90 días." : "."),
+                nivel == Verde ? "—" : "Cobra lo vencido antes de las elecciones de junio de 2027, ten crédito o factoraje listo y suma clientes privados.",
+                "clientes"));
+        }
 
         // F4 Tipo de cambio
         if (e.SensibilidadCambiaria >= 0)

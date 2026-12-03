@@ -406,6 +406,17 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Marcar_un_cliente_como_gobierno_se_guarda_y_valida_el_nivel()
+    {
+        var c = await ComoAsync(Usuario, () => _negocio.MarcarGobiernoAsync(_cliente, Dia.Year, Dia.Month,
+            new MarcarGobiernoDto { Rfc = "MCU010101AB1", Nivel = "municipal" }));
+        c.ShouldNotBeNull();
+        await Should.ThrowAsync<Volo.Abp.UserFriendlyException>(() => ComoAsync(Usuario, () => _negocio.MarcarGobiernoAsync(_cliente, Dia.Year, Dia.Month,
+            new MarcarGobiernoDto { Rfc = "MCU010101AB1", Nivel = "galactico" })));
+        await ComoAsync(Usuario, () => _negocio.MarcarGobiernoAsync(_cliente, Dia.Year, Dia.Month, new MarcarGobiernoDto { Rfc = "MCU010101AB1", Nivel = "" }));
+    }
+
+    [Fact]
     public async Task Lo_de_otro_cliente_no_existe()
     {
         var otro = await CrearOrganizacionAsync("Otra tienda");
