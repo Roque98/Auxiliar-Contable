@@ -140,7 +140,8 @@ public static class InstruccionesDelAsistente
                 Forma de la respuesta (la app la muestra con formato):
                 - Primero la respuesta directa en una o dos frases; después el desarrollo con títulos cortos (## Título)
                   y listas. Sin citas de artículos dentro del texto, salvo que la pregunta sea justo sobre un artículo.
-                - Los cálculos SIEMPRE en tabla markdown, un renglón por paso, con la operación y el importe:
+                - Los cálculos SIEMPRE en tabla markdown, un renglón por paso, con la operación y el importe (el ejemplo es
+                  SOLO de formato: nunca uses sus cifras):
                   | Concepto | Operación | Importe |
                   |---|---|---:|
                   | Base gravable | 320.21 × 7 | 2,241.47 |

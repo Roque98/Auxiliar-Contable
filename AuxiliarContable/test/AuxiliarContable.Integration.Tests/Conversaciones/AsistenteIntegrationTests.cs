@@ -543,6 +543,20 @@ public class AsistenteIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Si_el_aviso_del_Excel_fue_un_falso_positivo_no_se_ve_nada_de_mas()
+    {
+        const string Tabla = "**Así quedan.**\n\n| Concepto | Operación | Importe |\n|---|---|---:|\n| Plafón | 61 × 61 | 1 |\n| Tablaroca | 122 × 244 | 1 |";
+        _modelo.Contestar(Tabla);
+        _modelo.Contestar(ExcelDelCalculo.SinCalculo);
+
+        var conversacion = await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, Mensaje("¿Qué clave uso para plafón y tablaroca?")));
+
+        _modelo.Solicitudes.Count.ShouldBe(2);
+        conversacion.Mensajes.Where(m => m.Rol == RolDelMensaje.Asistente && !string.IsNullOrEmpty(m.Texto))
+            .ShouldHaveSingleItem().Texto.ShouldBe(Tabla);
+    }
+
+    [Fact]
     public async Task Un_calculo_sin_su_Excel_se_le_pide_y_el_boton_baja_el_libro_con_formulas()
     {
         const string Calculo = "**La retención es de $150.53.**\n\n| Concepto | Operación | Importe |\n|---|---|---:|\n" +

@@ -156,7 +156,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 """
                 {"type":"object","properties":{
                   "formato":{"type":"string","enum":["excel","pdf","word","powerpoint","csv"]},
-                  "nombre":{"type":"string","maxLength":80,"description":"Nombre del archivo sin extensión: de qué es, con los datos clave de la pregunta (concepto, periodo, cifra), p. ej. «Retención ISR semanal sueldo 320.21 noviembre 2026», «Gastos de octubre 2026». Nunca genérico («Cálculo», «Respuesta», «Archivo»). También es el título del resumen."},
+                  "nombre":{"type":"string","maxLength":80,"description":"Nombre del archivo sin extensión: de qué es, con los datos clave de la pregunta (concepto, periodo, cifra), p. ej. «Retención ISR semanal sueldo 320.21 noviembre 2026», «Gastos de octubre 2026» (ejemplos de forma: usa los datos de esta conversación). Nunca genérico («Cálculo», «Respuesta», «Archivo»). También es el título del resumen."},
                   "contenido":{"type":"string","minLength":2,"maxLength":60000},
                   "formal":{"type":"string","maxLength":30000,"description":"Solo PDF o Word: el documento formal en markdown que va después del resumen, en hoja aparte."},
                   "calculo":{"type":"object","description":"Solo Excel: el desglose con fórmulas.","properties":{
