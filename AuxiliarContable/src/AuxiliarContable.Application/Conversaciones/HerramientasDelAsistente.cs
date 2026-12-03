@@ -558,8 +558,11 @@ public class HerramientasDelAsistente : ITransientDependency
                 "El DINERO del negocio del cliente activo, de su contabilidad: saldo de caja y bancos, entradas y salidas de cada " +
                 "mes, a dónde se va (proveedores, nómina, impuestos, gastos, créditos…) y de dónde viene, para cuántos días alcanza, " +
                 "comisiones e intereses bancarios, cuánto debe a proveedores y cuánto le deben sus clientes (y lo vencido); y de la " +
-                "última conciliación, cada cuenta bancaria con su saldo y los movimientos que no tienen factura. Úsala para «¿me " +
-                "alcanza para pagar?», «¿a dónde se va mi dinero?», «¿cuánto pago de comisiones?», «¿qué depósitos no tienen factura?».",
+                "última conciliación, cada cuenta bancaria con su saldo y los movimientos que no tienen factura; la proyección de las " +
+                "próximas 13 semanas al ritmo de los últimos tres meses (y si el cliente principal comprara la mitad) y la utilidad de " +
+                "operación mensual para medir cuánto pago de crédito aguanta (cobertura DSCR de referencia 1.25; habla en neutral: «si " +
+                "te prestan X a Y % por N meses, pagarías Z», sin recomendar bancos). Úsala para «¿me alcanza para pagar?», «¿cuánto " +
+                "crédito puedo pedir?», «¿cómo voy a estar en tres meses?», «¿a dónde se va mi dinero?», «¿cuánto pago de comisiones?», «¿qué depósitos no tienen factura?».",
                 """{"type":"object","properties":{"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             new(InventariosDelNegocio,
                 "El INVENTARIO del negocio del cliente activo, de su contabilidad y sus CFDI: saldo de inventarios (115) por " +

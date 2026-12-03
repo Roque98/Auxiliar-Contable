@@ -338,7 +338,56 @@ public class BancosDelNegocioDto
     /// <summary>Seguros pagados en los últimos doce meses (de la clave SAT de los CFDI recibidos), por ramo y aseguradora.</summary>
     public List<SeguroPagadoDto> Seguros { get; set; } = [];
 
+    /// <summary>El dinero de las próximas 13 semanas al ritmo de los últimos tres meses; null sin movimientos.</summary>
+    public ProyeccionDeEfectivoDto? Proyeccion { get; set; }
+
+    /// <summary>Lo que deja la operación al mes, para medir cuánto pago de crédito aguanta el negocio.</summary>
+    public CapacidadDeCreditoDto? Capacidad { get; set; }
+
     public List<string> Avisos { get; set; } = [];
+}
+
+/// <summary>Proyección de 13 semanas: saldo de caja y bancos más el ritmo semanal de entradas y salidas de los últimos tres meses.</summary>
+public class ProyeccionDeEfectivoDto
+{
+    public decimal EntradaSemanal { get; set; }
+    public decimal SalidaSemanal { get; set; }
+
+    /// <summary>Entrada semanal si el cliente principal compra la mitad.</summary>
+    public decimal EntradaSemanalPresion { get; set; }
+
+    /// <summary>% de las ventas del año del cliente principal (sin el público en general).</summary>
+    public decimal PrincipalPorcentaje { get; set; }
+
+    public string PrincipalNombre { get; set; } = "";
+    public List<SemanaProyectadaDto> Semanas { get; set; } = [];
+
+    /// <summary>Primer día (AAAA-MM-DD) de la semana en que el saldo quedaría negativo; null si alcanza las 13.</summary>
+    public string? EnRojoNormal { get; set; }
+
+    public string? EnRojoPresion { get; set; }
+}
+
+public class SemanaProyectadaDto
+{
+    public string Inicio { get; set; } = "";
+    public decimal Normal { get; set; }
+    public decimal Presion { get; set; }
+}
+
+/// <summary>Base para medir la capacidad de pago (DSCR = lo que deja la operación ÷ lo que se paga de créditos).</summary>
+public class CapacidadDeCreditoDto
+{
+    /// <summary>Utilidad de operación promedio al mes del año (sin sumar la depreciación: es conservador).</summary>
+    public decimal UtilidadDeOperacionMensual { get; set; }
+
+    public int Meses { get; set; }
+
+    /// <summary>Cobertura mínima de referencia (método; se puede cambiar en pantalla).</summary>
+    public decimal DscrMinimo { get; set; } = 1.25m;
+
+    /// <summary>El pago mensual de créditos que deja esa cobertura (antes de restar lo que ya se paga).</summary>
+    public decimal PagoMaximo { get; set; }
 }
 
 public class SeguroPagadoDto

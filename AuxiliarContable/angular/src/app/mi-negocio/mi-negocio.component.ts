@@ -101,6 +101,32 @@ export class MiNegocioComponent implements OnInit {
   readonly maximoDelInventario = computed(() => Math.max(1, ...(this.inventarios()?.porMes ?? []).map(m => Math.max(m.entradas, m.salidas))));
   /** Para las barras del flujo: el mes con más entradas o salidas es el 100 %. */
   readonly maximoDelFlujo = computed(() => Math.max(1, ...(this.bancos()?.porMes ?? []).map(m => Math.max(m.entradas, m.salidas))));
+  /** El crédito que el cliente quiere probar en «¿Cuánto crédito aguantas?» (todo se calcula aquí, nada se guarda). */
+  credito = { monto: null as number | null, tasa: null as number | null, plazo: 36, otros: 0, dscr: 1.25 };
+
+  /** Pago mensual fijo de un crédito (pagos iguales). */
+  pagoMensual(monto: number, tasaAnual: number, meses: number): number {
+    if (!(meses > 0) || !(monto > 0)) return 0;
+    const i = tasaAnual / 100 / 12;
+    return i === 0 ? monto / meses : (monto * i) / (1 - Math.pow(1 + i, -meses));
+  }
+
+  /** Lo que se podría pedir si el pago no debe pasar de lo que deja la operación ÷ la cobertura, menos lo que ya se paga. */
+  montoMaximo(utilidad: number): number {
+    const c = this.credito;
+    const pago = utilidad / (c.dscr > 0 ? c.dscr : 1.25) - (c.otros || 0);
+    if (!(pago > 0) || !(c.plazo > 0) || c.tasa == null) return 0;
+    const i = c.tasa / 100 / 12;
+    return i === 0 ? pago * c.plazo : (pago * (1 - Math.pow(1 + i, -c.plazo))) / i;
+  }
+
+  /** Cobertura (DSCR) con el crédito que se está probando: utilidad de operación ÷ todo lo que se pagaría al mes. */
+  cobertura(utilidad: number): number | null {
+    const c = this.credito;
+    const pago = this.pagoMensual(c.monto ?? 0, c.tasa ?? 0, c.plazo) + (c.otros || 0);
+    return pago > 0 ? utilidad / pago : null;
+  }
+
   readonly lado = signal<'compras' | 'ventas'>('compras');
   readonly niveles = signal<Nivel[]>([]);
   readonly nivel = computed(() => this.niveles().at(-1) ?? null);
