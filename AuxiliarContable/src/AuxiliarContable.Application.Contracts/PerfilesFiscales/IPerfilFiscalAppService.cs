@@ -72,7 +72,9 @@ public class PerfilFiscalDto
 public class ClaseScianDto
 {
     public string Actividad { get; set; } = string.Empty;
-    public string Codigo { get; set; } = string.Empty;
+    /// <summary>La clase SCIAN de 6 dígitos.</summary>
+    public string Clase { get; set; } = string.Empty;
+
     public string Titulo { get; set; } = string.Empty;
 
     /// <summary>1 = el mismo nombre; menos de 1 = la clase con más palabras en común.</summary>
