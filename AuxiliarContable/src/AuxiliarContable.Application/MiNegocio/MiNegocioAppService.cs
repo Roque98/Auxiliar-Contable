@@ -1157,6 +1157,12 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         dto.Avisos.AddRange(libro.Avisos);
         dto.Dependencia = Dependencia(dto.Proveedores.Select(p => (p.Rfc, p.Nombre, p.ComprasDelAnio)), (rfc, clase) =>
             dto.Proveedores.Where(p => p.Rfc == rfc).ToList().ForEach(p => p.Clase = clase));
+        dto.PosiblesDuplicados = await PosiblesDuplicadosAsync(organizacionId, anio, mes);
+        if (dto.PosiblesDuplicados.Count > 0)
+        {
+            dto.Avisos.Add($"Hay {dto.PosiblesDuplicados.Count} par(es) de facturas del mismo proveedor, por el mismo importe y a pocos días: revisa que no se paguen ni se deduzcan dos veces (puede ser una compra que sí se repitió).");
+        }
+
         if (dto.Dependencia is { Principal: > AnalisisDeConcentracion.PrincipalQueAlerta } d)
         {
             dto.Avisos.Add($"El {d.Principal:N1} % de tus compras del año es con {d.PrincipalNombre}: si te falla, sube precios o te cambia condiciones, te pega directo. Conviene tener al menos un proveedor alterno probado.");
@@ -1916,6 +1922,34 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         var filas = await _ejecutor.ToListAsync(q.Take(100_000));
         return filas.Select(f => new Fila(f.OrganizacionId, f.EmisorRfc, f.EmisorNombre, f.ReceptorRfc, f.ReceptorNombre, f.Fecha, f.ClaveProdServ,
             f.ClaveUnidad, f.Unidad, f.Descripcion, f.Cantidad, f.Cantidad == 0 ? 0 : (f.Importe - f.Descuento) / f.Cantidad * f.TipoDeCambio)).ToList();
+    }
+
+    /// <summary>Facturas recibidas de los doce meses que terminan en el mes que podrían estar repetidas.</summary>
+    private async Task<List<PosibleDuplicadoDto>> PosiblesDuplicadosAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _lector.LeerPendientesAsync(organizacionId, 2000);
+        var hasta = new DateOnly(anio, mes, DateTime.DaysInMonth(anio, mes));
+        var desde = hasta.AddYears(-1).AddDays(1);
+        var rfc = await RfcDelClienteAsync(organizacionId);
+        if (rfc.Length == 0)
+        {
+            return [];
+        }
+
+        var docs = await _documentos.GetQueryableAsync();
+        var q = from r in (await _renglones.GetQueryableAsync()).Where(r => r.OrganizacionId == organizacionId && r.ReceptorRfc == rfc)
+                join d in docs on r.DocumentoId equals d.Id
+                where r.Fecha >= desde && r.Fecha <= hasta && r.TipoDeComprobante == "I" && (d.EstatusSat == null || d.EstatusSat != "Cancelado")
+                select new { r.DocumentoId, r.Uuid, r.EmisorRfc, r.EmisorNombre, r.Fecha, r.Importe, r.Descuento, r.TipoDeCambio };
+        var filas = await _ejecutor.ToListAsync(q.Take(100_000));
+        var facturas = filas.GroupBy(f => f.DocumentoId).Select(g => new AnalisisDeDuplicados.Factura(g.First().Uuid ?? "", g.First().EmisorRfc,
+            g.First().EmisorNombre, g.First().Fecha, g.Sum(f => (f.Importe - f.Descuento) * (f.TipoDeCambio > 0 ? f.TipoDeCambio : 1))));
+        return AnalisisDeDuplicados.Buscar(facturas).Take(30).Select(p => new PosibleDuplicadoDto
+        {
+            Rfc = p.Primera.EmisorRfc, Nombre = p.Primera.EmisorNombre.Length > 0 ? p.Primera.EmisorNombre : p.Primera.EmisorRfc,
+            Importe = Math.Round(p.Primera.Importe, 2), Fecha1 = p.Primera.Fecha.ToString("yyyy-MM-dd"), Uuid1 = p.Primera.Uuid,
+            Fecha2 = p.Segunda.Fecha.ToString("yyyy-MM-dd"), Uuid2 = p.Segunda.Uuid,
+        }).ToList();
     }
 
     /// <summary>Compras y ventas en otra moneda de los doce meses que terminan en el mes, de los CFDI de ingreso vigentes.</summary>

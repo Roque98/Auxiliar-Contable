@@ -290,6 +290,8 @@ export interface ProveedoresDto {
   saldoTotal: number;
   proveedores: ProveedorResumenDto[];
   dependencia?: DependenciaDto | null;
+  /** Facturas de compra que podrían estar repetidas (mismo proveedor e importe, a pocos días). */
+  posiblesDuplicados: { rfc: string; nombre: string; importe: number; fecha1: string; uuid1: string; fecha2: string; uuid2: string }[];
   lista69B: ListaSatDto;
   avisos: string[];
 }

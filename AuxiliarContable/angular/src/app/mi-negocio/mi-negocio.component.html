@@ -1188,6 +1188,18 @@
           </li>
         }
       </ul>
+      @if (p.posiblesDuplicados.length) {
+        <h3 class="mn-subtitulo-chico">Facturas que podrían estar repetidas</h3>
+        <p class="mn-nota">Mismo proveedor, mismo importe y a pocos días, con folio distinto. Puede ser una compra que sí se repitió; revisa que no se pague ni se deduzca dos veces.</p>
+        <ul class="mn-lista" data-testid="posibles-duplicados">
+          @for (d of p.posiblesDuplicados; track d.uuid2) {
+            <li class="mn-fila mn-fila-fija">
+              <span class="mn-quien">{{ d.nombre }}<small>{{ d.fecha1 }} y {{ d.fecha2 }} · folios {{ d.uuid1.slice(0, 8) }}… y {{ d.uuid2.slice(0, 8) }}…</small></span>
+              <span class="ig-cifra">{{ d.importe | currency: 'MXN' : 'symbol-narrow' }}</span>
+            </li>
+          }
+        </ul>
+      }
     } @else if (p.hayContabilidad) {
       <p class="ig-vacio">No hay compras con proveedores en el periodo.</p>
     } @else {

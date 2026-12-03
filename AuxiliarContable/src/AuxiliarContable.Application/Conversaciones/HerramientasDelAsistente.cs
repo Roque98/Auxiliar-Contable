@@ -1004,7 +1004,7 @@ public class HerramientasDelAsistente : ITransientDependency
         var p = await _negocio.GetProveedoresAsync(organizacionId, anio, mes);
         return JsonSerializer.Serialize(new
         {
-            p.Anio, p.Mes, p.HayContabilidad, p.ComprasDelAnio, p.SaldoTotal, p.Dependencia, p.Lista69B, p.Avisos,
+            p.Anio, p.Mes, p.HayContabilidad, p.ComprasDelAnio, p.SaldoTotal, p.Dependencia, p.PosiblesDuplicados, p.Lista69B, p.Avisos,
             Proveedores = p.Proveedores.Take(40), Mas = Math.Max(0, p.Proveedores.Count - 40),
         }, Json);
     }

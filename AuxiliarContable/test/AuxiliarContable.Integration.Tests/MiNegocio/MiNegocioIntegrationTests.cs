@@ -321,6 +321,22 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
     }
 
     [Fact]
+    public async Task Proveedores_senala_facturas_que_podrian_estar_repetidas()
+    {
+        await ComoAsync(Administrador, () => GetRequiredService<IPerfilFiscalAppService>().ResponderAsync(_cliente,
+            new ResponderDatoDelPerfilDto { Campo = CamposDelPerfil.Rfc, Valor = RfcCliente }));
+        // Dos facturas del mismo proveedor, el mismo día y por lo mismo, con folio distinto
+        await SubirCompraAsync("7A9619FF-8B86-D011-B42D-00C04FC96521", Proveedor, 100, 12m);
+        await SubirCompraAsync("7A9619FF-8B86-D011-B42D-00C04FC96522", Proveedor, 100, 12m);
+
+        var p = await ComoAsync(Usuario, () => _negocio.GetProveedoresAsync(_cliente, Dia.Year, Dia.Month));
+        var d = p.PosiblesDuplicados.ShouldHaveSingleItem();
+        (d.Rfc, d.Importe).ShouldBe((Proveedor, 1200m));
+        new[] { d.Uuid1, d.Uuid2 }.ShouldBe(["7A9619FF-8B86-D011-B42D-00C04FC96521", "7A9619FF-8B86-D011-B42D-00C04FC96522"], ignoreOrder: true);
+        p.Avisos.ShouldContain(a => a.Contains("dos veces"));
+    }
+
+    [Fact]
     public async Task Lo_de_otro_cliente_no_existe()
     {
         var otro = await CrearOrganizacionAsync("Otra tienda");
