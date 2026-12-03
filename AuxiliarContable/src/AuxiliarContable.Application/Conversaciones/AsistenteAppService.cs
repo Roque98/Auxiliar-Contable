@@ -171,6 +171,7 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
 
         var verificada = false;
         var excelPedido = false;
+        var falloAvisado = false;
         for (var vuelta = 1; ; vuelta++)
         {
             RespuestaDeConversacion respuesta;
@@ -194,6 +195,18 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
             if (bloques.Count == 0)
             {
                 bloques = [new BloqueDeTexto("…")];
+            }
+
+            // Dice que una herramienta no respondió sin haber pedido ninguna: se le avisa una vez que sí están.
+            if (usos.Count == 0 && !falloAvisado && vuelta < ConversacionConsts.MaxVueltasDeHerramientas
+                && FalloSinHerramientas.Es(respuesta.Texto, nuevos.Where(m => m.Rol == RolDelMensaje.Asistente)
+                    .SelectMany(m => m.ATurno().Bloques.OfType<BloqueDeUsoDeHerramienta>())))
+            {
+                falloAvisado = true;
+                Logger.LogWarning("Chat: el modelo dice que una herramienta falló sin haber pedido ninguna ({Modelo}); se le avisa.", respuesta.Modelo);
+                await GuardarAsync(RolDelMensaje.Asistente, string.Empty, bloques, respuesta.Uso.TokensDeEntrada + respuesta.Uso.TokensDeSalida);
+                await GuardarAsync(RolDelMensaje.Herramientas, string.Empty, new BloqueDeTurno[] { new BloqueDeTexto(FalloSinHerramientas.Aviso) });
+                continue;
             }
 
             // Antes de enseñar la respuesta: lo que cita tiene que venir en lo que consultó en este turno. Una vez; el borrador

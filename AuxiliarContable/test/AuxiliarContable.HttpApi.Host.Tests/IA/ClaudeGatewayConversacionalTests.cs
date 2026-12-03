@@ -151,3 +151,18 @@ public class ClaudeGatewayConversacionalTests
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
     }
 }
+
+public class DiagnosticoDelGatewayTests
+{
+    [Fact]
+    public void Una_corrida_normal_no_es_rara() =>
+        ClaudeGatewayConversacional.Diagnostico("""{"subtype":"success","num_turns":2,"is_error":false,"structured_output":{"herramientas":[],"respuesta":"x"},"usage":{"output_tokens":400}}""")
+            .Rara.ShouldBeFalse();
+
+    [Fact]
+    public void Muchos_turnos_o_herramientas_denegadas_si()
+    {
+        var d = ClaudeGatewayConversacional.Diagnostico("""{"subtype":"error_max_turns","num_turns":10,"is_error":true,"permission_denials":[{"tool_name":"consultar_leyes"}],"result":"no pude"}""");
+        (d.Rara, d.Turnos, d.Denegadas, d.Estructurada).ShouldBe((true, 10, 1, false));
+    }
+}
