@@ -403,8 +403,40 @@ public class ClientesDto
     public decimal Vencido { get; set; }
 
     public List<ClienteResumenDto> Clientes { get; set; } = [];
+    public DependenciaDto? Dependencia { get; set; }
     public ListaSatDto Lista69B { get; set; } = new();
     public List<string> Avisos { get; set; } = [];
+}
+
+/// <summary>Qué tanto depende el negocio de pocos clientes o proveedores (sin el público en general).</summary>
+public class DependenciaDto
+{
+    /// <summary>Índice Herfindahl-Hirschman, de 0 a 10,000.</summary>
+    public decimal Hhi { get; set; }
+
+    /// <summary>baja (hasta 1,500), moderada (hasta 2,500) o alta.</summary>
+    public string Nivel { get; set; } = "";
+
+    /// <summary>Cuántos del mismo tamaño darían la misma dependencia (10,000 / HHI).</summary>
+    public decimal Equivale { get; set; }
+
+    /// <summary>% del importe del principal.</summary>
+    public decimal Principal { get; set; }
+
+    public string PrincipalNombre { get; set; } = "";
+
+    /// <summary>% del importe de los cinco principales.</summary>
+    public decimal Cinco { get; set; }
+
+    public int Cuantos { get; set; }
+
+    /// <summary>Cuántos son A (el primer 80 %), B (hasta el 95 %) y C (el resto).</summary>
+    public int ClaseA { get; set; }
+    public int ClaseB { get; set; }
+    public int ClaseC { get; set; }
+
+    /// <summary>% de las ventas al público en general (solo clientes).</summary>
+    public decimal PublicoEnGeneral { get; set; }
 }
 
 public class ClienteResumenDto
@@ -426,6 +458,10 @@ public class ClienteResumenDto
     public decimal Vencido { get; set; }
 
     public bool PublicoEnGeneral { get; set; }
+
+    /// <summary>A, B o C (Pareto de las ventas del año); vacío para el público en general.</summary>
+    public string Clase { get; set; } = "";
+
     public string? Situacion69B { get; set; }
     public string? Nivel69B { get; set; }
 }
@@ -1022,6 +1058,7 @@ public class ProveedoresDto
     public decimal SaldoTotal { get; set; }
 
     public List<ProveedorResumenDto> Proveedores { get; set; } = [];
+    public DependenciaDto? Dependencia { get; set; }
     public ListaSatDto Lista69B { get; set; } = new();
     public List<string> Avisos { get; set; } = [];
 }
@@ -1039,6 +1076,9 @@ public class ProveedorResumenDto
 
     /// <summary>% de las compras del año que se le hicieron a él.</summary>
     public decimal Concentracion { get; set; }
+
+    /// <summary>A, B o C (Pareto de las compras del año).</summary>
+    public string Clase { get; set; } = "";
 
     /// <summary>insumo, gasto, activo_fijo, financiero, anticipo u otro: lo que más se le compra.</summary>
     public string Tipo { get; set; } = "";

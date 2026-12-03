@@ -1155,6 +1155,13 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
                 .OrderByDescending(p => p.ComprasDelAnio).ThenByDescending(p => p.Saldo).ToList(),
         };
         dto.Avisos.AddRange(libro.Avisos);
+        dto.Dependencia = Dependencia(dto.Proveedores.Select(p => (p.Rfc, p.Nombre, p.ComprasDelAnio)), (rfc, clase) =>
+            dto.Proveedores.Where(p => p.Rfc == rfc).ToList().ForEach(p => p.Clase = clase));
+        if (dto.Dependencia is { Principal: > AnalisisDeConcentracion.PrincipalQueAlerta } d)
+        {
+            dto.Avisos.Add($"El {d.Principal:N1} % de tus compras del año es con {d.PrincipalNombre}: si te falla, sube precios o te cambia condiciones, te pega directo. Conviene tener al menos un proveedor alterno probado.");
+        }
+
         if (!_lista.Disponible)
         {
             dto.Avisos.Add("La lista 69-B del SAT todavía no se ha bajado en el servidor: no se revisó el riesgo de los proveedores.");
@@ -1250,6 +1257,16 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         };
         dto.Vencido = Math.Round(dto.Clientes.Sum(c => c.Vencido), 2);
         dto.Avisos.AddRange(libro.Avisos);
+        dto.Dependencia = Dependencia(dto.Clientes.Where(c => !c.PublicoEnGeneral).Select(c => (c.Rfc, c.Nombre, c.VentasDelAnio)), (rfc, clase) =>
+            dto.Clientes.Where(c => c.Rfc == rfc).ToList().ForEach(c => c.Clase = clase));
+        if (dto.Dependencia is { } dep)
+        {
+            dep.PublicoEnGeneral = total == 0 ? 0 : Math.Round(dto.Clientes.Where(c => c.PublicoEnGeneral).Sum(c => c.VentasDelAnio) / total * 100, 1);
+            if (dep.Principal > AnalisisDeConcentracion.PrincipalQueAlerta)
+            {
+                dto.Avisos.Add($"El {dep.Principal:N1} % de tus ventas facturadas a clientes con RFC es a {dep.PrincipalNombre}: si se va o se atrasa en pagar, tu flujo lo resiente de inmediato. Vale la pena ir sumando clientes y vigilar sus días de pago.");
+            }
+        }
         if (dto.Vencido > 0)
         {
             dto.Avisos.Add($"Hay ${dto.Vencido:N2} con más de 90 días sin cobrar: revisa la cobranza y, si ya es incobrable, cómo deducirlo (art. 27-XV LISR) y reconocerlo (NIF C-3).");
@@ -1938,6 +1955,28 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         }
 
         return dto;
+    }
+
+    /// <summary>HHI, principal, cinco principales y Pareto ABC; <paramref name="ponerClase"/> marca la clase de cada uno.</summary>
+    private static DependenciaDto? Dependencia(IEnumerable<(string Rfc, string Nombre, decimal Importe)> partes, Action<string, string> ponerClase)
+    {
+        var lista = partes.ToList();
+        if (AnalisisDeConcentracion.Calcular(lista.Select(p => (p.Rfc, p.Importe))) is not { } r)
+        {
+            return null;
+        }
+
+        foreach (var (rfc, clase) in r.Clases)
+        {
+            ponerClase(rfc, clase);
+        }
+
+        return new DependenciaDto
+        {
+            Hhi = r.Hhi, Nivel = r.Nivel, Equivale = r.Equivale, Principal = r.Principal, Cinco = r.Cinco, Cuantos = r.Cuantos,
+            PrincipalNombre = lista.Where(p => p.Importe > 0).MaxBy(p => p.Importe).Nombre,
+            ClaseA = r.Clases.Values.Count(c => c == "A"), ClaseB = r.Clases.Values.Count(c => c == "B"), ClaseC = r.Clases.Values.Count(c => c == "C"),
+        };
     }
 
     private ListaSatDto Lista() => new() { Disponible = _lista.Disponible, Corte = _lista.Corte, Pagina = ListaSat69B.Pagina };

@@ -1098,6 +1098,15 @@
         <div class="mn-termino"><p class="mn-etiqueta">Con más de 90 días</p><p class="mn-cifra-grande ig-cifra" [class.mn-alerta]="cl.vencido > 0">{{ cl.vencido | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p></div>
         <p class="mn-nota mn-ecuacion-pie">Ventas sin IVA, de las pólizas.</p>
       </section>
+      @if (cl.dependencia; as d) {
+        <section class="ig-panel mn-dependencia" data-testid="dependencia">
+          <p class="mn-etiqueta">Qué tanto dependes de tus clientes</p>
+          <p><span class="ig-etiqueta" [class]="'ig-etiqueta ' + etiquetaDeDependencia(d.nivel)">Dependencia {{ d.nivel }}</span>
+            Índice {{ d.hhi | number: '1.0-0' }} de 10,000: es como tener {{ d.equivale | number: '1.0-1' }} clientes del mismo tamaño.</p>
+          <p class="mn-nota">El principal ({{ d.principalNombre }}) es el {{ d.principal | number: '1.0-1' }} %; los cinco principales, el {{ d.cinco | number: '1.0-1' }} %.
+            {{ d.claseA }} (A) juntan el 80 %, {{ d.claseB }} (B) el siguiente 15 % y {{ d.claseC }} (C) el resto.@if (d.publicoEnGeneral) { Fuera del índice: {{ d.publicoEnGeneral | number: '1.0-1' }} % al público en general. }</p>
+        </section>
+      }
       @for (a of cl.avisos; track a) {
         <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
       }
@@ -1106,7 +1115,7 @@
           <li>
             <button type="button" class="mn-fila mn-proveedor" (click)="abrirCliente(x.rfc)">
               <span class="mn-quien">{{ x.nombre }}
-                <small>{{ x.rfc }} · {{ x.porcentajeACredito | number: '1.0-0' }} % a crédito@if (x.diasPromedioDeCobro != null) { · te paga en {{ x.diasPromedioDeCobro }} días }</small>
+                <small>@if (x.clase) { <span class="ig-etiqueta ig-etiqueta-tinta mn-clase" [attr.title]="'Clase ' + x.clase + ' de Pareto'">{{ x.clase }}</span> }{{ x.rfc }} · {{ x.porcentajeACredito | number: '1.0-0' }} % a crédito@if (x.diasPromedioDeCobro != null) { · te paga en {{ x.diasPromedioDeCobro }} días }</small>
                 @if (x.vencido > 0) { <span class="ig-etiqueta ig-etiqueta-alerta">{{ x.vencido | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }} vencido</span> }
                 @if (x.situacion69B) { <span class="ig-etiqueta" [class]="'ig-etiqueta ' + etiquetaDe69B(x.nivel69B)">69-B: {{ x.situacion69B }}</span> }
                 <span class="mn-barra-peso" [style.width.%]="x.concentracion" aria-hidden="true"></span>
@@ -1130,6 +1139,15 @@
       <p class="mn-nota mn-ecuacion-pie">Compras sin IVA, de las pólizas. Lista 69-B del SAT:
         @if (p.lista69B.disponible) { información al {{ p.lista69B.corte || 'último corte' }}. } @else { todavía no disponible. }</p>
     </section>
+    @if (p.dependencia; as d) {
+      <section class="ig-panel mn-dependencia" data-testid="dependencia">
+        <p class="mn-etiqueta">Qué tanto dependes de tus proveedores</p>
+        <p><span class="ig-etiqueta" [class]="'ig-etiqueta ' + etiquetaDeDependencia(d.nivel)">Dependencia {{ d.nivel }}</span>
+          Índice {{ d.hhi | number: '1.0-0' }} de 10,000: es como tener {{ d.equivale | number: '1.0-1' }} proveedores del mismo tamaño.</p>
+        <p class="mn-nota">El principal ({{ d.principalNombre }}) es el {{ d.principal | number: '1.0-1' }} %; los cinco principales, el {{ d.cinco | number: '1.0-1' }} %.
+          {{ d.claseA }} (A) juntan el 80 %, {{ d.claseB }} (B) el siguiente 15 % y {{ d.claseC }} (C) el resto.@if (d.publicoEnGeneral) { Fuera del índice: {{ d.publicoEnGeneral | number: '1.0-1' }} % al público en general. }</p>
+      </section>
+    }
     @for (a of p.avisos; track a) {
       <div class="ig-alerta ig-alerta-aviso" role="status">{{ a }}</div>
     }
@@ -1139,7 +1157,7 @@
           <li>
             <button type="button" class="mn-fila mn-proveedor" (click)="abrirProveedor(x.rfc)">
               <span class="mn-quien">{{ x.nombre }}
-                <small>{{ x.rfc }} · {{ x.tipoNombre }} · {{ x.porcentajeACredito | number: '1.0-0' }} % a crédito@if (x.diasPromedioDePago != null) { · le pagas en {{ x.diasPromedioDePago }} días }</small>
+                <small>@if (x.clase) { <span class="ig-etiqueta ig-etiqueta-tinta mn-clase" [attr.title]="'Clase ' + x.clase + ' de Pareto'">{{ x.clase }}</span> }{{ x.rfc }} · {{ x.tipoNombre }} · {{ x.porcentajeACredito | number: '1.0-0' }} % a crédito@if (x.diasPromedioDePago != null) { · le pagas en {{ x.diasPromedioDePago }} días }</small>
                 @if (x.situacion69B) { <span class="ig-etiqueta" [class]="'ig-etiqueta ' + etiquetaDe69B(x.nivel69B)">69-B: {{ x.situacion69B }}</span> }
                 <span class="mn-barra-peso" [style.width.%]="x.concentracion" aria-hidden="true"></span>
               </span>
