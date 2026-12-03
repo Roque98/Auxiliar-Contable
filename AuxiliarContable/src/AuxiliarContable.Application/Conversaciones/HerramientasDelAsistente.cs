@@ -543,8 +543,8 @@ public class HerramientasDelAsistente : ITransientDependency
                 "Úsala para «¿a quién le compro más?», «¿cuánto le debo a…?», «¿mi proveedor es confiable?», «¿le pago a tiempo?». " +
                 "Con «productos»: true, el PRECIO de cada producto (de los conceptos de sus facturas de compra, 12 meses): precio " +
                 "unitario promedio, mínimo, máximo, primero y último, el de cada proveedor y cuál es el mejor, lo que habría " +
-                "ahorrado comprando al mejor, y la referencia anónima de otros clientes del despacho (mediana y rango, solo con 3 o " +
-                "más clientes). Úsala para «¿le compro caro?», «¿quién me lo da más barato?», «¿cuánto ha subido…?».",
+                "ahorrado comprando al mejor, y la referencia anónima de otros clientes del despacho (mediana y rango, solo con 5 o " +
+                "más clientes y ninguno con más de la mitad del importe; nunca digas ni insinúes quiénes son). Úsala para «¿le compro caro?», «¿quién me lo da más barato?», «¿cuánto ha subido…?».",
                 """{"type":"object","properties":{"rfc":{"type":"string","maxLength":13},"productos":{"type":"boolean"},"anio":{"type":"integer","minimum":2000,"maximum":2100},"mes":{"type":"integer","minimum":1,"maximum":12}}}"""),
             new(ClientesDelNegocio,
                 "Los CLIENTES del negocio del cliente activo (a quién le vende), de sus pólizas: cuánto le vende a cada uno en el " +

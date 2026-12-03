@@ -10,7 +10,8 @@ namespace AuxiliarContable.MiNegocio;
 
 /// <summary>
 /// El precio de cada producto: se lee de los conceptos del CFDI, se compara entre proveedores (y lo que se habría
-/// ahorrado con el mejor) y contra lo que pagan otros clientes, solo si son al menos tres y sin decir quiénes.
+/// ahorrado con el mejor) y contra lo que pagan otros clientes, solo si son al menos cinco, ninguno pesa más de la mitad
+/// y sin decir quiénes.
 /// </summary>
 public class AnalisisDePreciosTests
 {
@@ -71,18 +72,27 @@ public class AnalisisDePreciosTests
     }
 
     [Fact]
-    public void La_referencia_de_otros_clientes_solo_con_tres_o_mas_y_por_cliente()
+    public void La_referencia_de_otros_clientes_solo_con_cinco_o_mas_y_por_cliente()
     {
         var propias = new List<AnalisisDePrecios.Linea> { L("AAA010101AAA", "2026-05-10", 10, 15m) };
-        var otro1 = Guid.NewGuid();
-        var otro2 = Guid.NewGuid();
-        var otro3 = Guid.NewGuid();
-        var dos = new List<AnalisisDePrecios.Linea> { L("X", "2026-05-01", 10, 10m, org: otro1), L("Y", "2026-05-01", 10, 11m, org: otro2) };
-        AnalisisDePrecios.Calcular(propias, dos).Single().Referencia.ShouldBeNull();
+        List<AnalisisDePrecios.Linea> Otros(params (decimal Cantidad, decimal Precio)[] compras) =>
+            compras.Select(c => L("X", "2026-05-01", c.Cantidad, c.Precio, org: Guid.NewGuid())).ToList();
 
-        // El tercero compra mucho, pero pesa como uno: la mediana es la de los promedios de cada cliente
-        var tres = dos.Append(L("Z", "2026-05-01", 10_000, 12m, org: otro3)).ToList();
-        var r = AnalisisDePrecios.Calcular(propias, tres).Single().Referencia!;
-        (r.Clientes, r.Mediana, r.P25, r.P75).ShouldBe((3, 11m, 10.5m, 11.5m));
+        // Cuatro no bastan: con tan pocos se podría adivinar quién es quién
+        AnalisisDePrecios.Calcular(propias, Otros((10, 10m), (10, 11m), (10, 12m), (10, 13m))).Single().Referencia.ShouldBeNull();
+
+        // Cinco, cada uno pesa como uno aunque compre distinto: la mediana es la de los promedios de cada cliente
+        var r = AnalisisDePrecios.Calcular(propias, Otros((10, 10m), (10, 11m), (30, 12m), (10, 13m), (10, 14m))).Single().Referencia!;
+        (r.Clientes, r.Mediana, r.P25, r.P75).ShouldBe((5, 12m, 11m, 13m));
+    }
+
+    [Fact]
+    public void Sin_referencia_si_un_cliente_compra_mas_de_la_mitad_del_grupo()
+    {
+        var propias = new List<AnalisisDePrecios.Linea> { L("AAA010101AAA", "2026-05-10", 10, 15m) };
+        var otros = new[] { (10m, 10m), (10m, 11m), (10m, 12m), (10m, 13m), (10_000m, 14m) }
+            .Select(c => L("X", "2026-05-01", c.Item1, c.Item2, org: Guid.NewGuid())).ToList();
+        // El quinto es casi todo el importe: la cifra lo retrataría a él
+        AnalisisDePrecios.Calcular(propias, otros).Single().Referencia.ShouldBeNull();
     }
 }
