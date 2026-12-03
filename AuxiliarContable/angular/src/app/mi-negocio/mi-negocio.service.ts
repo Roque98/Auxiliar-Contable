@@ -396,6 +396,12 @@ export interface ClientesDto {
   clientes: ClienteResumenDto[];
   dependencia?: DependenciaDto | null;
   lista69B: ListaSatDto;
+  /** Ventas facturadas sin inflación (INPC de Banxico): últimos doce meses contra los doce anteriores. */
+  ventasReales?: {
+    estado: string; nota?: string | null; ultimosDoceNominal: number; anterioresDoceNominal: number; crecimientoNominal: number;
+    ultimosDoceReal: number; anterioresDoceReal: number; crecimientoReal: number; inflacion: number; mesDelIndice: string;
+    meses: { periodo: string; nominal: number; real: number }[];
+  } | null;
   avisos: string[];
 }
 

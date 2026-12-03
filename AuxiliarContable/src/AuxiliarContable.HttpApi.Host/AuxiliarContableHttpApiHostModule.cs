@@ -259,6 +259,13 @@ public class AuxiliarContableHttpApiHostModule : AbpModule
             context.Services.Replace(ServiceDescriptor.Transient<AuxiliarContable.IA.IModeloConversacional, AuxiliarContable.IA.Gateway.ClaudeGatewayConversacional>());
         }
 
+        // INPC de Banxico (API SIE, serie SP1) para quitarle la inflación a las ventas; token en Banxico__Token.
+        Configure<AuxiliarContable.Economia.BanxicoOptions>(configuration.GetSection(AuxiliarContable.Economia.BanxicoOptions.Seccion));
+        context.Services.AddHttpClient(AuxiliarContable.Economia.InpcBanxico.NombreHttpClient, cliente =>
+        {
+            cliente.Timeout = TimeSpan.FromSeconds(20);
+        });
+
         // Verificación de CFDI del SAT (servicio público del código QR): el estatus de cada factura cada noche.
         context.Services.AddHttpClient(AuxiliarContable.HealthChecks.VerificadorDeCfdiSat.NombreHttpClient, cliente =>
         {
