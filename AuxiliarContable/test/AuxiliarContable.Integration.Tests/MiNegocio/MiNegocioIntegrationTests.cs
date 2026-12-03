@@ -221,6 +221,10 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         var p = lista.Proveedores.First();
         (p.Rfc, p.Nombre, p.ComprasDelAnio, p.Saldo, p.Tipo, p.DiasPromedioDePago).ShouldBe((Proveedor, "Mayorista de prueba", 10000m, 5800m, "insumo", (int?)10));
         p.Concentracion.ShouldBe(100m);
+        p.Clase.ShouldBe("A");
+        (lista.Dependencia!.Hhi, lista.Dependencia.Nivel, lista.Dependencia.Principal, lista.Dependencia.PrincipalNombre)
+            .ShouldBe((10000m, "alta", 100m, "Mayorista de prueba"));
+        lista.Avisos.ShouldContain(a => a.Contains("proveedor alterno"));
 
         var ficha = await ComoAsync(Usuario, () => _negocio.GetProveedorAsync(_cliente, Dia.Year, Dia.Month, Proveedor.ToLowerInvariant()));
         ficha.Lugar.ShouldBe(1);
@@ -232,6 +236,7 @@ public class MiNegocioIntegrationTests : ConJerarquiaTestBase
         var clientes = await ComoAsync(Usuario, () => _negocio.GetClientesAsync(_cliente, Dia.Year, Dia.Month));
         var c = clientes.Clientes.ShouldHaveSingleItem();
         (c.Rfc, c.Nombre, c.VentasDelAnio, c.Saldo, c.PorcentajeACredito, c.Concentracion).ShouldBe(("BBB010101BBB", "Cliente de prueba", 20000m, 0m, 0m, 100m));
+        (c.Clase, clientes.Dependencia!.Hhi, clientes.Dependencia.PublicoEnGeneral).ShouldBe(("A", 10000m, 0m));
         var fichaCliente = await ComoAsync(Usuario, () => _negocio.GetClienteAsync(_cliente, Dia.Year, Dia.Month, "BBB010101BBB"));
         fichaCliente.Operaciones.ShouldHaveSingleItem().Tipo.ShouldBe("venta");
 

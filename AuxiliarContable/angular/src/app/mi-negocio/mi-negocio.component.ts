@@ -493,6 +493,10 @@ export class MiNegocioComponent implements OnInit {
     return c === 'arriba' ? 'pagas más que 3 de cada 4 clientes' : c === 'abajo' ? 'pagas menos que 3 de cada 4 clientes' : 'pagas como la mayoría';
   }
 
+  etiquetaDeDependencia(nivel: string): string {
+    return nivel === 'alta' ? 'ig-etiqueta-alerta' : nivel === 'moderada' ? 'ig-etiqueta-acento' : 'ig-etiqueta-exito';
+  }
+
   etiquetaDe69B(nivel: string | null | undefined): string {
     return nivel === 'grave' ? 'ig-etiqueta-error' : nivel === 'alerta' ? 'ig-etiqueta-alerta' : 'ig-etiqueta-tinta';
   }

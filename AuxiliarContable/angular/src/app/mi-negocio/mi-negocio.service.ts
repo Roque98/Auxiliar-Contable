@@ -274,6 +274,8 @@ export interface ProveedorResumenDto {
   concentracion: number;
   tipo: string;
   tipoNombre: string;
+  /** A, B o C (Pareto de las compras del año). */
+  clase: string;
   diasPromedioDePago?: number | null;
   porcentajeACredito: number;
   situacion69B?: string | null;
@@ -287,8 +289,24 @@ export interface ProveedoresDto {
   comprasDelAnio: number;
   saldoTotal: number;
   proveedores: ProveedorResumenDto[];
+  dependencia?: DependenciaDto | null;
   lista69B: ListaSatDto;
   avisos: string[];
+}
+
+/** Qué tanto depende el negocio de pocos clientes o proveedores (HHI de 0 a 10,000 y Pareto ABC). */
+export interface DependenciaDto {
+  hhi: number;
+  nivel: 'baja' | 'moderada' | 'alta';
+  equivale: number;
+  principal: number;
+  principalNombre: string;
+  cinco: number;
+  cuantos: number;
+  claseA: number;
+  claseB: number;
+  claseC: number;
+  publicoEnGeneral: number;
 }
 
 export interface OperacionConProveedorDto {
@@ -351,6 +369,8 @@ export interface ClienteResumenDto {
   porcentajeACredito: number;
   vencido: number;
   publicoEnGeneral: boolean;
+  /** A, B o C (Pareto de las ventas del año); vacío para el público en general. */
+  clase: string;
   situacion69B?: string | null;
   nivel69B?: 'grave' | 'alerta' | 'informativo' | null;
 }
@@ -363,6 +383,7 @@ export interface ClientesDto {
   saldoTotal: number;
   vencido: number;
   clientes: ClienteResumenDto[];
+  dependencia?: DependenciaDto | null;
   lista69B: ListaSatDto;
   avisos: string[];
 }

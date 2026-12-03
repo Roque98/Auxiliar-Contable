@@ -55,6 +55,8 @@ h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0;
 .mn-cifras { display: flex; flex-direction: column; align-items: flex-end; text-align: right; flex-shrink: 0; }
 .mn-cargo-abono { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; font-size: var(--ig-texto-sm); }
 .mn-proveedor .ig-etiqueta { align-self: flex-start; margin-top: 2px; }
+.mn-dependencia { display: grid; gap: var(--ig-esp-1); }
+.mn-clase { margin-right: var(--ig-esp-1); }
 .mn-barra-peso { display: block; height: 4px; max-width: 100%; margin-top: var(--ig-esp-1); border-radius: 2px; background: var(--ig-acento); }
 
 .mn-indicadores { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--ig-esp-3); margin-top: var(--ig-esp-3); }
