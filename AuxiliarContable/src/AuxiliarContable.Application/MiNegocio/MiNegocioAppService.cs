@@ -1904,6 +1904,8 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     /// <summary>Compras y ventas en otra moneda de los doce meses que terminan en el mes, de los CFDI de ingreso vigentes.</summary>
     private async Task<MonedaExtranjeraDto?> MonedaExtranjeraAsync(Guid organizacionId, int anio, int mes)
     {
+        // Lo que haya entrado y el vigilante aún no lea, se lee ya (como en Precios)
+        await _lector.LeerPendientesAsync(organizacionId, 2000);
         var hasta = new DateOnly(anio, mes, DateTime.DaysInMonth(anio, mes));
         var desde = hasta.AddYears(-1).AddDays(1);
         var rfc = await RfcDelClienteAsync(organizacionId);
