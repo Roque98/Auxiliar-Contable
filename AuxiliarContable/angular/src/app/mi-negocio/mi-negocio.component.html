@@ -819,6 +819,58 @@
       </section>
       <ng-container *ngTemplateOutlet="productos; context: { $implicit: pr }"></ng-container>
     }
+  } @else if (pestana() === 'permisos') {
+    @if (permisos(); as pm) {
+      <section class="ig-panel mn-dependencia" data-testid="permisos">
+        <p class="mn-nota">Los permisos, licencias y trámites que le tocan a tu negocio por su giro y su municipio, con su costo de la Ley de Ingresos 2026. Por ahora, Morelos.</p>
+        <div class="mn-indicadores">
+          <label class="mn-campo">Municipio
+            <select class="ig-control" [(ngModel)]="municipioDePermisos" (ngModelChange)="cargar()">
+              <option value="">{{ pm.municipioDelDomicilio ? pm.municipio + ' (de tu domicilio)' : 'Elige…' }}</option>
+              @for (m of pm.municipios; track m.clave) { <option [value]="m.clave">{{ m.nombre }}</option> }
+            </select></label>
+          <label class="mn-campo">Giro
+            <select class="ig-control" [(ngModel)]="giroDePermisos" (ngModelChange)="cargar()">
+              <option value="">{{ pm.actividad ? pm.giroNombre + ' (de tu constancia)' : 'Elige…' }}</option>
+              @for (g of pm.giros; track g.clave) { <option [value]="g.clave">{{ g.nombre }}</option> }
+            </select></label>
+        </div>
+        @if (pm.actividad) { <p class="mn-nota">El giro salió de tu actividad «{{ pm.actividad }}». Si no es, elige el correcto.</p> }
+      </section>
+      @if (pm.nota) { <div class="ig-alerta ig-alerta-aviso" role="status">{{ pm.nota }}</div> }
+      @if (pm.cubierto && pm.giro) {
+        @if (pm.aperturaSinAlcoholUma != null) {
+          <p class="mn-nota">Para abrir, lo mínimo de pago único en {{ pm.municipio }} es de unas {{ pm.aperturaSinAlcoholUma | number: '1.0-1' }} UMA ({{ pm.aperturaSinAlcoholUma * pm.uma | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }})@if (pm.aperturaConAlcoholUma != null) {; con venta de alcohol, {{ pm.aperturaConAlcoholUma | number: '1.0-1' }} UMA ({{ pm.aperturaConAlcoholUma * pm.uma | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }})}.</p>
+        }
+        <h3 class="mn-subtitulo-chico">Del municipio</h3>
+        <ul class="mn-lista">
+          @for (p of pm.municipales; track p.clave) {
+            <li class="ig-alerta" [class.ig-alerta-aviso]="p.sinCuota">
+              <p><strong>{{ p.nombre }}</strong>@if (p.soloSiVendeAlcohol) { <small> · solo si vendes alcohol</small> } · {{ p.periodicidad }}</p>
+              @if (p.umaMin != null) {
+                <p>{{ p.umaMin | number: '1.0-1' }}@if (p.umaMax != null && p.umaMax !== p.umaMin) {–{{ p.umaMax | number: '1.0-1' }}} UMA
+                  ({{ p.pesosMin | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}@if (p.pesosMax != null && p.pesosMax !== p.pesosMin) {–{{ p.pesosMax | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}})</p>
+              }
+              <p><small>{{ p.concepto }}@if (p.fundamento) { · {{ p.fundamento }}}</small></p>
+              @if (p.nota) { <p><small>{{ p.nota }}</small></p> }
+            </li>
+          }
+        </ul>
+        <h3 class="mn-subtitulo-chico">Del estado</h3>
+        <ul class="mn-lista">
+          @for (p of pm.estatales; track p.clave) {
+            <li class="ig-alerta">
+              <p><strong>{{ p.nombre }}</strong>@if (p.soloSiVendeAlcohol) { <small> · solo si vendes alcohol</small> } · {{ p.periodicidad }}</p>
+              <p><small>{{ p.concepto }} · {{ p.autoridad }}</small></p>
+              <p><small>Quién: {{ p.nota }} · {{ p.fundamento }}</small></p>
+            </li>
+          }
+        </ul>
+        @if (pm.impactoAmbiental) { <p class="mn-nota">Impacto ambiental estatal: {{ pm.impactoAmbiental }}.</p> }
+        @if (pm.temasAparte) { <p class="mn-nota">Revisa también, según tu local: {{ pm.temasAparte }}.</p> }
+        <p class="mn-nota">Fuente: {{ pm.fuente }}. El giro lo asigna el sistema y el municipio puede clasificarte distinto en su dictamen: confírmalo en ventanilla. Pesos con la UMA de {{ pm.uma | currency: 'MXN' : 'symbol-narrow' : '1.2-2' }}.</p>
+      }
+    }
   } @else if (pestana() === 'riesgos') {
     @if (riesgos(); as rg) {
       <p class="mn-nota">Lo que más conviene atender, rojo primero, con lo que ya miden tus pestañas al cierre de {{ nombreDelMes(rg.mes) }} {{ rg.anio }}. Los límites de cada color son de método del despacho: se ajustan con el tiempo.</p>

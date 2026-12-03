@@ -31,6 +31,7 @@
     <EmbeddedResource Include="Concentrado\codigo_agrupador.json" LogicalName="AuxiliarContable.Concentrado.codigo_agrupador.json" />
     <EmbeddedResource Include="MiNegocio\fichas_nif.json" LogicalName="AuxiliarContable.MiNegocio.fichas_nif.json" />
     <EmbeddedResource Include="MiNegocio\scian_2023_clases.json" LogicalName="AuxiliarContable.MiNegocio.scian_2023_clases.json" />
+    <EmbeddedResource Include="Permisos\permisos_morelos.json" LogicalName="AuxiliarContable.Permisos.permisos_morelos.json" />
     <!-- Plazo y recargos del impuesto sobre nómina de cada estado (de las leyes estatales del índice). -->
     <EmbeddedResource Include="Concentrado\isn_estados_*.json" LogicalName="AuxiliarContable.Concentrado.%(Filename)%(Extension)" />
   </ItemGroup>

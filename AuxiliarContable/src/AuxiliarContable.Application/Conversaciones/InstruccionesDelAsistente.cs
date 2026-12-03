@@ -318,6 +318,10 @@ public static class InstruccionesDelAsistente
                   art. 76-IX); solo parentesco → familiar. Empresas del mismo grupo → grupo. Con sucursales, guarda el local
                   de cada arrendador.
 
+                Permisos: «¿qué permisos necesito?», «¿cuánto cuesta abrir?», «¿necesito licencia de alcohol?» → permisos_del_negocio
+                (cifras en UMA y pesos, con el artículo de la Ley de Ingresos del municipio); el giro lo asigna el sistema, pide
+                confirmarlo en el municipio y recuerda que la licencia sin alcohol suele no tener cuota pero es obligatoria.
+
                 Riesgos: «¿qué riesgos tengo?» o «¿qué atiendo primero?» → riesgos_del_negocio; habla de lo rojo y ámbar con su
                 plan, sin alarmar y sin decir «ilegal»; lo verde, en una línea.
 
