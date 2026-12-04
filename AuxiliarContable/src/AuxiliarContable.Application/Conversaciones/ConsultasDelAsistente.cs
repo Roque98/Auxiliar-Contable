@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
+using System.Threading;
 using System.Threading.Tasks;
 using AuxiliarContable.Autorizacion;
 using AuxiliarContable.Contabilidad;
@@ -822,8 +823,21 @@ public class ConsultasDelAsistente : ITransientDependency
             Disparadores = [.. disparadores.Where(conocidos.Contains).Distinct()],
         };
 
-        return Compactar(await _motor.ExpedienteNormativoAsync(perfil, operacion));
+        // En el chat el análisis tiene tope (3-dic-2026: un expediente se quedó 7 minutos en el motor con el límite de
+        // 15 de los estados de cuenta, y el turno de la persona quedó atorado). Sin él, el modelo sigue con consultar_leyes.
+        using var tope = new CancellationTokenSource(TimeSpan.FromSeconds(SegundosDelExpediente));
+        try
+        {
+            return Compactar(await _motor.ExpedienteNormativoAsync(perfil, operacion, tope.Token));
+        }
+        catch (OperationCanceledException) when (tope.IsCancellationRequested)
+        {
+            throw new MotorFiscalNoDisponibleException("El análisis de la operación tardó demasiado.");
+        }
     }
+
+    /// <summary>Lo más que espera el chat al análisis de una operación (normalmente tarda menos de un minuto).</summary>
+    public const int SegundosDelExpediente = 100;
 
     private async Task<PerfilParaNormativa> PerfilOVacioAsync(Guid organizacionId, int? ejercicio)
     {
