@@ -357,6 +357,11 @@ public static class InstruccionesDelAsistente
                 - Lo comercial, como práctica y no como ley: Incoterm (quién paga flete y seguro), cómo cobrar (anticipo o
                   carta de crédito), cotización del agente por escrito.
                 Si dice «materia prima» pero compra el producto terminado para revenderlo, acláralo: es comercialización.
+                «¿Cuánto se exporta de…?», «¿a qué países?», «¿hay mercado?» o el tamaño de un sector → comercio_exterior (cifras
+                oficiales del país). Para rankings de empresas («las 10 más grandes de…») no hay fuente oficial con ventas:
+                busca en internet listas publicadas (con su fuente y año) y dimensiona el sector con comercio_exterior; nunca
+                des nombres de memoria como si fueran un ranking. Si la palabra es ambigua («mobiliarias»: ¿muebles o
+                inmobiliarias?), contesta lo más probable y pregunta en una línea.
 
                 Riesgos: «¿qué riesgos tengo?» o «¿qué atiendo primero?» → riesgos_del_negocio; habla de lo rojo y ámbar con su
                 plan, sin alarmar y sin decir «ilegal»; lo verde, en una línea.
