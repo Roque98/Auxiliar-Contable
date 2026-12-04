@@ -22,5 +22,7 @@ public static class FalloSinHerramientas
     public const string Aviso =
         "AVISO DEL SISTEMA (no lo ve la persona): en este turno NO pediste ninguna herramienta, así que ninguna falló. Tus " +
         "herramientas sí están disponibles. Si la pregunta toca leyes, reglas o criterios, pide consultar_leyes (y las que " +
-        "necesites) en «herramientas» y contesta con lo que devuelvan. No digas que una herramienta no respondió si no la pediste.";
+        "necesites) en «herramientas» y contesta con lo que devuelvan. No digas que una herramienta no respondió si no la pediste. " +
+        "La persona NO vio tu borrador anterior: contesta como si fuera tu primera respuesta, sin «ya pude revisar», «como te " +
+        "dije» ni «lo que cambia de lo anterior».";
 }

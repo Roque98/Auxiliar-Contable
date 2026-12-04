@@ -1527,6 +1527,7 @@ public class HerramientasDelAsistente : ITransientDependency
                     ConciliarMes => "El motor fiscal no responde en este momento: no se pudo conciliar. Dilo así.",
                     TarifaIsr => "La tarifa de ISR no está disponible en este momento. Dilo así y no la escribas de memoria.",
                     ActividadEnElSat => "La clasificación del SAT no está disponible en este momento. Dilo así y apóyate solo en la ley.",
+                    AnalizarOperacion => "El análisis de la operación no respondió a tiempo. Sigue sin él: consulta las leyes (consultar_leyes) y contesta con lo que encuentres.",
                     ComercioExterior => "Las cifras de comercio exterior no están disponibles en este momento. Dilo así, no des cifras de memoria y sugiere DataMéxico.",
                     ProyectarNomina => "La calculadora de nómina no responde en este momento. Dilo así y no calcules las cuotas a mano.",
                     // El encuadre es una ayuda: sin él se sigue con las demás herramientas (decía «la consulta de leyes no
