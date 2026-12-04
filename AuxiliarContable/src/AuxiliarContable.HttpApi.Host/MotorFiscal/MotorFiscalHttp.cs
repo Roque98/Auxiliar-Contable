@@ -350,6 +350,22 @@ public class MotorFiscalHttp : IMotorFiscal, ITransientDependency
         return r.GetRawText();
     }
 
+    public async Task<string> ComercioExteriorAsync(string? fraccion, string? mercancia, CancellationToken cancellationToken = default)
+    {
+        var ruta = "comercio/exterior?";
+        if (!string.IsNullOrWhiteSpace(fraccion))
+        {
+            ruta += "fraccion=" + Uri.EscapeDataString(fraccion.Trim().Length > 20 ? fraccion.Trim()[..20] : fraccion.Trim()) + "&";
+        }
+        if (!string.IsNullOrWhiteSpace(mercancia))
+        {
+            ruta += "mercancia=" + Uri.EscapeDataString(mercancia.Trim().Length > 200 ? mercancia.Trim()[..200] : mercancia.Trim());
+        }
+        using var tope = CancelationConTope(_opciones.TimeoutSegundos, cancellationToken);
+        var r = await EnviarAsync<System.Text.Json.JsonElement>(new HttpRequestMessage(HttpMethod.Get, ruta.TrimEnd('&', '?')), tope.Token, cancellationToken);
+        return r.GetRawText();
+    }
+
     public async Task<string> TarifaIsrAsync(int dias, decimal? baseGravable, int? mes, CancellationToken cancellationToken = default)
     {
         var ruta = $"nomina/tarifa-isr?dias={dias}";

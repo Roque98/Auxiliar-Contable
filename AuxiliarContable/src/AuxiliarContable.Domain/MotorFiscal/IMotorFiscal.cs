@@ -193,6 +193,10 @@ public interface IMotorFiscal
     /// </summary>
     Task<string> ActividadEnElSimuladorAsync(string actividad, CancellationToken cancellationToken = default);
 
+    /// <summary>Comercio exterior de México de un producto (motor: <c>/comercio/exterior</c>, DataMéxico). El JSON del motor.</summary>
+    Task<string> ComercioExteriorAsync(string? fraccion, string? mercancia, CancellationToken cancellationToken = default) =>
+        throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
+
     /// <summary>
     /// Leer un ordenamiento seguido (motor: <c>/rag/documento</c>): <paramref name="n"/> fragmentos desde
     /// <paramref name="desde"/> del documento vigente con esas siglas (LISR, RMF, RMF-A8…). Para tablas de anexos o

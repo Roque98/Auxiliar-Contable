@@ -84,6 +84,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string Solicitar = "solicitar";
     public const string TarifaIsr = "tarifa_isr";
     public const string ActividadEnElSat = "actividad_en_el_sat";
+    public const string ComercioExterior = "comercio_exterior";
     public const string LeerLey = "leer_ley";
     public const string VerSolicitudes = "ver_solicitudes";
     public const string ResolverSolicitud = "resolver_solicitud";
@@ -317,6 +318,16 @@ public class HerramientasDelAsistente : ITransientDependency
             "tarifas o retenciones de sueldos: no las calcules de memoria. «mes» (1-12) cambia el subsidio de enero.",
             """{"type":"object","properties":{"periodo":{"type":"string","enum":["diario","semanal","decenal","catorcenal","quincenal","mensual"]},"base":{"type":"number","minimum":0},"mes":{"type":"integer","minimum":1,"maximum":12}},"required":["periodo"]}""");
 
+    /// <summary>Las cifras del país tampoco son de nadie: vale en el chat de un cliente y en el de la cartera.</summary>
+    private static readonly HerramientaDelModelo DeComercioExterior = new(ComercioExterior,
+        "Cuánto exporta e importa MÉXICO de un producto, con datos oficiales de DataMéxico (Secretaría de Economía), en " +
+        "dólares: serie de los últimos años, crecimiento, los 10 países destino, de dónde se importa y qué estados exportan. " +
+        "Úsala para «¿cuánto se exporta de…?», «¿a qué países?», «¿hay mercado para exportar…?», «¿quién nos vende…?», o para " +
+        "dimensionar un sector (p. ej. muebles: «mercancia»: «muebles de madera»). Pasa «fraccion» (8506.10.03, 850610 o 8506) " +
+        "o, si no la sabes, «mercancia» en palabras comunes. Son cifras del país, no de una empresa: no dice quién exporta. " +
+        "Cita la fuente que trae y aclara que el año en curso viene incompleto.",
+        """{"type":"object","properties":{"fraccion":{"type":"string","maxLength":20},"mercancia":{"type":"string","maxLength":200}}}""");
+
     /// <summary>El catálogo del SAT tampoco es de nadie: vale en el chat de un cliente y en el de la cartera.</summary>
     private static readonly HerramientaDelModelo DeSimulador = new(ActividadEnElSat,
         "En qué TIPO DE INGRESO pone el SAT una actividad de persona física según su simulador del cuestionario de actividades " +
@@ -527,6 +538,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 EsquemaDeAnalizarOperacion),
             DeTarifa,
             DeSimulador,
+            DeComercioExterior,
             DeLeerLey,
             new(Solicitar,
                 "Deja una SOLICITUD registrada. Si escribe el cliente, va al despacho: un cambio o corrección que él no puede " +
@@ -805,6 +817,7 @@ public class HerramientasDelAsistente : ITransientDependency
             AnalizarOperacion => "Analizó la operación con la ley",
             TarifaIsr => "Consultó la tarifa de ISR",
             ActividadEnElSat => "Revisó cómo clasifica el SAT la actividad",
+            ComercioExterior => "Consultó el comercio exterior de México",
             LeerLey => "Leyó la ley",
             Solicitar => "Dejó una solicitud",
             VerSolicitudes or SolicitudesPendientes => "Revisó las solicitudes",
@@ -882,7 +895,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public static bool EnAmbas(string nombre) => nombre is BuscarClaveSat or RevisarClaves or LeyesQueLeAplican or AnalizarOperacion;
 
     /// <remarks>Armar un archivo tampoco toca la base ni a un cliente: va con ellas.</remarks>
-    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or ActividadEnElSat or LeerLey or GenerarArchivo or ImpuestosEstatales or ProyectarNomina or CalcularRecargos;
+    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or ActividadEnElSat or ComercioExterior or LeerLey or GenerarArchivo or ImpuestosEstatales or ProyectarNomina or CalcularRecargos;
 
     /// <summary>Formato, nombre y contenido de un archivo que pidió armar el asistente, con su cálculo y su documento formal.</summary>
     public static ArchivoPedidoAlAsistente ArchivoPedido(JsonElement entrada)
@@ -1460,6 +1473,7 @@ public class HerramientasDelAsistente : ITransientDependency
                 LeerLey => await _motor.LeerLeyAsync(Texto(uso.Entrada, "clave"), Entero(uso.Entrada, "desde") ?? 0, 3,
                     Opcional(uso.Entrada, "articulo")),
                 ActividadEnElSat => await _motor.ActividadEnElSimuladorAsync(Texto(uso.Entrada, "actividad")),
+                ComercioExterior => await _motor.ComercioExteriorAsync(Opcional(uso.Entrada, "fraccion"), Opcional(uso.Entrada, "mercancia")),
                 TarifaIsr => await _motor.TarifaIsrAsync(
                     Texto(uso.Entrada, "periodo") switch
                     {
@@ -1513,6 +1527,7 @@ public class HerramientasDelAsistente : ITransientDependency
                     ConciliarMes => "El motor fiscal no responde en este momento: no se pudo conciliar. Dilo así.",
                     TarifaIsr => "La tarifa de ISR no está disponible en este momento. Dilo así y no la escribas de memoria.",
                     ActividadEnElSat => "La clasificación del SAT no está disponible en este momento. Dilo así y apóyate solo en la ley.",
+                    ComercioExterior => "Las cifras de comercio exterior no están disponibles en este momento. Dilo así, no des cifras de memoria y sugiere DataMéxico.",
                     ProyectarNomina => "La calculadora de nómina no responde en este momento. Dilo así y no calcules las cuotas a mano.",
                     // El encuadre es una ayuda: sin él se sigue con las demás herramientas (decía «la consulta de leyes no
                     // está disponible» y el modelo dejaba de buscar).
