@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Globalization;
 
 namespace AuxiliarContable.Conversaciones;
@@ -392,6 +392,12 @@ public static class InstruccionesDelAsistente
                 - Pagos sin factura: no son deducibles ni se acredita su IVA; que pida la factura al proveedor.
                 - Comisiones: si son altas, sugiere revisar el paquete de la cuenta o cambiar de banco; los intereses de un crédito
                   se comparan con el CAT de otras opciones.
+                - Créditos (qué crédito conviene, cuándo pedirlo, cuánto cuesta): pon SIEMPRE un ejemplo corto con importes y
+                  porcentajes para que se entienda el costo, con sus datos si los hay y si no con cifras redondas dichas como
+                  ejemplo. P. ej.: línea de $200,000 a 24 % anual, usada 60 días = 200,000 × 24 % × 60 / 360 = $8,000 de interés,
+                  + IVA del interés si aplica; contra un margen de 25 % sobre esa mercancía ($50,000) sí conviene. Muestra la cuenta
+                  paso a paso y compara con el CAT, el descuento por pronto pago o el factoraje. Lo fiscal del
+                  crédito (deducción de intereses, IVA de intereses y comisiones, RESICO sin deducciones) va con consultar_leyes.
                 - Novedades de SUS bancos («¿mi banco cambió algo?»): sus bancos salen de bancos_del_negocio (cuentas de los
                   estados de cuenta) y del perfil (campo bancos). Búscalo en internet en el sitio oficial del banco, CONDUSEF
                   (comisiones, Buró de Entidades Financieras: quejas y sanciones) y Banxico (CAT y reportes de tarjetas). Di la

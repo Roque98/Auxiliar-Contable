@@ -25,6 +25,13 @@ public class MotorFiscalOptions
     public int TimeoutSegundos { get; set; } = 20;
 
     /// <summary>
+    /// La búsqueda en leyes: 2 a 7 s cada una, y el motor las atiende de una en una. Cuando el asistente pide 4 o 6 juntas
+    /// (4-dic-2026: crédito con deducción de intereses, IVA, RESICO y efectivo), las últimas esperan su turno; con 20 s
+    /// se cortaban y la respuesta salía «sin consultar la ley».
+    /// </summary>
+    public int TimeoutDeLeyesSegundos { get; set; } = 75;
+
+    /// <summary>
     /// Leer y conciliar un mes tarda más: un escaneo lo lee claude -p y eso son minutos la primera vez (después el motor
     /// lo tiene guardado). nginx da lo mismo solo a /api/app/bancos (deploy/nginx.conf).
     /// </summary>
@@ -71,7 +78,7 @@ public class MotorFiscalHttp : IMotorFiscal, ITransientDependency
             ruta += $"&ley={Uri.EscapeDataString(ley.Trim().ToUpperInvariant())}";
         }
 
-        using var tope = CancelationConTope(_opciones.TimeoutSegundos, cancellationToken);
+        using var tope = CancelationConTope(_opciones.TimeoutDeLeyesSegundos, cancellationToken);
         var respuesta = await EnviarAsync<RespuestaDeBusqueda>(new HttpRequestMessage(HttpMethod.Get, ruta), tope.Token, cancellationToken);
         return respuesta.Resultados
             .Select(r => new ResultadoDeLey(r.Clave ?? "", r.Ordenamiento ?? "", r.Articulo, r.Ubicacion,
