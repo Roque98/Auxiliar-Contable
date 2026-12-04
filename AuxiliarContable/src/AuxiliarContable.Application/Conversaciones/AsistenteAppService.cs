@@ -172,6 +172,7 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
         var verificada = false;
         var excelPedido = false;
         var falloAvisado = false;
+        var soloArchivoAvisado = false;
         for (var vuelta = 1; ; vuelta++)
         {
             RespuestaDeConversacion respuesta;
@@ -206,6 +207,19 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
                 Logger.LogWarning("Chat: el modelo dice que una herramienta falló sin haber pedido ninguna ({Modelo}); se le avisa.", respuesta.Modelo);
                 await GuardarAsync(RolDelMensaje.Asistente, string.Empty, bloques, respuesta.Uso.TokensDeEntrada + respuesta.Uso.TokensDeSalida);
                 await GuardarAsync(RolDelMensaje.Herramientas, string.Empty, new BloqueDeTurno[] { new BloqueDeTexto(FalloSinHerramientas.Aviso) });
+                continue;
+            }
+
+            // Armó el archivo y en el chat solo dice «listo»: que escriba la respuesta (la persona no ve el contenido del archivo).
+            if (usos.Count == 0 && !soloArchivoAvisado && vuelta < ConversacionConsts.MaxVueltasDeHerramientas
+                && RespuestaSoloEnArchivo.Es(respuesta.Texto,
+                    nuevos.Where(m => m.Rol == RolDelMensaje.Asistente).Select(m => m.Texto),
+                    nuevos.Where(m => m.Rol == RolDelMensaje.Asistente).SelectMany(m => m.ATurno().Bloques.OfType<BloqueDeUsoDeHerramienta>())))
+            {
+                soloArchivoAvisado = true;
+                Logger.LogWarning("Chat: armó el archivo sin escribir la respuesta en el chat ({Modelo}); se le pide.", respuesta.Modelo);
+                await GuardarAsync(RolDelMensaje.Asistente, string.Empty, bloques, respuesta.Uso.TokensDeEntrada + respuesta.Uso.TokensDeSalida);
+                await GuardarAsync(RolDelMensaje.Herramientas, string.Empty, new BloqueDeTurno[] { new BloqueDeTexto(RespuestaSoloEnArchivo.Aviso) });
                 continue;
             }
 
