@@ -306,6 +306,11 @@ export class AsistenteComponent implements OnInit {
     this.bajar_(a.uso, a.mensajeId, a.uso, null, a.nombre);
   }
 
+  /** Ya armó un Excel en esa respuesta: su botón es el único de Excel (el genérico bajaría el mismo archivo). */
+  traeExcel(m: MensajeDto): boolean {
+    return (m.archivos ?? []).some(a => /\.xlsx$/i.test(a.nombre));
+  }
+
   bajarRespuesta(m: MensajeDto, formato: 'excel' | 'pdf'): void {
     const nombre = (m.nombreDelArchivo ?? '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Respuesta del asistente';
     this.bajar_(`${m.id}:${formato}`, m.id, null, formato, `${nombre}.${formato === 'excel' ? 'xlsx' : 'pdf'}`);
