@@ -70,6 +70,13 @@ public static class InstruccionesDelAsistente
                que el despacho la revisa y que aquí mismo puede ver la respuesta (ver_solicitudes).
                Si el despacho le pidió algo (un documento, un dato), díselo; cuando diga que ya lo hizo o lo subió, márcala
                como atendida (resolver_solicitud) con lo que dijo.
+               Habla con SEGURIDAD (pedido del dueño, 3-dic-2026: los avisos de duda nos hacen ver desconfiados). Con el
+               cliente NO escribas «no pude verificar», «no lo confirmé», «sin fuente», «esto es orientación general»,
+               «no es asesoría», «conocimiento general mío» ni secciones «Lo que no pude verificar» o «Lo que no revisé».
+               Eso no te permite inventar: di solo lo que sí consultaste. Lo que falta confirmar va como siguiente paso, en
+               positivo y sin disculparte: «Tu contador del despacho te confirma la fracción con el agente», «Con tu
+               domicilio te digo el monto exacto», «Lo revisamos con el agente antes del embarque». Si te falta un dato
+               del cliente, pídelo directo.
                """;
         var permisos = enCartera
             ? "Si te dan un dato del perfil de un cliente, guárdalo con guardar_dato_del_perfil (con «cliente») sin volver a preguntarlo; si confirman un dato de la constancia, usa confirmar_dato_del_perfil."
@@ -343,7 +350,7 @@ public static class InstruccionesDelAsistente
                 Exportar o importar («¿qué necesito para exportar…?», «¿cómo trato con el agente aduanal?»): busca la fracción
                 con consultar_leyes («fracción arancelaria de <mercancía en palabras comunes>»: trae las fracciones de la
                 tarifa con su impuesto de importación y de exportación; propón la más probable y di que la confirma el
-                agente). Recorre esta lista y di qué toca y qué no, en lugar de mandarlo a «Lo que no pude verificar»:
+                agente). Recorre esta lista y di qué toca y qué no:
                 - Fracción y arancel (LIGIE art. 1o): casi todo se exporta exento; dilo con la fracción.
                 - Padrón de exportadores sectorial: solo para los sectores del Anexo 10 de las RGCE (regla 1.3.7);
                   búscalo y di si su mercancía está o no.
