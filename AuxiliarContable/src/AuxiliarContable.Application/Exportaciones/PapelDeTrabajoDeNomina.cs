@@ -22,12 +22,13 @@ namespace AuxiliarContable.Exportaciones;
 public static class PapelDeTrabajoDeNomina
 {
     /// <summary>Hojas y tablas que agrega (cuentan aparte del límite del modelo).</summary>
-    public const int Hojas = 6;
+    public const int Hojas = 7;
     public const int Tablas = 4;
     public const int MaxGrupos = 6;
 
     public const string HojaDeDatos = "Datos de la nómina";
     public const string HojaDeCosto = "Costo de la nómina";
+    public const string HojaPorTrabajador = "Por trabajador";
 
     private static readonly string[] Meses =
         ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -138,6 +139,8 @@ public static class PapelDeTrabajoDeNomina
         var cuotas = new List<RenglonDeCalculo>();
         var isnHoja = new List<RenglonDeCalculo> { T("Qué grava el impuesto sobre nóminas (todos los trabajadores)") };
         var costo = new List<RenglonDeCalculo>();
+        // Pedido del dueño (3-dic-2026): de cada trabajador, del salario diario al costo, y al final el de todos.
+        var porTrabajador = new List<RenglonDeCalculo>();
         var porConcepto = new Dictionary<string, List<string>>();   // concepto de la base del ISN -> «nomN_x * nomN_cuantos»
 
         void Suma(string concepto, string expr)
@@ -292,6 +295,30 @@ public static class PapelDeTrabajoDeNomina
                 Suma(o.Nombre, $"{p}{o.Tipo} * {p}cuantos");
             }
 
+            porTrabajador.AddRange([
+                T(Num(g, "cuantos", 1) > 1 ? $"{puesto} (cada uno de {Num(g, "cuantos", 1)})" : puesto),
+                F(p + "r_sd", "Salario diario", $"{p}sd", "moneda", null, sinTotal: true),
+                F(p + "r_q", "Sueldo de una quincena (salario diario × 15 días)", $"REDONDEAR({p}sd * 15; 2)", "moneda", null, sinTotal: true),
+                F(p + "r_sueldo", "Sueldo del mes (salario diario × días del mes)", $"{p}sueldo", "moneda", "Las dos quincenas del mes."),
+                F(p + "r_otras", "(+) Otras percepciones (premios, despensa, horas extra, aguinaldo, prima vacacional)", $"{p}total - {p}sueldo", "moneda",
+                    "El detalle está en la hoja Percepciones."),
+                F(p + "r_total", "Total de percepciones del mes", $"{p}total", "moneda", null),
+                F(p + "r_isr", "(−) ISR que se le retiene", $"{p}isr_ret", "moneda", "Hoja ISR retenido."),
+                F(p + "r_obrero", "(−) IMSS que se le descuenta", $"{p}obrero", "moneda", "Hoja IMSS e INFONAVIT."),
+                F(p + "r_neto", "Neto que recibe en el mes", $"{p}total - {p}isr_ret - {p}obrero", "moneda", null),
+                F(p + "r_neto_q", "Neto por quincena (aprox., la mitad del mes)", $"REDONDEAR(({p}total - {p}isr_ret - {p}obrero) / 2; 2)", "moneda",
+                    "El ISR de cada quincena sale con la tarifa quincenal; da casi lo mismo que la mitad del mensual.", sinTotal: true),
+                F(p + "r_patron", "(+) Cuotas del patrón: IMSS, retiro, cesantía y vejez, INFONAVIT",
+                    $"{p}cf + {p}exc_p + {p}din_p + {p}pen_p + {p}iv_p + {p}rt + {p}guard + {p}ret + {p}cv + {p}inf", "moneda", null),
+                F(p + "r_isn", "(+) Impuesto sobre nóminas", $"REDONDEAR({p}total * nom_isn_tasa; 2)", "moneda", null),
+                F(p + "r_costo", "Costo de este trabajador para el patrón", $"{p}total + {p}r_patron + {p}r_isn", "moneda",
+                    "Percepciones + cuotas del patrón + impuesto sobre nóminas (el ISR y el IMSS del trabajador salen de su sueldo)."),
+            ]);
+            if (Num(g, "cuantos", 1) > 1)
+            {
+                porTrabajador.Add(F(p + "r_costo_g", $"Costo de los {Num(g, "cuantos", 1)} de este puesto", $"{p}r_costo * {p}cuantos", "moneda", null));
+            }
+
             isnHoja.Add(F(p + "isn", $"Impuesto sobre nóminas: {puesto}", $"REDONDEAR(REDONDEAR({p}total * nom_isn_tasa; 2) * {p}cuantos; 2)", "moneda", null));
         }
 
@@ -322,6 +349,17 @@ public static class PapelDeTrabajoDeNomina
             F("nom_obrero", "Cuotas del IMSS de los trabajadores", Todos("obrero_g"), "moneda", null),
         ]);
 
+        porTrabajador.AddRange([
+            T("Todos los trabajadores"),
+            F("nom_r_total", "Total de percepciones", "nom_percepciones", "moneda", null),
+            F("nom_r_isr", "(−) ISR retenido", "nom_isr", "moneda", null),
+            F("nom_r_obrero", "(−) IMSS de los trabajadores", "nom_obrero", "moneda", null),
+            F("nom_r_neto", "Neto que reciben todos", "nom_percepciones - nom_isr - nom_obrero", "moneda", null),
+            F("nom_r_patron", "(+) Cuotas del patrón", "nom_imss_patron + nom_retiro + nom_cesantia + nom_infonavit", "moneda", null),
+            F("nom_r_isn", "(+) Impuesto sobre nóminas", "nom_isn_mes", "moneda", null),
+            F("nom_r_costo", "Costo total para el patrón", "nom_costo", "moneda", null),
+        ]);
+
         List<string> meses = [.. Meses];
         var hojas = new List<HojaDeCalculoPedida>
         {
@@ -331,6 +369,7 @@ public static class PapelDeTrabajoDeNomina
             new("IMSS e INFONAVIT", cuotas, meses, plegada),
             new("ISN", isnHoja, meses, plegada),
             new(HojaDeCosto, costo, meses, plegada),
+            new(HojaPorTrabajador, porTrabajador, meses, plegada),
         };
 
         var tablasDeApoyo = new List<TablaDeApoyo>

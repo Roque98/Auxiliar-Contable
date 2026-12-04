@@ -222,7 +222,10 @@ public class HerramientasDelAsistente : ITransientDependency
                 "contribuciones con nómina: no calcules cuotas a mano. Otras percepciones (puntualidad, asistencia, despensa, bono, " +
                 "comisiones, horas extra) SOLO si la persona las dijo; la herramienta dice cómo grava cada una (ISR, SBC, ISN). " +
                 "Si no dicen el giro ni la prima de riesgo, no la pases: usa la mínima de ley y lo explica. Si no dicen el salario, " +
-                "pregunta; «el mínimo» es minimo=true. por_mes=true solo si piden la proyección mes por mes.",
+                "pregunta; «el mínimo» es minimo=true. por_mes=true solo si piden la proyección mes por mes. Con VARIOS trabajadores o " +
+                "puestos manda detalle_meses con los meses que pidieron (p. ej. [1,2]; si no dicen, [1]): cada grupo trae " +
+                "«por_trabajador» con el sueldo de una quincena, sueldo, otras percepciones, total, ISR, IMSS obrero, neto, cuotas " +
+                "del patrón, ISN y costo de UN trabajador en esos meses: con eso armas el desglose por trabajador sin calcular a mano.",
                 """
                 {"type":"object","properties":{
                   "anio":{"type":"integer","minimum":2023,"maximum":2030},
@@ -234,6 +237,7 @@ public class HerramientasDelAsistente : ITransientDependency
                   "uma_diaria":{"type":"number","exclusiveMinimum":0},
                   "ingresos_anuales":{"type":"number","minimum":0,"description":"Para el porcentaje sobre ingresos."},
                   "por_mes":{"type":"boolean"},
+                  "detalle_meses":{"type":"array","maxItems":12,"items":{"type":"integer","minimum":1,"maximum":12}},
                   "grupos":{"type":"array","minItems":1,"maxItems":20,"items":{"type":"object","properties":{
                     "puesto":{"type":"string","maxLength":60},
                     "cuantos":{"type":"integer","minimum":1,"maximum":5000},
