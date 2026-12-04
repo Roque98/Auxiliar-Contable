@@ -238,10 +238,12 @@
                     </button>
                   }
                   @if (m.tieneTabla) {
-                    <button type="button" class="as-archivo" (click)="bajarRespuesta(m, 'excel')" [disabled]="bajando() === m.id + ':excel'"
-                            aria-label="Bajar esta respuesta en Excel">
-                      <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Excel
-                    </button>
+                    @if (!traeExcel(m)) {
+                      <button type="button" class="as-archivo" (click)="bajarRespuesta(m, 'excel')" [disabled]="bajando() === m.id + ':excel'"
+                              aria-label="Bajar esta respuesta en Excel">
+                        <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>Excel
+                      </button>
+                    }
                     <button type="button" class="as-archivo" (click)="bajarRespuesta(m, 'pdf')" [disabled]="bajando() === m.id + ':pdf'"
                             aria-label="Bajar esta respuesta en PDF">
                       <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>PDF
