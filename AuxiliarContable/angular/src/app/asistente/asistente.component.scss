@@ -561,7 +561,15 @@
 
 .as-f-tabla th {
   font-weight: 600;
-  white-space: nowrap;
+}
+
+/* En el celular la tabla no se aprieta hasta partir las palabras letra por letra: cada columna de texto guarda un
+   ancho legible y la tabla se desliza de lado (4-dic-2026). */
+.as-f-tabla th:not(.as-f-num),
+.as-f-tabla td:not(.as-f-num) {
+  min-width: 8.5rem;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .as-f-tabla .as-f-num {
