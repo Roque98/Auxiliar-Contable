@@ -562,7 +562,7 @@ public sealed record CalculoDeArchivo(List<ResultadoDelResumen> Resumen, List<Ho
 
         using var ms = new System.IO.MemoryStream();
         libro.SaveAs(ms);
-        var contenido = ms.ToArray();
+        var contenido = ValoresDeFormulas.Escribir(ms.ToArray(), ValoresDeFormulas.Tomar(libro));
         if (Grafica is { } gr && series is { Length: > 0 })
         {
             contenido = GraficaDeExcel.Agregar(contenido, resumen.Name, gr.Tipo, gr.Titulo ?? titulo, categorias!, nombresDeCategorias!,

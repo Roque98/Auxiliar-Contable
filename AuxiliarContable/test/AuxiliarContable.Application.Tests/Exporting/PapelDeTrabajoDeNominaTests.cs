@@ -123,4 +123,43 @@ public class PapelDeTrabajoDeNominaTests
         Should.Throw<UserFriendlyException>(() => Generar(Pedido(false, resumen.Replace("\"id\":\"ingresos\"", "\"id\":\"nomina_x\"").Replace("ref\":\"ingresos\"", "ref\":\"nomina_x\""))))
             .Message.ShouldContain("«nom»");
     }
+
+    /// <summary>
+    /// 3-dic-2026: en el celular las hojas del ISN y del IMSS se veían vacías (el archivo guardaba la fórmula sin su valor).
+    /// Cada fórmula lleva su valor ya calculado; y la hoja «Por trabajador» suma lo mismo que el costo total.
+    /// </summary>
+    [Fact]
+    public void Las_formulas_llevan_su_valor_y_el_costo_por_trabajador_suma_el_total()
+    {
+        var archivo = Generar(Pedido(mesPorMes: true));
+        using (var doc = SpreadsheetDocument.Open(new MemoryStream(archivo.Contenido), false))
+        {
+            var celdas = doc.WorkbookPart!.WorksheetParts
+                .SelectMany(w => w.Worksheet.Descendants<DocumentFormat.OpenXml.Spreadsheet.Cell>())
+                .Where(c => c.CellFormula is not null).ToList();
+            celdas.Count.ShouldBeGreaterThan(100);
+            celdas.Where(c => c.CellValue is null).ShouldBeEmpty();
+        }
+
+        using var libro = new XLWorkbook(new MemoryStream(archivo.Contenido));
+        var hoja = libro.Worksheet(PapelDeTrabajoDeNomina.HojaPorTrabajador);
+        // Por grupo: el costo de uno; si son varios, el renglón «Costo de los N» lo sustituye.
+        var costos = 0d;
+        var ultimo = 0d;
+        foreach (var r in hoja.RowsUsed())
+        {
+            var concepto = r.Cell(1).GetString();
+            if (concepto.StartsWith("Costo de este trabajador", StringComparison.Ordinal))
+            {
+                costos += ultimo = r.Cell(2).GetDouble();
+            }
+            else if (concepto.StartsWith("Costo de los ", StringComparison.Ordinal))
+            {
+                costos += r.Cell(2).GetDouble() - ultimo;
+            }
+        }
+
+        var total = hoja.Cell(Renglon(hoja, "Costo total para el patrón"), 2).GetDouble();
+        costos.ShouldBe(total, 1.0);
+    }
 }

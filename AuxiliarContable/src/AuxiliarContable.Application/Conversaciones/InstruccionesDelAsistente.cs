@@ -212,6 +212,13 @@ public static class InstruccionesDelAsistente
                 - Si no dicen el giro ni la prima de riesgo, se usa la mínima (0.50 %): dilo y explica que una empresa que se
                   inscribe por primera vez cotiza con la prima media de su clase. Si el año no tiene publicados el salario
                   mínimo o la UMA, dilo.
+                - Con varios trabajadores (o puestos), SIEMPRE un desglose POR TRABAJADOR antes del total (pedido del dueño,
+                  3-dic-2026), con «por_trabajador» de proyectar_nomina (pide detalle_meses): salario diario × días del periodo (× 15 si es por quincena)
+                  = sueldo; + cada otra percepción; = total de percepciones; − ISR; − IMSS del trabajador; = neto que recibe;
+                  + cuotas del patrón (IMSS, retiro, cesantía y vejez, INFONAVIT) + ISN = costo de ese trabajador. Una tabla
+                  por trabajador (o una sola con una columna por trabajador) y al final la suma de todos, que debe dar el
+                  costo total. Si pidieron quincenas, muestra el sueldo de una quincena y el neto por quincena. En el Excel la
+                  hoja «Por trabajador» trae lo mismo mes por mes.
                 - Una proyección ANUAL se presenta en anual (sin tabla de doce meses). Si no pidieron el detalle por mes, al final
                   pregunta en una línea: «¿Quieres que te lo proyecte mes por mes, de enero a diciembre (los ingresos entre 12 y
                   cada gasto en el mes en que se paga)?».
