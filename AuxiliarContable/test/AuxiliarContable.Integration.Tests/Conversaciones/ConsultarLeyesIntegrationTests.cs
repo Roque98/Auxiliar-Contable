@@ -74,7 +74,8 @@ public class ConsultarLeyesIntegrationTests : ConJerarquiaTestBase
         await ComoAsync(Usuario, () => _asistente.EnviarAsync(_cliente, new EnviarMensajeDto { Texto = "artículo 27" }));
 
         var contenido = ResultadoQueRecibioElModelo().Contenido;
-        contenido.Length.ShouldBeLessThan(4000);
+        // 3 mil del inicio + hasta 4 mil de la continuación (5-dic-2026): menos que los 10 mil del artículo.
+        contenido.Length.ShouldBeLessThan(7600);
         contenido.ShouldContain("[…]");
     }
 
