@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 
 namespace AuxiliarContable.Conversaciones;
@@ -371,6 +371,12 @@ public static class InstruccionesDelAsistente
                 - Lo comercial, como práctica y no como ley: Incoterm (quién paga flete y seguro), cómo cobrar (anticipo o
                   carta de crédito), cotización del agente por escrito.
                 Si dice «materia prima» pero compra el producto terminado para revenderlo, acláralo: es comercialización.
+                Artículos relacionados: en un caso o tema fiscal (viáticos, arrendamiento, pérdidas, dividendos…) pide primero
+                relaciones_entre_leyes con el tema (o con ley y artículo) y «anio» = el ejercicio que se trabaja (el periodo del
+                cliente o el año de la pregunta; si no hay, el actual) para no dejar fuera artículos ni reglas que también lo
+                tratan; luego lee los que importen con consultar_leyes/leer_ley y cita ese texto. Si un artículo viene «movido»,
+                cita el de «ahora» y, si ayuda, aclara «antes art. X»; los «ya_no_corresponde» no se citan. Las reglas de la
+                Miscelánea son las del mismo ejercicio: no uses el número de una regla de otro año.
                 «¿Cuánto se exporta de…?», «¿a qué países?», «¿hay mercado?» o el tamaño de un sector → comercio_exterior (cifras
                 oficiales del país). Para rankings de empresas («las 10 más grandes de…») no hay fuente oficial con ventas:
                 busca en internet listas publicadas (con su fuente y año) y dimensiona el sector con comercio_exterior; nunca

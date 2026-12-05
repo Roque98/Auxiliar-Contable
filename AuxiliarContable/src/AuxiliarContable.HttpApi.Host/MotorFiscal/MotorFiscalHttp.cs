@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -370,6 +370,21 @@ public class MotorFiscalHttp : IMotorFiscal, ITransientDependency
         }
         using var tope = CancelationConTope(_opciones.TimeoutSegundos, cancellationToken);
         var r = await EnviarAsync<System.Text.Json.JsonElement>(new HttpRequestMessage(HttpMethod.Get, ruta.TrimEnd('&', '?')), tope.Token, cancellationToken);
+        return r.GetRawText();
+    }
+
+    public async Task<string> RelacionesEntreLeyesAsync(string? tema, string? ley, string? articulo, int? anio,
+        CancellationToken cancellationToken = default)
+    {
+        static string Corto(string s, int n) => s.Trim().Length > n ? s.Trim()[..n] : s.Trim();
+        var partes = new List<string>();
+        if (!string.IsNullOrWhiteSpace(tema)) partes.Add("tema=" + Uri.EscapeDataString(Corto(tema, 200)));
+        if (!string.IsNullOrWhiteSpace(ley)) partes.Add("ley=" + Uri.EscapeDataString(Corto(ley, 20)));
+        if (!string.IsNullOrWhiteSpace(articulo)) partes.Add("articulo=" + Uri.EscapeDataString(Corto(articulo, 20)));
+        if (anio is >= 2014 and <= 2035) partes.Add("anio=" + anio);
+        using var tope = CancelationConTope(_opciones.TimeoutDeLeyesSegundos, cancellationToken);
+        var r = await EnviarAsync<System.Text.Json.JsonElement>(
+            new HttpRequestMessage(HttpMethod.Get, "relaciones?" + string.Join("&", partes)), tope.Token, cancellationToken);
         return r.GetRawText();
     }
 

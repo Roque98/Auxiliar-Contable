@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -195,6 +195,13 @@ public interface IMotorFiscal
 
     /// <summary>Comercio exterior de México de un producto (motor: <c>/comercio/exterior</c>, DataMéxico). El JSON del motor.</summary>
     Task<string> ComercioExteriorAsync(string? fraccion, string? mercancia, CancellationToken cancellationToken = default) =>
+        throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
+
+    /// <summary>
+    /// Artículos relacionados (motor: <c>/relaciones</c>): por tema, o por ley y artículo; verificados contra el texto
+    /// del ejercicio. El JSON del motor.
+    /// </summary>
+    Task<string> RelacionesEntreLeyesAsync(string? tema, string? ley, string? articulo, int? anio, CancellationToken cancellationToken = default) =>
         throw new MotorFiscalNoDisponibleException("No hay motor fiscal en este proceso.");
 
     /// <summary>
