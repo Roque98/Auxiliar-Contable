@@ -173,6 +173,7 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
         var excelPedido = false;
         var falloAvisado = false;
         var soloArchivoAvisado = false;
+        var pendienteAvisado = false;
         for (var vuelta = 1; ; vuelta++)
         {
             RespuestaDeConversacion respuesta;
@@ -220,6 +221,17 @@ public class AsistenteAppService : AuxiliarContableAppService, IAsistenteAppServ
                 Logger.LogWarning("Chat: armó el archivo sin escribir la respuesta en el chat ({Modelo}); se le pide.", respuesta.Modelo);
                 await GuardarAsync(RolDelMensaje.Asistente, string.Empty, bloques, respuesta.Uso.TokensDeEntrada + respuesta.Uso.TokensDeSalida);
                 await GuardarAsync(RolDelMensaje.Herramientas, string.Empty, new BloqueDeTurno[] { new BloqueDeTexto(RespuestaSoloEnArchivo.Aviso) });
+                continue;
+            }
+
+            // Deja escrito «no revisé el IEPS» o «me llegó cortado» teniendo herramientas: que lo revise ahora.
+            if (usos.Count == 0 && !pendienteAvisado && vuelta < ConversacionConsts.MaxVueltasDeHerramientas
+                && PendienteSinConsultar.Es(respuesta.Texto))
+            {
+                pendienteAvisado = true;
+                Logger.LogWarning("Chat: dejó algo sin revisar teniendo herramientas ({Modelo}); se le pide que lo consulte.", respuesta.Modelo);
+                await GuardarAsync(RolDelMensaje.Asistente, string.Empty, bloques, respuesta.Uso.TokensDeEntrada + respuesta.Uso.TokensDeSalida);
+                await GuardarAsync(RolDelMensaje.Herramientas, string.Empty, new BloqueDeTurno[] { new BloqueDeTexto(PendienteSinConsultar.Aviso) });
                 continue;
             }
 

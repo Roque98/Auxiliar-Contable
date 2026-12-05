@@ -1740,10 +1740,26 @@ public class HerramientasDelAsistente : ITransientDependency
             aviso = r.NotaDeVigencia,
             texto = r.Texto.Length > MaxCaracteresPorArticulo ? r.Texto[..MaxCaracteresPorArticulo] + " […]" : r.Texto,
             // Del artículo largo, la parte que coincidió (la fracción XVIII del art. 25 de la LIF no cabía en el recorte).
-            parteQueCoincide = r.Texto.Length > MaxCaracteresPorArticulo && !string.IsNullOrWhiteSpace(r.Pasaje)
-                ? (r.Pasaje.Length > 4000 ? r.Pasaje[..4000] + " […]" : r.Pasaje)
-                : null,
+            parteQueCoincide = ParteQueCoincide(r.Texto, r.Pasaje),
         }), Json);
+    }
+
+    /// <summary>
+    /// De un artículo que no cabe en el recorte, lo que el modelo lee además: la pieza que coincidió, o si esa pieza
+    /// repite el inicio (o no vino), la continuación del artículo. 5-dic-2026: del 2o-A LIVA llegó el pasaje igual al
+    /// inicio y el asistente contestó «el artículo me llegó cortado».
+    /// </summary>
+    internal static string? ParteQueCoincide(string texto, string? pasaje)
+    {
+        if (texto.Length <= MaxCaracteresPorArticulo)
+        {
+            return null;
+        }
+
+        var parte = !string.IsNullOrWhiteSpace(pasaje) && pasaje.TrimStart().StartsWith("[…]", StringComparison.Ordinal)
+            ? pasaje
+            : "[…] " + texto[MaxCaracteresPorArticulo..];
+        return parte.Length > 4000 ? parte[..4000] + " […]" : parte;
     }
 
     private async Task<string> SentenciasAsync(JsonElement entrada)

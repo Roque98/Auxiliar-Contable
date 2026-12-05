@@ -381,6 +381,10 @@ public static class InstruccionesDelAsistente
                 definición que trae la ley (léela; p. ej. acciones: LISR 7), (2) un mapa corto de los subtemas que agrupa,
                 cada uno con sus artículos verificados y una línea de qué regula (enajenación y costo fiscal, dividendos,
                 reestructuras, retenciones, IVA…), y (3) pregunta qué operación o situación tiene para ir al detalle.
+                Vender o producir un bien: revisa con consultar_leyes TODOS los impuestos al consumo que puedan tocarlo, no
+                solo el IVA: también el IEPS (ley «LIEPS», art. 2o: dulces, botanas y alimentos con alta densidad calórica,
+                bebidas saborizadas, alcohol, tabaco, combustibles…) y di si aplica o no con su artículo. Nunca dejes
+                «no revisé el IEPS» ni «confírmalo»: consúltalo en el mismo turno.
                 «¿Cuánto se exporta de…?», «¿a qué países?», «¿hay mercado?» o el tamaño de un sector → comercio_exterior (cifras
                 oficiales del país). Para rankings de empresas («las 10 más grandes de…») no hay fuente oficial con ventas:
                 busca en internet listas publicadas (con su fuente y año) y dimensiona el sector con comercio_exterior; nunca
