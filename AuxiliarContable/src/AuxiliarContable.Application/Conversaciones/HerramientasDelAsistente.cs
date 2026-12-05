@@ -85,6 +85,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public const string TarifaIsr = "tarifa_isr";
     public const string ActividadEnElSat = "actividad_en_el_sat";
     public const string ComercioExterior = "comercio_exterior";
+    public const string RelacionesEntreLeyes = "relaciones_entre_leyes";
     public const string LeerLey = "leer_ley";
     public const string VerSolicitudes = "ver_solicitudes";
     public const string ResolverSolicitud = "resolver_solicitud";
@@ -332,6 +333,16 @@ public class HerramientasDelAsistente : ITransientDependency
         "Cita la fuente que trae y aclara que el año en curso viene incompleto.",
         """{"type":"object","properties":{"fraccion":{"type":"string","maxLength":20},"mercancia":{"type":"string","maxLength":200}}}""");
 
+    private static readonly HerramientaDelModelo DeRelaciones = new(RelacionesEntreLeyes,
+        "Qué artículos de LISR, RISR, LIVA, RIVA, LIEPS, CFF y RCFF tratan un TEMA («viáticos», «arrendamiento de " +
+        "inmuebles», «pérdidas fiscales»), o con un artículo («ley» y «articulo»): en qué temas aparece, qué otros artículos " +
+        "van con él y qué reglas de la Miscelánea/RGCE de ese año lo desarrollan. Viene de un índice temático verificado " +
+        "contra el texto de la ley del EJERCICIO que pases en «anio» (el periodo que se trabaja; sin él, el actual): cada " +
+        "artículo trae «estado»: vigente, movido (con «ahora»: dónde quedó ese tema en ese año), ya_no_corresponde o no_existe. " +
+        "Úsala al empezar un caso para no dejar fuera artículos relacionados; luego LEE cada uno con consultar_leyes o leer_ley " +
+        "antes de citarlo. Nunca cites un «movido» por su número viejo ni un «ya_no_corresponde».",
+        """{"type":"object","properties":{"tema":{"type":"string","maxLength":200},"ley":{"type":"string","maxLength":20},"articulo":{"type":"string","maxLength":20},"anio":{"type":"integer","minimum":2014,"maximum":2035}}}""");
+
     /// <summary>El catálogo del SAT tampoco es de nadie: vale en el chat de un cliente y en el de la cartera.</summary>
     private static readonly HerramientaDelModelo DeSimulador = new(ActividadEnElSat,
         "En qué TIPO DE INGRESO pone el SAT una actividad de persona física según su simulador del cuestionario de actividades " +
@@ -543,6 +554,7 @@ public class HerramientasDelAsistente : ITransientDependency
             DeTarifa,
             DeSimulador,
             DeComercioExterior,
+            DeRelaciones,
             DeLeerLey,
             new(Solicitar,
                 "Deja una SOLICITUD registrada. Si escribe el cliente, va al despacho: un cambio o corrección que él no puede " +
@@ -822,6 +834,7 @@ public class HerramientasDelAsistente : ITransientDependency
             TarifaIsr => "Consultó la tarifa de ISR",
             ActividadEnElSat => "Revisó cómo clasifica el SAT la actividad",
             ComercioExterior => "Consultó el comercio exterior de México",
+            RelacionesEntreLeyes => "Revisó los artículos relacionados",
             LeerLey => "Leyó la ley",
             Solicitar => "Dejó una solicitud",
             VerSolicitudes or SolicitudesPendientes => "Revisó las solicitudes",
@@ -899,7 +912,7 @@ public class HerramientasDelAsistente : ITransientDependency
     public static bool EnAmbas(string nombre) => nombre is BuscarClaveSat or RevisarClaves or LeyesQueLeAplican or AnalizarOperacion;
 
     /// <remarks>Armar un archivo tampoco toca la base ni a un cliente: va con ellas.</remarks>
-    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or ActividadEnElSat or ComercioExterior or LeerLey or GenerarArchivo or ImpuestosEstatales or ProyectarNomina or CalcularRecargos;
+    public static bool SoloConsultaAlMotor(string nombre) => nombre is ConsultarLeyes or ConsultarSentencias or TarifaIsr or ActividadEnElSat or ComercioExterior or RelacionesEntreLeyes or LeerLey or GenerarArchivo or ImpuestosEstatales or ProyectarNomina or CalcularRecargos;
 
     /// <summary>Formato, nombre y contenido de un archivo que pidió armar el asistente, con su cálculo y su documento formal.</summary>
     public static ArchivoPedidoAlAsistente ArchivoPedido(JsonElement entrada)
@@ -1478,6 +1491,8 @@ public class HerramientasDelAsistente : ITransientDependency
                     Opcional(uso.Entrada, "articulo")),
                 ActividadEnElSat => await _motor.ActividadEnElSimuladorAsync(Texto(uso.Entrada, "actividad")),
                 ComercioExterior => await _motor.ComercioExteriorAsync(Opcional(uso.Entrada, "fraccion"), Opcional(uso.Entrada, "mercancia")),
+                RelacionesEntreLeyes => await _motor.RelacionesEntreLeyesAsync(Opcional(uso.Entrada, "tema"), Opcional(uso.Entrada, "ley"),
+                    Opcional(uso.Entrada, "articulo"), Entero(uso.Entrada, "anio")),
                 TarifaIsr => await _motor.TarifaIsrAsync(
                     Texto(uso.Entrada, "periodo") switch
                     {
@@ -1533,6 +1548,7 @@ public class HerramientasDelAsistente : ITransientDependency
                     ActividadEnElSat => "La clasificación del SAT no está disponible en este momento. Dilo así y apóyate solo en la ley.",
                     AnalizarOperacion => "El análisis de la operación no respondió a tiempo. Sigue sin él: consulta las leyes (consultar_leyes) y contesta con lo que encuentres.",
                     ComercioExterior => "Las cifras de comercio exterior no están disponibles en este momento. Dilo así, no des cifras de memoria y sugiere DataMéxico.",
+                    RelacionesEntreLeyes => "El índice de artículos relacionados no respondió. Sigue con consultar_leyes buscando el tema en cada ley.",
                     ProyectarNomina => "La calculadora de nómina no responde en este momento. Dilo así y no calcules las cuotas a mano.",
                     // El encuadre es una ayuda: sin él se sigue con las demás herramientas (decía «la consulta de leyes no
                     // está disponible» y el modelo dejaba de buscar).
