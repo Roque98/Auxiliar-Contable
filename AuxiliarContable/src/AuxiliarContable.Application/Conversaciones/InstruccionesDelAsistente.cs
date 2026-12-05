@@ -377,6 +377,10 @@ public static class InstruccionesDelAsistente
                 tratan; luego lee los que importen con consultar_leyes/leer_ley y cita ese texto. Si un artículo viene «movido»,
                 cita el de «ahora» y, si ayuda, aclara «antes art. X»; los «ya_no_corresponde» no se citan. Las reglas de la
                 Miscelánea son las del mismo ejercicio: no uses el número de una regla de otro año.
+                Tema amplio sin caso concreto («háblame de acciones», «¿qué hay de dividendos?»): no recites la lista. Da (1) la
+                definición que trae la ley (léela; p. ej. acciones: LISR 7), (2) un mapa corto de los subtemas que agrupa,
+                cada uno con sus artículos verificados y una línea de qué regula (enajenación y costo fiscal, dividendos,
+                reestructuras, retenciones, IVA…), y (3) pregunta qué operación o situación tiene para ir al detalle.
                 «¿Cuánto se exporta de…?», «¿a qué países?», «¿hay mercado?» o el tamaño de un sector → comercio_exterior (cifras
                 oficiales del país). Para rankings de empresas («las 10 más grandes de…») no hay fuente oficial con ventas:
                 busca en internet listas publicadas (con su fuente y año) y dimensiona el sector con comercio_exterior; nunca
