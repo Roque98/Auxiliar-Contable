@@ -371,6 +371,18 @@ public class MesaDeTrabajoAppService : AuxiliarContableAppService, IMesaDeTrabaj
         var clave = anio * 100 + mes;
         var meses = (await _polizas.GetListAsync(p => p.OrganizacionId == organizacionId && p.Anio * 100 + p.Mes <= clave))
             .OrderBy(p => p.Anio).ThenBy(p => p.Mes).ToList();
+
+        // Las pólizas capturadas a mano en «Contabilidad» se suman a las del motor de cada mes.
+        var manuales = (await LazyServiceProvider.LazyGetRequiredService<IRepository<LibrosContables.PolizaManual, Guid>>()
+                .GetListAsync(p => p.OrganizacionId == organizacionId && p.Anio * 100 + p.Mes <= clave))
+            .GroupBy(p => p.Anio * 100 + p.Mes).ToDictionary(g => g.Key, g => g.OrderBy(p => p.Fecha).ThenBy(p => p.Numero).ToList());
+        if (!meses.Any(p => p.Anio == anio && p.Mes == mes) && manuales.ContainsKey(clave))
+        {
+            var soloAMano = new PolizasDelMes(GuidGenerator.Create(), organizacionId, anio, mes);
+            soloAMano.Guardar(JsonSerializer.Serialize(new ResultadoContable()), DateTime.UtcNow, null);
+            meses.Add(soloAMano);
+        }
+
         if (!meses.Any(p => p.Anio == anio && p.Mes == mes))
         {
             throw new UserFriendlyException($"Primero genera las pólizas de {mes:00}/{anio} en esta mesa.");
@@ -412,7 +424,9 @@ public class MesaDeTrabajoAppService : AuxiliarContableAppService, IMesaDeTrabaj
                 meses.Select(p => new MesParaElMotor
                 {
                     Periodo = $"{p.Anio:0000}-{p.Mes:00}",
-                    Polizas = (JsonSerializer.Deserialize<ResultadoContable>(p.Resultado) ?? new ResultadoContable()).Polizas,
+                    Polizas = (JsonSerializer.Deserialize<ResultadoContable>(p.Resultado) ?? new ResultadoContable()).Polizas
+                        .Concat(manuales.GetValueOrDefault(p.Anio * 100 + p.Mes, []).Select(LibrosContables.LibrosContablesAppService.ParaElMotor))
+                        .ToList(),
                 }).ToList(),
                 catalogoParaElMotor);
         }
