@@ -840,6 +840,65 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
         return dto;
     }
 
+    public async Task<PapelDelMesDto> GetPapelDelMesAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var (_, resultado) = await CalculoAsync(organizacionId, anio, mes);
+        var dto = new PapelDelMesDto { Anio = anio, Mes = mes, Calculado = resultado?.Detalle != null };
+        if (resultado?.Detalle is not { } d)
+        {
+            return dto;
+        }
+
+        PapelDelMes(dto, d, anio, mes);
+        return dto;
+    }
+
+    /// <summary>
+    /// Arma el papel del mes. Ingresos: lo facturado en el mes, sus notas de crédito, la cobranza (de las facturas del mes y
+    /// de meses anteriores), lo no cobrado y lo que no cuenta; al final lo que entra al cálculo. Egresos: lo recibido en
+    /// el mes, lo deducible, lo no deducible y lo pendiente. Las facturas se cuentan por su fecha; los cobros y pagos, por el mes.
+    /// </summary>
+    public static void PapelDelMes(PapelDelMesDto dto, DetalleDelCalculo d, int anio, int mes)
+    {
+        var periodo = Periodo(anio, mes);
+        decimal DelMes(FacturaDelCalculo f, string campo) => f.PorMes.TryGetValue(periodo, out var x) && x.TryGetValue(campo, out var v) ? v : 0;
+        bool Fechada(FacturaDelCalculo f) => f.Fecha.StartsWith(periodo, StringComparison.Ordinal);
+        bool Nota(FacturaDelCalculo f) => f.Estado == "nota_de_credito" || f.Tipo.StartsWith("Egreso", StringComparison.OrdinalIgnoreCase);
+        var nominal = d.Clase == "pm";
+        dto.Explicacion = nominal
+            ? "Persona moral: para el pago provisional cuentan los ingresos facturados aunque no se cobren (art. 14 LISR); la cobranza es informativa."
+            : "Los ingresos cuentan cuando se cobran y los gastos cuando se pagan (arts. 102 y 105 LISR, 1o-B LIVA): por eso se separa lo cobrado de lo no cobrado.";
+
+        var facturadas = d.Ingresos.Where(f => Fechada(f) && !Nota(f)).ToList();
+        var notas = d.Ingresos.Where(f => Fechada(f) && Nota(f)).ToList();
+        var cobradas = d.Ingresos.Where(f => DelMes(f, "base") != 0).ToList();
+        dto.Ingresos.Add(Grupo("facturados", "Ingresos facturados en el mes", "Todas las facturas de ingreso que emitiste con fecha del mes (sin IVA).", facturadas, f => f.Base));
+        dto.Ingresos.Add(Grupo("notas", "(−) Notas de crédito del mes", "Descuentos, devoluciones y bonificaciones que diste.", notas, f => f.Base));
+        dto.Ingresos.Add(Grupo("cobranza_mes", "Cobranza de facturas del mes", "Lo cobrado en el mes de facturas del mismo mes.",
+            cobradas.Where(Fechada).ToList(), f => DelMes(f, "base")));
+        dto.Ingresos.Add(Grupo("cobranza_anterior", "Cobranza de facturas de meses anteriores", "Complementos de pago o cobros en el banco de facturas a crédito de antes.",
+            cobradas.Where(f => !Fechada(f)).ToList(), f => DelMes(f, "base")));
+        dto.Ingresos.Add(Grupo("no_cobrados", nominal ? "Ingresos no cobrados (sí cuentan en persona moral)" : "Ingresos no cobrados (no se toman para el cálculo)",
+            "Facturas del mes a crédito (PPD) sin cobro, o cobradas solo en parte.",
+            d.Ingresos.Where(f => Fechada(f) && f.Estado is "por_cobrar" or "cobro_parcial").ToList(), f => f.Base - DelMes(f, "base")));
+        dto.Ingresos.Add(Grupo("no_cuentan", "No se toman para el cálculo", "Notas que aplican un anticipo o rebajan una factura PPD (su complemento ya paga el neto) y otras que no cuentan.",
+            d.Ingresos.Where(f => Fechada(f) && f.Estado == "no_cuenta").ToList(), f => f.Base));
+        dto.Ingresos.Add(Grupo("calculo", nominal ? "= Ingresos que entran al cálculo (facturados)" : "= Ingresos que entran al cálculo (cobrados)",
+            "Lo que suma al pago provisional de este mes.", cobradas, f => DelMes(f, "base")));
+
+        var recibidas = d.Deducciones.Where(Fechada).ToList();
+        dto.Egresos.Add(Grupo("recibidos", "Egresos recibidos en el mes", "Todas las facturas que te emitieron con fecha del mes (sin IVA), y la nómina.", recibidas, f => f.Base));
+        dto.Egresos.Add(Grupo("deducibles", "Egresos deducibles", "Lo que se dedujo en el mes: pagado y con requisitos (incluye pagos de facturas de meses anteriores).",
+            d.Deducciones.Where(f => DelMes(f, "deducible") != 0).ToList(), f => DelMes(f, "deducible")));
+        dto.Egresos.Add(Grupo("no_deducibles", "Egresos no deducibles", "No se tomaron o solo en parte: cada factura dice por qué y, si se puede, cómo corregirlo.",
+            d.Deducciones.Where(f => f.Estado is "no_considerada" or "parcial" && (Fechada(f) || f.Meses.Contains(periodo))).ToList(),
+            f => f.Base - DelMes(f, "deducible")));
+        dto.Egresos.Add(Grupo("pendientes", "Pendientes (no se toman todavía)", "A crédito sin pagar, pagadas en parte o esperando una respuesta.",
+            d.Deducciones.Where(f => Fechada(f) && f.Estado is "por_definir" or "pago_parcial" && DelMes(f, "deducible") == 0).ToList(), f => f.Base));
+    }
+
     private static GrupoDeFacturasDto Grupo(string clave, string titulo, string descripcion, List<FacturaDelCalculo> facturas, Func<FacturaDelCalculo, decimal> importe,
         Func<FacturaDelCalculo, Clase>? clasificar = null)
     {

@@ -20,6 +20,10 @@ public interface IConcentradoAppService : IApplicationService
     /// <summary>El papel de trabajo del ISR, IVA e IEPS con un renglón por concepto y una columna por mes (enero al mes pedido).</summary>
     Task<PapelDelAnioDto> GetPapelDelAnioAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>El papel del mes como se mandaba en Excel: ingresos (facturados, cobranza, no cobrados, lo que no cuenta) y
+    /// egresos (recibidos, deducibles, no deducibles, pendientes), cada renglón con sus facturas.</summary>
+    Task<PapelDelMesDto> GetPapelDelMesAsync(Guid organizacionId, int anio, int mes);
+
     /// <summary>Lo cobrado y lo pagado del mes por tasa de IVA (16, 8, 0, exento, no objeto) y la proporción del art. 5-V LIVA.</summary>
     Task<IvaPorTasaDelMesDto> GetIvaPorTasaAsync(Guid organizacionId, int anio, int mes);
 
@@ -540,5 +544,18 @@ public class RenglonPorTasaDto
     public decimal Base { get; set; }
     public decimal Iva { get; set; }
     public int Facturas { get; set; }
+}
+
+public class PapelDelMesDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool Calculado { get; set; }
+
+    /// <summary>Si los ingresos cuentan al cobrarse (flujo) o al facturarse (persona moral).</summary>
+    public string Explicacion { get; set; } = "";
+
+    public List<GrupoDeFacturasDto> Ingresos { get; set; } = [];
+    public List<GrupoDeFacturasDto> Egresos { get; set; } = [];
 }
 

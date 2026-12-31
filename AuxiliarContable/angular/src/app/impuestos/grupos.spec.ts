@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ObligacionFiscalDto } from '../concentrado/concentrado.service';
-import { agrupar, columnasDelPapel, polizasDeLaFactura, vistasQueAplican } from './grupos';
+import { agrupar, columnasDelPapel, filasDelPapel, polizasDeLaFactura, vistasQueAplican } from './grupos';
 import { RenglonContableDto } from '../sistema/bitacora-fiscal.service';
 
 const o = (clave: string, nivel: 'federal' | 'estatal' = 'federal') => ({ clave, nivel } as ObligacionFiscalDto);
@@ -37,11 +37,21 @@ describe('pólizas de una factura', () => {
 
 describe('pestañas y columnas del papel', () => {
   it('solo salen las pestañas de los impuestos que le aplican', () => {
-    expect(vistasQueAplican(['isr', 'iva', 'ret_iva']).map(v => v.clave)).toEqual(['resumen', 'isr', 'iva']);
+    expect(vistasQueAplican(['isr', 'iva', 'ret_iva']).map(v => v.clave)).toEqual(['resumen', 'papel', 'isr', 'iva']);
   });
 
   it('acumulativo ve de enero al mes; definitivo solo el mes', () => {
     expect(columnasDelPapel(true, 3)).toEqual([0, 1, 2]);
     expect(columnasDelPapel(false, 3)).toEqual([2]);
+  });
+});
+
+describe('papel del mes para descargar', () => {
+  it('pone el total de cada renglón y luego sus facturas', () => {
+    const f = { uuid: 'U', fecha: '2027-03-01', rfc: 'XAXX010101000', nombre: 'Cliente', concepto: 'Venta', total: 116, importe: 100, estado: 'cobrada' };
+    const filas = filasDelPapel({ ingresos: [{ clave: 'facturados', titulo: 'Facturados', descripcion: '', importe: 100, facturas: [f] }], egresos: [] });
+    expect(filas.length).toBe(3);
+    expect(filas[1]).toEqual(['Ingresos', 'Facturados', '', '', '', '', '', '100.00', '', '']);
+    expect(filas[2][6]).toBe('U');
   });
 });

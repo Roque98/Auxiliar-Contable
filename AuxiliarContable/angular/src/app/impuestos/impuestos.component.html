@@ -279,6 +279,45 @@
   }
  </div>
  }
+} @else if (vista() === 'papel') {
+  <header class="im-encabezado-formal" aria-label="Encabezado">
+    <p class="im-entidad">{{ nombreDelCliente() }}</p>
+    <h2 class="im-titulo-estado">Papel de trabajo de {{ nombreDelMes(mes) }} {{ anio }}</h2>
+    <p class="im-moneda">(Cifras en pesos mexicanos, sin IVA)</p>
+  </header>
+  @if (papelDelMes(); as pm) {
+    @if (pm.calculado) {
+      <p class="im-nota">{{ pm.explicacion }} Toca un renglón para ver sus facturas.</p>
+      <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="descargarPapel()">
+        <i class="bi bi-download" aria-hidden="true"></i> Descargar para Excel</button>
+      <div class="im-tasas">
+        @for (lado of [{ t: 'Ingresos', g: pm.ingresos }, { t: 'Egresos', g: pm.egresos }]; track lado.t) {
+          <div class="im-papel-caja">
+            <table class="im-papel">
+              <caption>{{ lado.t }}</caption>
+              <thead><tr><th>Renglón</th><th class="im-num">Facturas</th><th class="im-num">Importe</th></tr></thead>
+              <tbody>
+                @for (g of lado.g; track g.clave) {
+                  <tr [class.im-resultado]="g.clave === 'calculo'">
+                    <td>@if (g.facturas.length) {
+                      <button type="button" class="ig-btn ig-btn-texto im-concepto-abre" (click)="abrirClase(g)">{{ g.titulo }} <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+                    } @else { {{ g.titulo }} }
+                      <small>{{ g.descripcion }}</small></td>
+                    <td class="im-num">{{ g.facturas.length }}</td>
+                    <td class="im-num">{{ g.importe | number: '1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="ig-vacio">Recalculando con lo último que subiste…</p>
+    }
+  } @else {
+    <div class="ig-esqueleto im-esqueleto" aria-hidden="true"></div>
+  }
 } @else if (vista() !== 'resumen') {
   <header class="im-encabezado-formal" aria-label="Encabezado">
     <p class="im-entidad">{{ nombreDelCliente() }}</p>

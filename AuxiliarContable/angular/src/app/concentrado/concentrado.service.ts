@@ -157,6 +157,15 @@ export interface FacturaDelCalculo {
   concepto: string;
 }
 
+export interface PapelDelMesDto {
+  anio: number;
+  mes: number;
+  calculado: boolean;
+  explicacion: string;
+  ingresos: GrupoDeFacturasDto[];
+  egresos: GrupoDeFacturasDto[];
+}
+
 export interface RenglonPorTasaDto {
   /** 16, 8, 7, 0, exento, no_objeto o sin_xml. */
   tasa: string;
@@ -336,6 +345,11 @@ export class ConcentradoService {
   private readonly rest = inject(RestService);
   private readonly base = '/api/app/concentrado';
   private readonly api = { apiName: 'Default' };
+
+  /** El papel del mes como se mandaba en Excel: ingresos y egresos con sus facturas. */
+  papelDelMes(organizacionId: string, anio: number, mes: number): Observable<PapelDelMesDto> {
+    return this.rest.request<void, PapelDelMesDto>({ method: 'GET', url: `${this.base}/papel-del-mes/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
 
   /** Lo cobrado y pagado del mes por tasa de IVA y la proporción del art. 5o-V LIVA. */
   ivaPorTasa(organizacionId: string, anio: number, mes: number): Observable<IvaPorTasaDelMesDto> {
