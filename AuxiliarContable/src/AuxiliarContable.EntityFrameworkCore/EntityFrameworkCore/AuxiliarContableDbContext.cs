@@ -97,6 +97,7 @@ public class AuxiliarContableDbContext :
     public DbSet<Normativa.AnalisisNormativo> AnalisisNormativos { get; set; }
     public DbSet<LeyesDelCliente.LeyDelCliente> LeyesDeClientes { get; set; }
     public DbSet<Normativa.Dof.NotaDelDof> NotasDelDof { get; set; }
+    public DbSet<LibrosContables.PolizaManual> PolizasManuales { get; set; }
     public DbSet<LeyesDelCliente.HallazgoDeLey> HallazgosDeLeyes { get; set; }
     public DbSet<LeyesDelCliente.PreguntaSobreLeyes> PreguntasSobreLeyes { get; set; }
     public DbSet<Contabilidad.ConciliacionIntegral> ConciliacionesIntegrales { get; set; }
@@ -741,6 +742,16 @@ public class AuxiliarContableDbContext :
         });
 
         // «Mis leyes»: leyes estatales y municipales que sube el cliente, lo que el motor encontró en ellas y las preguntas.
+        builder.Entity<LibrosContables.PolizaManual>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "PolizasManuales", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Tipo).IsRequired().HasMaxLength(LibrosContables.PolizaManual.MaxTipoLength);
+            b.Property(x => x.Concepto).IsRequired().HasMaxLength(LibrosContables.PolizaManual.MaxConceptoLength);
+            b.Property(x => x.Movimientos).IsRequired();
+            b.HasIndex(x => new { x.OrganizacionId, x.Anio, x.Mes });
+        });
+
         builder.Entity<Normativa.Dof.NotaDelDof>(b =>
         {
             b.ToTable(AuxiliarContableConsts.DbTablePrefix + "NotasDelDof", AuxiliarContableConsts.DbSchema);

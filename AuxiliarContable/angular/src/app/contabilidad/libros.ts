@@ -1,5 +1,5 @@
 import type { RenglonContableDto } from '../sistema/bitacora-fiscal.service';
-import type { CuentaDelCatalogoDto } from './libros.service';
+import type { CuentaDelCatalogoDto, MovimientoManualDto, PolizaManualDto, ProductoDeInventarioDto } from './libros.service';
 
 export const MESES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
@@ -69,4 +69,41 @@ export function arbol(cuentas: CuentaDelCatalogoDto[]): CuentaDelCatalogoDto[] {
   };
   for (const c of raices.sort(orden)) visitar(c, 0);
   return r;
+}
+
+/** Una póliza capturada a mano, con la misma forma que las del motor (para listarlas juntas). */
+export function deManual(p: PolizaManualDto, mes: number): RenglonContableDto[] {
+  return p.movimientos.map(m => ({
+    mes, operacion: 'manual:' + p.id, tipo: p.tipo, numero: p.numero, fecha: p.fecha, concepto: p.concepto, uuid: null,
+    categoria: 'manual', rfc: null, forma: null, cuenta: m.cuenta, nombre: m.nombre, debe: m.debe, haber: m.haber, texto: m.texto,
+  }));
+}
+
+/** Cargos, abonos y diferencia de los renglones que se están capturando. */
+export function sumas(movs: MovimientoManualDto[]): { cargos: number; abonos: number; diferencia: number; cuadra: boolean } {
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const cargos = r2(movs.reduce((s, m) => s + (Number(m.debe) || 0), 0));
+  const abonos = r2(movs.reduce((s, m) => s + (Number(m.haber) || 0), 0));
+  const capturados = movs.filter(m => m.cuenta.trim() && ((Number(m.debe) || 0) > 0) !== ((Number(m.haber) || 0) > 0)).length;
+  return { cargos, abonos, diferencia: r2(cargos - abonos), cuadra: cargos > 0 && cargos === abonos && capturados >= 2 };
+}
+
+export interface ResumenDeInventario {
+  familia: string;
+  productos: number;
+  valorFinal: number;
+  costoDeVentas: number;
+}
+
+/** Totales por familia (segmento del catálogo del SAT), solo mercancía y lo que solo se vende. */
+export function porFamilia(productos: ProductoDeInventarioDto[]): ResumenDeInventario[] {
+  const m = new Map<string, ResumenDeInventario>();
+  for (const p of productos) {
+    const r = m.get(p.familia) ?? { familia: p.familia, productos: 0, valorFinal: 0, costoDeVentas: 0 };
+    r.productos++;
+    r.valorFinal += p.valorFinal;
+    r.costoDeVentas += p.costoDeVentas;
+    m.set(p.familia, r);
+  }
+  return [...m.values()].sort((a, b) => b.valorFinal - a.valorFinal);
 }

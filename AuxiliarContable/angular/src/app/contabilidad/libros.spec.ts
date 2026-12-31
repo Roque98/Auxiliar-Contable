@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RenglonContableDto } from '../sistema/bitacora-fiscal.service';
-import { aniosDesde, arbol, mesDisponible, polizas } from './libros';
+import { aniosDesde, arbol, deManual, mesDisponible, polizas, porFamilia, sumas } from './libros';
 
 const r = (tipo: string, numero: number, cuenta: string, debe: number, haber: number): RenglonContableDto => ({
   mes: 1, operacion: '', tipo, numero, fecha: '2027-01-05', concepto: 'x', uuid: null, categoria: null, rfc: null, forma: null,
@@ -35,5 +35,24 @@ describe('contabilidad formal', () => {
       { numCta: '102', descripcion: 'c', codAgrup: '102', subCtaDe: null, nivel: 1, naturaleza: 'D' },
     ]);
     expect(c.map(x => x.numCta)).toEqual(['101', '102', '102-001']);
+  });
+
+  it('suma la captura y solo cuadra con dos renglones completos', () => {
+    const m = (cuenta: string, debe: number, haber: number) => ({ cuenta, nombre: '', texto: '', debe, haber });
+    expect(sumas([m('601', 100, 0), m('102', 0, 100)]).cuadra).toBe(true);
+    expect(sumas([m('601', 100, 0), m('102', 0, 90)]).diferencia).toBe(10);
+    expect(sumas([m('601', 100, 0), m('', 0, 100)]).cuadra).toBe(false);
+  });
+
+  it('una póliza a mano se lista como las del motor', () => {
+    const r = deManual({ id: 'a', tipo: 'Diario', numero: 1001, fecha: '2027-01-31', concepto: 'Depreciación', movimientos: [
+      { cuenta: '613', nombre: '', texto: '', debe: 50, haber: 0 }, { cuenta: '171', nombre: '', texto: '', debe: 0, haber: 50 }] }, 1);
+    expect(polizas(r)[0].cuadra).toBe(true);
+    expect(r[0].categoria).toBe('manual');
+  });
+
+  it('agrupa el inventario por familia', () => {
+    const p = (familia: string, valorFinal: number) => ({ familia, valorFinal, costoDeVentas: 0 }) as never;
+    expect(porFamilia([p('Alimentos', 10), p('Limpieza', 50), p('Alimentos', 5)]).map(r => r.familia)).toEqual(['Limpieza', 'Alimentos']);
   });
 });

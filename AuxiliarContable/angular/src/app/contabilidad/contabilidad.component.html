@@ -73,14 +73,63 @@
                   {{ t === 'todas' ? 'Todas' : t }}@if (t !== 'todas') { ({{ cuentaPorTipo()[t] ?? 0 }}) }</button>
               }
             </div>
+            <button type="button" class="btn btn-primary btn-sm" (click)="nuevaPoliza()" [disabled]="!!captura()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva póliza</button>
           </div>
+
+          @if (captura(); as c) {
+            <form class="cf-captura" (ngSubmit)="guardarPoliza()">
+              <h3>{{ c.id ? 'Editar póliza a mano' : 'Nueva póliza a mano' }}</h3>
+              <div class="cf-captura-cabecera">
+                <label>Tipo
+                  <select class="ig-control" name="tipo" [ngModel]="c.tipo" (ngModelChange)="cambiarCaptura({ tipo: $event })">
+                    @for (t of tiposDePoliza; track t) { <option [value]="t">{{ t }}</option> }
+                  </select></label>
+                <label>Fecha <input class="ig-control" type="date" name="fecha" [ngModel]="c.fecha" (ngModelChange)="cambiarCaptura({ fecha: $event })" required /></label>
+                <label class="cf-crece">Concepto <input class="ig-control" name="concepto" maxlength="500" [ngModel]="c.concepto" (ngModelChange)="cambiarCaptura({ concepto: $event })" placeholder="Ej. Depreciación de enero" /></label>
+              </div>
+              <datalist id="cf-cuentas">
+                @for (k of cuentasParaCapturar(); track k.cuenta) { <option [value]="k.cuenta">{{ k.nombre }}</option> }
+              </datalist>
+              <table class="cf-tabla">
+                <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Concepto del renglón</th><th scope="col" class="cf-num">Cargo</th><th scope="col" class="cf-num">Abono</th><th scope="col"><span class="visually-hidden">Quitar</span></th></tr></thead>
+                <tbody>
+                  @for (m of c.movimientos; track $index; let i = $index) {
+                    <tr>
+                      <td><input class="ig-control" list="cf-cuentas" [name]="'cta' + i" [ngModel]="m.cuenta" (ngModelChange)="cambiarMovimiento(i, { cuenta: $event })" [attr.aria-label]="'Cuenta del renglón ' + (i + 1)" /></td>
+                      <td><input class="ig-control" [name]="'nom' + i" [ngModel]="m.nombre" (ngModelChange)="cambiarMovimiento(i, { nombre: $event })" [attr.aria-label]="'Nombre del renglón ' + (i + 1)" /></td>
+                      <td><input class="ig-control" [name]="'txt' + i" [ngModel]="m.texto" (ngModelChange)="cambiarMovimiento(i, { texto: $event })" [attr.aria-label]="'Concepto del renglón ' + (i + 1)" /></td>
+                      <td><input class="ig-control cf-num" type="number" min="0" step="0.01" [name]="'debe' + i" [ngModel]="m.debe || null" (ngModelChange)="cambiarMovimiento(i, { debe: $event ?? 0 })" [attr.aria-label]="'Cargo del renglón ' + (i + 1)" /></td>
+                      <td><input class="ig-control cf-num" type="number" min="0" step="0.01" [name]="'haber' + i" [ngModel]="m.haber || null" (ngModelChange)="cambiarMovimiento(i, { haber: $event ?? 0 })" [attr.aria-label]="'Abono del renglón ' + (i + 1)" /></td>
+                      <td><button type="button" class="btn btn-link btn-sm" (click)="quitarRenglon(i)" [disabled]="c.movimientos.length <= 2" aria-label="Quitar renglón"><i class="bi bi-x-lg" aria-hidden="true"></i></button></td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot><tr [class.cf-descuadre]="!sumasCaptura().cuadra">
+                  <td colspan="3">@if (sumasCaptura().cuadra) { Sumas iguales } @else { Diferencia {{ sumasCaptura().diferencia | number: '1.2-2' }} }</td>
+                  <td class="cf-num">{{ sumasCaptura().cargos | number: '1.2-2' }}</td><td class="cf-num">{{ sumasCaptura().abonos | number: '1.2-2' }}</td><td></td></tr></tfoot>
+              </table>
+              @if (!cuentasParaCapturar().length) { <p class="cf-nota">Sin catálogo propio: usa el código agrupador del SAT (por ejemplo 102.01 Bancos nacionales).</p> }
+              <div class="cf-acciones">
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="agregarRenglon()"><i class="bi bi-plus" aria-hidden="true"></i> Renglón</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cuadrar()" [disabled]="!sumasCaptura().diferencia">Cuadrar con el último renglón</button>
+                <span class="cf-crece"></span>
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="captura.set(null)">Cancelar</button>
+                <button type="submit" class="btn btn-primary btn-sm" [disabled]="!sumasCaptura().cuadra || guardando()">{{ guardando() ? 'Guardando…' : 'Guardar póliza' }}</button>
+              </div>
+            </form>
+          }
           @if (pol(); as d) {
-            @if (d.mesesSinPolizas.length) { <p class="cf-nota">Este mes todavía no tiene pólizas generadas. Se generan en la <a routerLink="/mesa" [queryParams]="{ cliente: clienteId() }">mesa de trabajo</a>.</p> }
+            @if (d.mesesSinPolizas.length && !manuales().length) { <p class="cf-nota">Este mes todavía no tiene pólizas generadas. Se generan en la <a routerLink="/mesa" [queryParams]="{ cliente: clienteId() }">mesa de trabajo</a>.</p> }
             @for (p of polizasVisibles(); track p.clave) {
               <article class="cf-poliza">
                 <header>
                   <strong>{{ p.tipo }} {{ p.numero }}</strong><span>{{ p.fecha }}</span><span class="cf-concepto">{{ p.concepto }}</span>
                   @if (p.uuid) { <small>UUID {{ p.uuid }}</small> }
+                  @if (esManual(p)) {
+                    <span class="cf-chip">A mano</span>
+                    <button type="button" class="btn btn-link btn-sm" (click)="editarPoliza(p)">Editar</button>
+                    <button type="button" class="btn btn-link btn-sm text-danger" (click)="borrarPoliza(p)">Borrar</button>
+                  }
                 </header>
                 <table class="cf-tabla">
                   <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Concepto</th><th scope="col" class="cf-num">Cargo</th><th scope="col" class="cf-num">Abono</th></tr></thead>
@@ -139,6 +188,71 @@
             <p class="cf-nota">El motor no pudo armar los estados de este mes. @for (a of e.resultado.avisos; track a) { {{ a }} }</p>
           }
         }
+      }
+
+      @case ('inventario') {
+        <section class="cf-hoja">
+          <div class="cf-titulo-hoja">
+            <h2>Inventario {{ anio() }} · costo promedio</h2>
+            <div class="cf-acciones">
+              <label class="cf-check"><input type="checkbox" [ngModel]="porClave()" (ngModelChange)="agrupar($event)" /> Agrupar por clave del SAT</label>
+              <button type="button" class="btn btn-outline-secondary btn-sm" (click)="exportarInventario()" [disabled]="!productos().length"><i class="bi bi-download" aria-hidden="true"></i> CSV</button>
+            </div>
+          </div>
+          <p class="cf-nota">Con los conceptos de las facturas: lo que compras entra, lo que vendes sale al costo promedio; las devoluciones (notas de crédito) al revés. Los servicios no cuentan.
+            Lo que solo compras (papelería, gasolina) queda como «Consumo o insumo».</p>
+          @if (inventario(); as inv) {
+            @for (a of inv.avisos; track a) { <p class="cf-nota">{{ a }}</p> }
+            <div class="cf-acciones">
+              <input class="ig-control" type="search" placeholder="Buscar producto, clave o familia" [ngModel]="buscarInv()" (ngModelChange)="buscarInv.set($event)" aria-label="Buscar producto" />
+              <select class="ig-control" [ngModel]="claseInv()" (ngModelChange)="claseInv.set($event)" aria-label="Clase">
+                <option value="todas">Todas las clases</option><option value="Mercancía">Mercancía</option>
+                <option value="Solo ventas">Solo ventas</option><option value="Consumo o insumo">Consumo o insumo</option>
+              </select>
+            </div>
+            @if (familias().length) {
+              <table class="cf-tabla">
+                <caption>Por familia (catálogo de productos del SAT)</caption>
+                <thead><tr><th scope="col">Familia</th><th scope="col" class="cf-num">Productos</th><th scope="col" class="cf-num">Valor al cierre</th><th scope="col" class="cf-num">Costo de ventas</th></tr></thead>
+                <tbody>
+                  @for (f of familias(); track f.familia) {
+                    <tr><td>{{ f.familia }}</td><td class="cf-num">{{ f.productos }}</td><td class="cf-num">{{ f.valorFinal | number: '1.2-2' }}</td><td class="cf-num">{{ f.costoDeVentas | number: '1.2-2' }}</td></tr>
+                  }
+                </tbody>
+                <tfoot><tr><td colspan="2">Total</td><td class="cf-num">{{ totalesInv().valor | number: '1.2-2' }}</td><td class="cf-num">{{ totalesInv().costo | number: '1.2-2' }}</td></tr></tfoot>
+              </table>
+            }
+            <table class="cf-tabla">
+              <thead><tr><th scope="col">Producto</th><th scope="col">Clase</th><th scope="col" class="cf-num">Inicial</th><th scope="col" class="cf-num">Entradas</th><th scope="col" class="cf-num">Salidas</th>
+                <th scope="col" class="cf-num">Existencia</th><th scope="col" class="cf-num">Costo prom.</th><th scope="col" class="cf-num">Valor</th><th scope="col" class="cf-num">Costo de ventas</th></tr></thead>
+              <tbody>
+                @for (p of productos(); track p.clave + p.descripcion) {
+                  <tr class="cf-fila" [class.cf-descuadre]="p.negativo" tabindex="0" (click)="abrir(p)" (keydown.enter)="abrir(p)">
+                    <td>{{ p.descripcion }} <small class="cf-nota">{{ p.clave }} · {{ p.unidad }}</small></td><td>{{ p.clase }}</td>
+                    <td class="cf-num">{{ p.existenciaInicial | number: '1.0-3' }}</td><td class="cf-num">{{ p.entradas | number: '1.0-3' }}</td>
+                    <td class="cf-num">{{ p.salidas | number: '1.0-3' }}</td><td class="cf-num">{{ p.existenciaFinal | number: '1.0-3' }}</td>
+                    <td class="cf-num">{{ p.costoPromedio | number: '1.2-4' }}</td><td class="cf-num">{{ p.valorFinal | number: '1.2-2' }}</td>
+                    <td class="cf-num">{{ p.costoDeVentas | number: '1.2-2' }}</td>
+                  </tr>
+                  @if (abierto() === p.clave + p.descripcion) {
+                    <tr><td colspan="9">
+                      <table class="cf-tabla cf-kardex">
+                        <caption>Kárdex {{ anio() }}</caption>
+                        <thead><tr><th scope="col">Fecha</th><th scope="col">Movimiento</th><th scope="col">Con</th><th scope="col" class="cf-num">Cantidad</th><th scope="col" class="cf-num">Costo unitario</th><th scope="col" class="cf-num">Existencia</th><th scope="col" class="cf-num">Saldo</th></tr></thead>
+                        <tbody>
+                          @for (k of p.kardex; track $index) {
+                            <tr><td>{{ k.fecha }}</td><td>{{ k.movimiento }}</td><td>{{ k.contraparte }}</td><td class="cf-num">{{ k.cantidad | number: '1.0-3' }}</td>
+                              <td class="cf-num">{{ k.costoUnitario | number: '1.2-4' }}</td><td class="cf-num">{{ k.existencia | number: '1.0-3' }}</td><td class="cf-num">{{ k.saldo | number: '1.2-2' }}</td></tr>
+                          } @empty { <tr><td colspan="7" class="cf-nota">Sin movimientos en el año: es existencia que viene de antes.</td></tr> }
+                        </tbody>
+                      </table>
+                    </td></tr>
+                  }
+                } @empty { <tr><td colspan="9" class="cf-nota">Sin productos.</td></tr> }
+              </tbody>
+            </table>
+          }
+        </section>
       }
 
       @case ('auxiliares') {
