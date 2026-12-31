@@ -110,6 +110,12 @@ export class ContratosComponent implements OnChanges {
     this.borrador.set({ titulo: '', contraparte: 'proveedor', clase: 'prestacion_de_servicios', rfc });
   }
 
+  /** Una política de la empresa: viáticos, crédito a clientes, uso de vehículos, caja chica… */
+  nuevaPolitica(): void {
+    this.abierto.set(null);
+    this.borrador.set({ titulo: '', contraparte: 'interna', clase: 'politica_interna' });
+  }
+
   editar(c: ContratoDto): void {
     this.borrador.set({ ...c, inicio: c.inicio?.slice(0, 10) ?? null, fin: c.fin?.slice(0, 10) ?? null });
   }
@@ -158,7 +164,8 @@ export class ContratosComponent implements OnChanges {
     this.error.set(null);
     const entrada: GuardarContratoDto = {
       ...b,
-      rfc: b.rfc?.trim() || null,
+      rfc: b.contraparte === 'interna' ? null : b.rfc?.trim() || null,
+      nombreDeLaContraparte: b.contraparte === 'interna' ? null : b.nombreDeLaContraparte,
       trabajadorId: b.contraparte === 'personal' ? b.trabajadorId || null : null,
       inicio: b.inicio || null,
       fin: b.fin || null,

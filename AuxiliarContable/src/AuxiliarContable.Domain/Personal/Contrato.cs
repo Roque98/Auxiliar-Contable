@@ -13,13 +13,15 @@ namespace AuxiliarContable.Personal;
 public class Contrato : AuditedAggregateRoot<Guid>
 {
     /// <summary>Con quién: la clasificación del Excel.</summary>
-    public static readonly string[] Contrapartes = ["proveedor", "cliente", "acreedor", "banco", "personal", "socio", "otro"];
+    public static readonly string[] Contrapartes = ["proveedor", "cliente", "acreedor", "banco", "personal", "socio", "interna", "otro"];
 
     /// <summary>De qué es (cada uno trae distinto tratamiento contable y fiscal).</summary>
     public static readonly string[] Clases =
     [
         "compraventa", "prestacion_de_servicios", "arrendamiento", "credito_o_prestamo", "laboral", "comision_o_mediacion",
-        "suministro", "franquicia", "confidencialidad", "sociedad_o_asociacion", "comodato", "otro",
+        "suministro", "franquicia", "confidencialidad", "sociedad_o_asociacion", "comodato",
+        // Política de la empresa (contraparte «interna»): reglas que el negocio se pone a sí mismo y a su personal
+        "reglamento_interior", "politica_interna", "otro",
     ];
 
     public Guid OrganizacionId { get; protected set; }
