@@ -55,7 +55,7 @@ export class ExpedienteNominaService {
   private readonly api = { apiName: 'Default', skipHandleError: true };
 
   expediente(organizacionId: string, anio: number): Observable<ExpedienteDeNominaDto> {
-    return this.rest.request<void, ExpedienteDeNominaDto>({ method: 'GET', url: `${this.base}/expediente`, params: { organizacionId, anio } }, this.api);
+    return this.rest.request<void, ExpedienteDeNominaDto>({ method: 'GET', url: `${this.base}/expediente/${organizacionId}`, params: { anio } }, this.api);
   }
 
   clasificar(organizacionId: string, documentoId: string, c: ClasificarDocumentoDeNominaDto): Observable<ExpedienteDeNominaDto> {
