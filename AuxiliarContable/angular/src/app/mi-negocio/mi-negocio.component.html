@@ -799,6 +799,8 @@
       </div>
       </div>
     }
+  } @else if (pestana() === 'entes') {
+    <app-entes [organizacionId]="clienteId()!" [anio]="anio" [mes]="mes" (verProveedor)="abrirProveedor($event)" (verCliente)="abrirCliente($event)" />
   } @else if (pestana() === 'platica') {
     <app-acerca-del-negocio [organizacionId]="clienteId()!" />
     <app-lo-que-cuenta [organizacionId]="clienteId()!" />

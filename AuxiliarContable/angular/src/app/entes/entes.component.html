@@ -1,0 +1,201 @@
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+<div class="en-encabezado">
+  <div>
+    <h2 class="en-titulo"><i class="bi bi-diagram-2" aria-hidden="true"></i> Entes</h2>
+    <p class="ig-ayuda">Todos con quien opera tu negocio, uno por RFC: si le compras y también le vendes, es el mismo. Los nuevos se dan de alta solos con su primera factura.</p>
+  </div>
+  <div class="en-acciones">
+    <label class="ig-btn ig-btn-secundario" [class.en-deshabilitado]="leyendo()">
+      <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> {{ leyendo() ? 'Leyendo…' : 'Leer constancia' }}
+      <input type="file" accept="application/pdf" hidden [disabled]="leyendo()" (change)="leerConstancia($event)" />
+    </label>
+    <button type="button" class="ig-btn ig-btn-secundario" (click)="editar(null)">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar
+    </button>
+  </div>
+</div>
+
+@if (aviso(); as a) {
+  <p class="en-exito" role="status"><i class="bi bi-check2" aria-hidden="true"></i> {{ a }}</p>
+}
+
+@if (borrador() && !abierto()) {
+  <ng-container *ngTemplateOutlet="formulario" />
+}
+
+@if (datos(); as d) {
+  @for (a of d.avisos; track a) {
+    <p class="ig-alerta ig-alerta-info">{{ a }}</p>
+  }
+  @if (d.nuevosDeFacturas > 0) {
+    <p class="ig-ayuda"><i class="bi bi-stars" aria-hidden="true"></i> {{ d.nuevosDeFacturas }} nuevo(s) de las facturas se dieron de alta.</p>
+  }
+
+  <section class="en-filtros" aria-label="Filtros">
+    <input type="search" class="ig-control en-buscar" placeholder="Buscar por nombre, RFC o lo que se le compra"
+      [ngModel]="filtros().texto" (ngModelChange)="buscar($event)" aria-label="Buscar" />
+    <fieldset class="en-grupo">
+      <legend>Qué es</legend>
+      @for (p of papeles; track p.clave) {
+        <label class="en-casilla" [class.en-marcada]="marcado('papeles', p.clave)">
+          <input type="checkbox" [checked]="marcado('papeles', p.clave)" (change)="alternar('papeles', p.clave)" />
+          {{ p.etiqueta }} <span class="en-cuantos">{{ cuantos('papeles', p.clave) }}</span>
+        </label>
+      }
+    </fieldset>
+    <fieldset class="en-grupo">
+      <legend>A qué va lo que le compras</legend>
+      @for (t of tipos; track t.clave) {
+        <label class="en-casilla" [class.en-marcada]="marcado('tipos', t.clave)">
+          <input type="checkbox" [checked]="marcado('tipos', t.clave)" (change)="alternar('tipos', t.clave)" />
+          {{ t.etiqueta }} <span class="en-cuantos">{{ cuantos('tipos', t.clave) }}</span>
+        </label>
+      }
+    </fieldset>
+    <fieldset class="en-grupo">
+      <legend>Datos</legend>
+      @for (x of datosFiltro; track x.clave) {
+        <label class="en-casilla" [class.en-marcada]="marcado('datos', x.clave)">
+          <input type="checkbox" [checked]="marcado('datos', x.clave)" (change)="alternar('datos', x.clave)" />
+          {{ x.etiqueta }} <span class="en-cuantos">{{ cuantos('datos', x.clave) }}</span>
+        </label>
+      }
+    </fieldset>
+    <p class="ig-ayuda en-resumen">
+      {{ visibles().length }} de {{ d.entes.length }}
+      @if (hayFiltros()) {
+        · <button type="button" class="ig-btn-enlace" (click)="limpiar()">Quitar filtros</button>
+      }
+    </p>
+  </section>
+
+  @if (d.entes.length === 0) {
+    <p class="ig-ayuda">Todavía no hay entes: aparecen con las facturas del año o cuando lees una constancia.</p>
+  }
+
+  <ul class="en-lista">
+    @for (e of visibles(); track e.rfc) {
+      <li class="en-ente" [class.en-abierto]="abierto() === e.rfc">
+        <button type="button" class="en-fila" (click)="abrir(e)" [attr.aria-expanded]="abierto() === e.rfc">
+          <span class="en-quien">
+            <strong>{{ e.nombreComercial || e.nombre }}</strong>
+            <span class="en-rfc">{{ e.rfc }}@if (e.nombreComercial) { · {{ e.nombre }} }</span>
+          </span>
+          <span class="en-papeles">
+            @for (p of e.papeles; track p) {
+              <span class="en-papel" [attr.data-papel]="p">{{ etiquetaDePapel(p) }}</span>
+            }
+            @if (e.situacion69B) {
+              <span class="en-papel en-69b">69-B {{ e.situacion69B }}</span>
+            }
+          </span>
+          @if (e.mezcla.length > 0) {
+            <span class="en-mezcla" [attr.aria-label]="'Reparto de lo que le compras'">
+              @for (m of e.mezcla; track m.tipo) {
+                <span>{{ m.porcentaje | number: '1.0-1' }} % {{ m.nombre | lowercase }}</span>
+              }
+            </span>
+          }
+          @if (e.loQueSeLeCompra.length > 0 || e.loQueSeLeVende.length > 0) {
+            <span class="en-que">{{ (e.loQueSeLeCompra.length > 0 ? e.loQueSeLeCompra : e.loQueSeLeVende).join(', ') }}</span>
+          }
+          <span class="en-cifras">
+            @if (e.comprasDelAnio) { <span>Compras {{ e.comprasDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span> }
+            @if (e.ventasDelAnio) { <span>Ventas {{ e.ventasDelAnio | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span> }
+            @if (e.leDebes > 0) { <span class="en-debe">Le debes {{ e.leDebes | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span> }
+            @if (e.teDebe > 0) { <span>Te debe {{ e.teDebe | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</span> }
+          </span>
+        </button>
+
+        @if (abierto() === e.rfc) {
+          <div class="en-detalle">
+            @if (borrador()) {
+              <ng-container *ngTemplateOutlet="formulario" />
+            } @else {
+              <dl class="en-datos">
+                <div><dt>Régimen</dt><dd>{{ e.regimen || '—' }}</dd></div>
+                <div><dt>C.P.</dt><dd>{{ e.codigoPostal || '—' }}</dd></div>
+                <div><dt>Domicilio</dt><dd>{{ e.domicilio || '—' }}</dd></div>
+                <div><dt>A qué se dedica</dt><dd>{{ e.actividad || '—' }}</dd></div>
+                <div><dt>Datos de</dt><dd>{{ e.tieneConstancia ? 'su constancia' : e.origen === 'manual' ? 'captura' : 'sus facturas' }}</dd></div>
+                <div><dt>Facturas del año</dt><dd>{{ e.facturas }}</dd></div>
+                @if (e.gobierno) { <div><dt>Gobierno</dt><dd>{{ e.gobierno }}</dd></div> }
+                @if (e.notas) { <div class="en-ancho"><dt>Notas</dt><dd>{{ e.notas }}</dd></div> }
+              </dl>
+              @if (e.loQueSeLeVende.length > 0 && e.loQueSeLeCompra.length > 0) {
+                <p class="ig-ayuda">También le vendes: {{ e.loQueSeLeVende.join(', ') }}</p>
+              }
+              <div class="en-acciones">
+                @if (e.papeles.includes('proveedor') || e.leDebes) {
+                  <button type="button" class="ig-btn ig-btn-secundario" (click)="verProveedor.emit(e.rfc)">
+                    <i class="bi bi-truck" aria-hidden="true"></i> Lo que le compras
+                  </button>
+                }
+                @if (e.papeles.includes('cliente') || e.teDebe) {
+                  <button type="button" class="ig-btn ig-btn-secundario" (click)="verCliente.emit(e.rfc)">
+                    <i class="bi bi-people" aria-hidden="true"></i> Lo que le vendes
+                  </button>
+                }
+                @if (e.ligaDeFacturacion) {
+                  <a class="ig-btn ig-btn-secundario" [href]="e.ligaDeFacturacion" target="_blank" rel="noopener noreferrer">
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Sacar factura aquí
+                  </a>
+                }
+                <button type="button" class="ig-btn ig-btn-principal" (click)="editar(e)">
+                  <i class="bi bi-pencil" aria-hidden="true"></i> Cambiar datos
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </li>
+    } @empty {
+      @if (d.entes.length > 0) {
+        <li class="ig-ayuda">Ninguno cumple esos filtros.</li>
+      }
+    }
+  </ul>
+} @else if (!error()) {
+  <div class="ig-esqueleto en-esqueleto" aria-hidden="true"></div>
+}
+
+<ng-template #formulario>
+  @if (borrador(); as b) {
+    <form class="en-formulario" (ngSubmit)="guardar()">
+      <label>RFC
+        <input class="ig-control" name="rfc" maxlength="13" required [readonly]="!!abierto()" [ngModel]="b.rfc" (ngModelChange)="cambiar('rfc', $event)" />
+      </label>
+      <label>Nombre o razón social
+        <input class="ig-control" name="nombre" maxlength="254" required [ngModel]="b.nombre" (ngModelChange)="cambiar('nombre', $event)" />
+      </label>
+      <label>Nombre comercial o sucursal
+        <input class="ig-control" name="nombreComercial" maxlength="254" placeholder="Walmart Temixco" [ngModel]="b.nombreComercial" (ngModelChange)="cambiar('nombreComercial', $event)" />
+      </label>
+      <label>Régimen
+        <input class="ig-control" name="regimen" maxlength="200" [ngModel]="b.regimen" (ngModelChange)="cambiar('regimen', $event)" />
+      </label>
+      <label>Código postal
+        <input class="ig-control" name="codigoPostal" maxlength="5" inputmode="numeric" [ngModel]="b.codigoPostal" (ngModelChange)="cambiar('codigoPostal', $event)" />
+      </label>
+      <label class="en-ancho">Domicilio
+        <input class="ig-control" name="domicilio" maxlength="500" [ngModel]="b.domicilio" (ngModelChange)="cambiar('domicilio', $event)" />
+      </label>
+      <label class="en-ancho">A qué se dedica
+        <input class="ig-control" name="actividad" maxlength="500" [ngModel]="b.actividad" (ngModelChange)="cambiar('actividad', $event)" />
+      </label>
+      <label class="en-ancho">Página para sacar la factura (si la tiene, como las gasolineras)
+        <input class="ig-control" name="liga" type="url" maxlength="500" placeholder="https://" [ngModel]="b.ligaDeFacturacion" (ngModelChange)="cambiar('ligaDeFacturacion', $event)" />
+      </label>
+      <label class="en-ancho">Notas
+        <textarea class="ig-control" name="notas" rows="3" maxlength="2000" [ngModel]="b.notas" (ngModelChange)="cambiar('notas', $event)"></textarea>
+      </label>
+      <div class="en-acciones en-ancho">
+        <button type="button" class="ig-btn ig-btn-secundario" (click)="borrador.set(null)">Cancelar</button>
+        <button type="submit" class="ig-btn ig-btn-principal" [disabled]="guardando() || !b.rfc || !b.nombre">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+      </div>
+    </form>
+  }
+</ng-template>

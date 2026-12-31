@@ -1,0 +1,54 @@
+/* Mi negocio › Entes. Primero el teléfono: filtros y renglones se apilan. */
+:host { display: block; }
+
+.en-encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--ig-esp-3); }
+.en-titulo { font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); margin: 0 0 var(--ig-esp-1); }
+.en-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ig-esp-2); }
+.en-deshabilitado { opacity: .6; pointer-events: none; }
+.en-exito { color: var(--ig-exito-texto); font-size: var(--ig-texto-sm); }
+
+.en-filtros { display: flex; flex-direction: column; gap: var(--ig-esp-2); margin: var(--ig-esp-3) 0; }
+.en-buscar { width: 100%; max-width: 32rem; }
+.en-grupo { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ig-esp-1); align-items: center; }
+.en-grupo legend { font-size: var(--ig-texto-sm); color: var(--ig-texto-secundario); margin-bottom: var(--ig-esp-1); width: 100%; }
+.en-casilla { display: inline-flex; align-items: center; gap: var(--ig-esp-1); padding: .25rem .6rem; border: 1px solid var(--ig-borde);
+  border-radius: 999px; font-size: var(--ig-texto-sm); cursor: pointer; user-select: none; }
+.en-casilla input { margin: 0; }
+.en-marcada { border-color: var(--ig-primario); background: var(--ig-primario-suave, transparent); }
+.en-cuantos { color: var(--ig-texto-secundario); font-variant-numeric: tabular-nums; }
+.en-resumen { margin: 0; }
+
+.en-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ig-esp-2); }
+.en-ente { border: 1px solid var(--ig-borde); border-radius: var(--ig-radio, 8px); overflow: hidden; }
+.en-abierto { border-color: var(--ig-primario); }
+.en-fila { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; flex-direction: column; gap: var(--ig-esp-1);
+  padding: var(--ig-esp-3); }
+.en-fila:focus-visible { outline: 2px solid var(--ig-primario); outline-offset: -2px; }
+.en-quien { display: flex; flex-direction: column; min-width: 0; }
+.en-quien strong { overflow-wrap: anywhere; }
+.en-rfc { font-size: var(--ig-texto-sm); color: var(--ig-texto-secundario); overflow-wrap: anywhere; }
+.en-papeles { display: flex; flex-wrap: wrap; gap: var(--ig-esp-1); }
+.en-papel { font-size: var(--ig-texto-xs, .75rem); padding: .1rem .5rem; border-radius: 999px; background: var(--ig-fondo-sutil, #eef);
+  color: var(--ig-texto); }
+.en-69b { background: var(--ig-error-fondo, #fdd); color: var(--ig-error-texto, #900); }
+.en-mezcla { display: flex; flex-wrap: wrap; gap: var(--ig-esp-2); font-size: var(--ig-texto-sm); }
+.en-mezcla span + span::before { content: '· '; color: var(--ig-texto-secundario); }
+.en-que { font-size: var(--ig-texto-sm); color: var(--ig-texto-secundario); overflow-wrap: anywhere; }
+.en-cifras { display: flex; flex-wrap: wrap; gap: var(--ig-esp-3); font-size: var(--ig-texto-sm); font-variant-numeric: tabular-nums; }
+.en-debe { font-weight: var(--ig-peso-semi); }
+
+.en-detalle { border-top: 1px solid var(--ig-borde); padding: var(--ig-esp-3); display: flex; flex-direction: column; gap: var(--ig-esp-3); }
+.en-datos { display: grid; grid-template-columns: 1fr; gap: var(--ig-esp-2); margin: 0; }
+.en-datos dt { font-size: var(--ig-texto-sm); color: var(--ig-texto-secundario); }
+.en-datos dd { margin: 0; overflow-wrap: anywhere; }
+
+.en-formulario { display: grid; grid-template-columns: 1fr; gap: var(--ig-esp-2); margin: var(--ig-esp-3) 0; }
+.en-formulario label { display: flex; flex-direction: column; gap: var(--ig-esp-1); font-size: var(--ig-texto-sm); }
+.en-esqueleto { height: 14rem; }
+
+@media (min-width: 720px) {
+  .en-datos, .en-formulario { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .en-ancho { grid-column: 1 / -1; }
+  .en-fila { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); align-items: start; column-gap: var(--ig-esp-3); }
+  .en-cifras { grid-column: 3; grid-row: 1 / span 2; flex-direction: column; gap: var(--ig-esp-1); text-align: right; }
+}
