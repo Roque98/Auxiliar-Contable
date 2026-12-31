@@ -48,9 +48,9 @@ export interface BitacoraFiscalDto {
 export class BitacoraFiscalService {
   private readonly rest = inject(RestService);
 
-  /** mes 0 = todo el año. */
+  /** mes 0 = todo el año. ABP pone el cliente en la ruta (un Guid con números): /facturas/{organizacionId}?anio&mes. */
   facturas(organizacionId: string, anio: number, mes: number): Observable<BitacoraFiscalDto> {
     return this.rest.request<void, BitacoraFiscalDto>(
-      { method: 'GET', url: '/api/app/bitacora-fiscal/facturas', params: { organizacionId, anio, mes } }, { apiName: 'Default' });
+      { method: 'GET', url: `/api/app/bitacora-fiscal/facturas/${organizacionId}`, params: { anio, mes } }, { apiName: 'Default' });
   }
 }
