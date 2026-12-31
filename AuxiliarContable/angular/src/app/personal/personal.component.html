@@ -1,0 +1,167 @@
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+<div class="pt-encabezado">
+  <div>
+    <h2 class="pt-titulo"><i class="bi bi-person-badge" aria-hidden="true"></i> Personal</h2>
+    <p class="ig-ayuda">Los trabajadores de Nómina y quienes podrías contratar, en una sola lista. El salario y la nómina se siguen capturando en Nómina.</p>
+  </div>
+  @if (datos()?.puedeEditar) {
+    <div class="pt-acciones">
+      <button type="button" class="ig-btn ig-btn-secundario" (click)="nuevoCandidato()">
+        <i class="bi bi-person-plus" aria-hidden="true"></i> Posible contratación
+      </button>
+    </div>
+  }
+</div>
+
+@if (borrador()?.tipo === 'candidato' && !abierto()) {
+  <ng-container *ngTemplateOutlet="formulario" />
+}
+
+@if (datos(); as d) {
+  @for (a of d.avisos; track a) {
+    <p class="ig-alerta ig-alerta-aviso">{{ a }}</p>
+  }
+
+  <section class="pt-filtros" aria-label="Filtros">
+    <input type="search" class="ig-control pt-buscar" placeholder="Buscar por nombre, CURP, RFC, NSS, puesto…"
+      [ngModel]="texto()" (ngModelChange)="texto.set($event)" aria-label="Buscar" />
+    @for (c of columnas(); track c.col) {
+      @if (c.opciones.length > 0) {
+        <fieldset class="pt-grupo">
+          <legend>{{ c.titulo }}</legend>
+          @for (o of c.opciones; track o.clave) {
+            <label class="pt-casilla" [class.pt-marcada]="marcado(c.col, o.clave)">
+              <input type="checkbox" [checked]="marcado(c.col, o.clave)" (change)="alternar(c.col, o.clave)" />
+              {{ o.etiqueta }} <span class="pt-cuantos">{{ cuantos(c.col, o.clave) }}</span>
+            </label>
+          }
+        </fieldset>
+      }
+    }
+    <p class="ig-ayuda pt-resumen">
+      {{ visibles().length }} de {{ d.personas.length }}
+      @if (hayFiltros()) { · <button type="button" class="ig-btn-enlace" (click)="limpiar()">Quitar filtros</button> }
+    </p>
+  </section>
+
+  @if (d.personas.length === 0) {
+    <p class="ig-ayuda">Todavía no hay personal. Los trabajadores se dan de alta en Nómina; aquí puedes anotar a quien podrías contratar.</p>
+  }
+
+  <ul class="pt-lista">
+    @for (p of visibles(); track p.id) {
+      <li class="pt-renglon" [class.pt-abierto]="abierto() === p.id">
+        <button type="button" class="pt-fila" (click)="abrir(p)" [attr.aria-expanded]="abierto() === p.id">
+          <span class="pt-quien">
+            <strong>{{ p.nombre }}</strong>
+            <span class="pt-sub">{{ puestoYArea(p) }}</span>
+          </span>
+          <span class="pt-etiquetas">
+            <span class="pt-etiqueta" [attr.data-valor]="p.situacion">{{ situacion(p.situacion) }}</span>
+            @if (p.diasParaQueTermine !== null && p.diasParaQueTermine !== undefined && p.situacion !== 'baja' && p.situacion !== 'indefinido') {
+              <span class="pt-etiqueta" [class.pt-alerta]="p.diasParaQueTermine <= 30">
+                {{ p.diasParaQueTermine < 0 ? 'terminó hace ' + -p.diasParaQueTermine + ' días' : 'termina en ' + p.diasParaQueTermine + ' días' }}
+              </span>
+            }
+            @if (p.contratos > 0) { <span class="pt-etiqueta">{{ p.contratos }} contrato(s)</span> }
+          </span>
+          <span class="pt-sub">
+            @if (p.edad) { {{ p.edad }} años · {{ p.sexo }} }
+            @if (p.fechaIngreso) { · desde {{ p.fechaIngreso | date: 'd MMM y' }} }
+          </span>
+        </button>
+
+        @if (abierto() === p.id) {
+          <div class="pt-detalle">
+            @if (borrador()) {
+              <ng-container *ngTemplateOutlet="formulario" />
+            } @else {
+              <dl class="pt-datos">
+                <div><dt>CURP</dt><dd>{{ p.curp || '—' }}</dd></div>
+                <div><dt>RFC</dt><dd>{{ p.rfc || '—' }}</dd></div>
+                @if (p.tipo === 'trabajador') { <div><dt>NSS</dt><dd>{{ p.nss || '—' }}</dd></div> }
+                @if (p.nacimiento) { <div><dt>Nació</dt><dd>{{ p.nacimiento | date: 'd MMM y' }} en {{ p.entidadDeNacimiento }}</dd></div> }
+                @if (p.tipo === 'trabajador') {
+                  <div><dt>Contrato</dt><dd>{{ tipoDeContrato(p.tipoDeContrato) }}@if (p.finDelContrato) { hasta {{ p.finDelContrato | date: 'd MMM y' }} }</dd></div>
+                  @if (p.fechaBaja) { <div><dt>Baja</dt><dd>{{ p.fechaBaja | date: 'd MMM y' }}</dd></div> }
+                }
+                @if (p.telefono) { <div><dt>Teléfono</dt><dd>{{ p.telefono }}</dd></div> }
+                <div class="pt-ancho"><dt>Domicilio</dt><dd>{{ p.domicilio || '—' }}</dd></div>
+                @if (p.notas) { <div class="pt-ancho"><dt>Notas</dt><dd>{{ p.notas }}</dd></div> }
+              </dl>
+              @if (datos()?.puedeEditar) {
+                <div class="pt-acciones">
+                  @if (p.tipo === 'candidato') {
+                    <button type="button" class="ig-btn ig-btn-secundario" (click)="quitar(p)"><i class="bi bi-trash" aria-hidden="true"></i> Quitar</button>
+                  }
+                  <button type="button" class="ig-btn ig-btn-principal" (click)="editar(p)"><i class="bi bi-pencil" aria-hidden="true"></i> Cambiar datos</button>
+                </div>
+                @if (p.tipo === 'candidato') {
+                  <p class="ig-ayuda">Cuando lo contrates, dalo de alta en Nómina (con su salario) y quítalo de aquí.</p>
+                }
+              }
+            }
+          </div>
+        }
+      </li>
+    } @empty {
+      @if (d.personas.length > 0) { <li class="ig-ayuda">Nadie cumple esos filtros.</li> }
+    }
+  </ul>
+} @else if (!error()) {
+  <div class="ig-esqueleto pt-esqueleto" aria-hidden="true"></div>
+}
+
+<ng-template #formulario>
+  @switch (borrador()?.tipo) {
+    @case ('candidato') {
+      @if (borrador(); as b) {
+        @if (b.tipo === 'candidato') {
+          <form class="pt-formulario" (ngSubmit)="guardar()">
+            <label class="pt-ancho">Nombre completo
+              <input class="ig-control" name="nombre" maxlength="200" required [(ngModel)]="b.datos.nombre" />
+            </label>
+            <label>CURP <input class="ig-control" name="curp" maxlength="18" [(ngModel)]="b.datos.curp" /></label>
+            <label>RFC <input class="ig-control" name="rfc" maxlength="13" [(ngModel)]="b.datos.rfc" /></label>
+            <label>Puesto <input class="ig-control" name="puesto" maxlength="100" placeholder="Ayudante general" [(ngModel)]="b.datos.puesto" /></label>
+            <label>Área <input class="ig-control" name="area" maxlength="100" [(ngModel)]="b.datos.area" /></label>
+            <label>Teléfono <input class="ig-control" name="telefono" maxlength="20" inputmode="tel" [(ngModel)]="b.datos.telefono" /></label>
+            <label class="pt-ancho">Domicilio <input class="ig-control" name="domicilio" maxlength="500" [(ngModel)]="b.datos.domicilio" /></label>
+            <label class="pt-ancho">Notas <textarea class="ig-control" name="notas" rows="2" maxlength="1000" [(ngModel)]="b.datos.notas"></textarea></label>
+            <div class="pt-acciones pt-ancho">
+              <button type="button" class="ig-btn ig-btn-secundario" (click)="borrador.set(null)">Cancelar</button>
+              <button type="submit" class="ig-btn ig-btn-principal" [disabled]="guardando() || !b.datos.nombre">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+            </div>
+          </form>
+        }
+      }
+    }
+    @case ('trabajador') {
+      @if (borrador(); as b) {
+        @if (b.tipo === 'trabajador') {
+          <form class="pt-formulario" (ngSubmit)="guardar()">
+            <label>Puesto <input class="ig-control" name="puesto" maxlength="100" [(ngModel)]="b.puesto" /></label>
+            <label>Área <input class="ig-control" name="area" maxlength="100" [(ngModel)]="b.area" /></label>
+            <label>Tipo de contrato
+              <select class="ig-control" name="tipo" [(ngModel)]="b.tipoDeContrato">
+                <option value="">Sin dato</option>
+                @for (t of tiposDeContrato; track t.clave) { <option [value]="t.clave">{{ t.etiqueta }}</option> }
+              </select>
+            </label>
+            @if (b.tipoDeContrato && b.tipoDeContrato !== 'indefinido') {
+              <label>Termina el <input class="ig-control" type="date" name="fin" [(ngModel)]="b.finDelContrato" /></label>
+            }
+            <label class="pt-ancho">Domicilio <input class="ig-control" name="domicilio" maxlength="500" [(ngModel)]="b.domicilio" /></label>
+            <div class="pt-acciones pt-ancho">
+              <button type="button" class="ig-btn ig-btn-secundario" (click)="borrador.set(null)">Cancelar</button>
+              <button type="submit" class="ig-btn ig-btn-principal" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+            </div>
+          </form>
+        }
+      }
+    }
+  }
+</ng-template>

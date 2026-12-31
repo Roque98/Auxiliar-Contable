@@ -1,0 +1,53 @@
+/* Mi negocio › Personal y › Contratos: lista con filtros tipo Excel. Primero el teléfono. */
+:host { display: block; }
+
+.pt-encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--ig-esp-3); }
+.pt-titulo { font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); margin: 0 0 var(--ig-esp-1); }
+.pt-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ig-esp-2); }
+
+.pt-filtros { display: flex; flex-direction: column; gap: var(--ig-esp-2); margin: var(--ig-esp-3) 0; }
+.pt-buscar { width: 100%; max-width: 32rem; }
+.pt-grupo { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--ig-esp-1); align-items: center; }
+.pt-grupo legend { font-size: var(--ig-texto-sm); color: var(--ig-texto-secundario); margin-bottom: var(--ig-esp-1); width: 100%; }
+.pt-casilla {
+  border: var(--ig-borde);
+  display: inline-flex; align-items: center; gap: var(--ig-esp-1); padding: .25rem .6rem; border-radius: 999px;
+  font-size: var(--ig-texto-sm); cursor: pointer; user-select: none;
+}
+.pt-casilla input { margin: 0; }
+.pt-marcada { border-color: var(--ig-primario); }
+.pt-cuantos { color: var(--ig-texto-secundario); font-variant-numeric: tabular-nums; }
+.pt-resumen { margin: 0; }
+
+.pt-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ig-esp-2); }
+.pt-renglon {
+  border: var(--ig-borde);
+  border-radius: var(--ig-radio, 8px); overflow: hidden;
+}
+.pt-abierto { border-color: var(--ig-primario); }
+.pt-fila { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; flex-direction: column; gap: var(--ig-esp-1);
+  padding: var(--ig-esp-3); }
+.pt-fila:focus-visible { outline: 2px solid var(--ig-primario); outline-offset: -2px; }
+.pt-quien { display: flex; flex-direction: column; min-width: 0; }
+.pt-quien strong { overflow-wrap: anywhere; }
+.pt-sub { font-size: var(--ig-texto-sm); color: var(--ig-texto-secundario); overflow-wrap: anywhere; }
+.pt-etiquetas { display: flex; flex-wrap: wrap; gap: var(--ig-esp-1); }
+.pt-etiqueta { font-size: var(--ig-texto-xs, .75rem); padding: .1rem .5rem; border-radius: 999px; background: var(--ig-fondo-sutil, #eef); }
+.pt-alerta { background: var(--ig-aviso-fondo, #fff3cd); color: var(--ig-aviso-texto, #664d03); }
+
+.pt-detalle {
+  border-top: var(--ig-borde);
+  padding: var(--ig-esp-3); display: flex; flex-direction: column; gap: var(--ig-esp-3);
+}
+.pt-datos { display: grid; grid-template-columns: 1fr; gap: var(--ig-esp-2); margin: 0; }
+.pt-datos dt { font-size: var(--ig-texto-sm); color: var(--ig-texto-secundario); }
+.pt-datos dd { margin: 0; overflow-wrap: anywhere; }
+
+.pt-formulario { display: grid; grid-template-columns: 1fr; gap: var(--ig-esp-2); margin: var(--ig-esp-3) 0; }
+.pt-formulario label { display: flex; flex-direction: column; gap: var(--ig-esp-1); font-size: var(--ig-texto-sm); }
+.pt-esqueleto { height: 14rem; }
+
+@media (min-width: 720px) {
+  .pt-datos, .pt-formulario { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pt-ancho { grid-column: 1 / -1; }
+}

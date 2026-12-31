@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;
@@ -56,6 +56,19 @@ public class Trabajador : FullAuditedAggregateRoot<Guid>
     /// <summary>Descuento FONACOT por periodo.</summary>
     public decimal? Fonacot { get; protected set; }
 
+    /// <summary>Puesto (ayudante general, cajera…), para los filtros de Personal en Mi negocio.</summary>
+    public string? Puesto { get; protected set; }
+
+    public string? Area { get; protected set; }
+
+    /// <summary>indefinido, prueba, capacitacion_inicial, tiempo_determinado, obra_determinada o temporada (LFT 35, 39-A, 39-B).</summary>
+    public string? TipoDeContrato { get; protected set; }
+
+    /// <summary>Cuándo termina la prueba, la capacitación o el contrato por tiempo u obra.</summary>
+    public DateTime? FinDelContrato { get; protected set; }
+
+    public string? Domicilio { get; protected set; }
+
     protected Trabajador()
     {
     }
@@ -106,6 +119,25 @@ public class Trabajador : FullAuditedAggregateRoot<Guid>
         var n = new string((numero ?? "").Where(char.IsDigit).ToArray());
         CreditoInfonavitNumero = CreditoInfonavitTipo != null && n.Length == 10 ? n : null;
         CreditoInfonavitInicio = CreditoInfonavitTipo != null ? inicio?.Date : null;
+    }
+
+    public static readonly string[] TiposDeContrato =
+        ["indefinido", "prueba", "capacitacion_inicial", "tiempo_determinado", "obra_determinada", "temporada"];
+
+    /// <summary>Lo que pide Personal en Mi negocio (no cambia la nómina).</summary>
+    public void DatosLaborales(string? puesto, string? area, string? tipoDeContrato, DateTime? finDelContrato, string? domicilio)
+    {
+        Puesto = Texto(puesto, 100);
+        Area = Texto(area, 100);
+        TipoDeContrato = tipoDeContrato is not null && TiposDeContrato.Contains(tipoDeContrato) ? tipoDeContrato : null;
+        FinDelContrato = TipoDeContrato is null or "indefinido" ? null : finDelContrato?.Date;
+        Domicilio = Texto(domicilio, 500);
+    }
+
+    private static string? Texto(string? t, int max)
+    {
+        var v = t?.Trim();
+        return string.IsNullOrEmpty(v) ? null : v.Length > max ? v[..max] : v;
     }
 
     public void DarDeBaja(DateTime fecha) => FechaBaja = fecha.Date;
