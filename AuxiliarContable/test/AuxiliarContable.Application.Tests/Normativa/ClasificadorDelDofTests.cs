@@ -12,6 +12,7 @@ public class ClasificadorDelDofTests
     [InlineData("PRESIDENCIA DE LA REPUBLICA", "Decreto por el que se reforman diversas disposiciones de la Ley del Impuesto sobre la Renta.", "fiscal", 3, "LISR")]
     [InlineData("SECRETARIA DE HACIENDA Y CREDITO PUBLICO", "Reglas Generales de Comercio Exterior para 2027 y sus Anexos 13 y 22.", "comercio exterior", 2, "RGCE")]
     [InlineData("SECRETARIA DEL TRABAJO Y PREVISION SOCIAL", "Acuerdo que modifica las disposiciones para el registro de personas que presten servicios especializados u obras especializadas", "laboral y seguridad social", 2, "REPSE")]
+    [InlineData("SECRETARIA DEL TRABAJO Y PREVISION SOCIAL", "Acuerdo por el que se modifica la Disposición Quinta de las Disposiciones de carácter general que determinan los procedimientos relativos al cálculo del ingreso neto de las personas trabajadoras de plataformas digitales", "laboral y seguridad social", 2, "LFT")]
     public void Clasifica_lo_que_importa(string org, string titulo, string materia, int relevancia, string ley)
     {
         var c = ClasificadorDelDof.Clasificar(org, titulo);
