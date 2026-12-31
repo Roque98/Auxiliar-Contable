@@ -33,6 +33,8 @@ export interface FacturaFiscalDto {
   primerConcepto: string | null;
   conceptos: number;
   documentosPagados: number;
+  /** El PDF que se subió con el mismo UUID. */
+  pdfId?: string | null;
 }
 
 export interface BitacoraFiscalDto {

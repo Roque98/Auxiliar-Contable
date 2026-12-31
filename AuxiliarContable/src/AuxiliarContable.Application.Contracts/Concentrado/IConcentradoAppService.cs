@@ -271,6 +271,9 @@ public class FacturaExplicadaDto
 
     /// <summary>Dónde está el archivo y cuándo entró.</summary>
     public OrigenDeFacturaDto? Origen { get; set; }
+
+    /// <summary>Los cargos y abonos de las pólizas del año que traen este UUID (solo el despacho; vacío para el cliente).</summary>
+    public List<AuxiliarContable.Sistema.RenglonContableDto> Polizas { get; set; } = new();
 }
 
 public class OrigenDeFacturaDto
@@ -284,6 +287,9 @@ public class OrigenDeFacturaDto
 
     public string? EstatusSat { get; set; }
     public DateTime? EstatusSatUtc { get; set; }
+
+    /// <summary>El PDF (representación impresa) que se subió con el mismo UUID, si lo hay.</summary>
+    public Guid? PdfId { get; set; }
 }
 
 public class RubrosContablesDto

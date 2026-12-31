@@ -1,16 +1,16 @@
 import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { mesPorOmision } from '../concentrado/concentrado';
 import {
   ConcentradoService, DeudasFiscalesDto, DetalleDeRenglonDto, FacturaExplicadaDto, GrupoDeFacturasDto, ObligacionFiscalDto,
   PataDelSoporteDto, RenglonDelPapel, SoporteDePolizaDto,
 } from '../concentrado/concentrado.service';
-import { DocumentosService, MESES } from '../documentos/documentos.service';
+import { DocumentosService, MESES, abrirDocumento } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { ESTADOS, agrupar } from './grupos';
+import { ESTADOS, agrupar, polizasDeLaFactura } from './grupos';
 
 /** Un paso de la bajada: la contribución, el renglón de su cálculo, un grupo de facturas, una clase y la factura. */
 type Nivel =
@@ -28,7 +28,7 @@ type Nivel =
 @Component({
   selector: 'app-impuestos',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink],
   templateUrl: './impuestos.component.html',
   styleUrls: ['./impuestos.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +63,11 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
   readonly nombreDelCliente = computed(() => this.clientes()?.find(c => c.id === this.clienteId())?.nombre ?? '');
   readonly niveles = signal<Nivel[]>([]);
   readonly nivel = computed(() => this.niveles().at(-1) ?? null);
+  /** Las pólizas de la factura que se ve (número, fecha y cuentas). */
+  readonly polizasDeLaFactura = computed(() => {
+    const n = this.nivel();
+    return n?.tipo === 'factura' ? polizasDeLaFactura(n.f.polizas ?? []) : [];
+  });
   /** Para los renglones del cálculo: acumulado del año (como se calcula el pago provisional) o solo del mes. */
   readonly soloDelMes = signal(false);
   readonly cargando = signal(false);
@@ -219,6 +224,13 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
       },
       error: e => this.fallo(e, 'No se pudo abrir la factura.'),
     });
+  }
+
+  verDocumento(documentoId: string, tipo: string): void {
+    const id = this.clienteId();
+    if (id) {
+      abrirDocumento(this.documentos, id, documentoId, tipo, e => this.fallo(e, 'No se pudo abrir el archivo.'));
+    }
   }
 
   verArchivo(p: PataDelSoporteDto): void {

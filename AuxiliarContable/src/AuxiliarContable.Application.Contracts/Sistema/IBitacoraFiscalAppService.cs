@@ -62,6 +62,9 @@ public class FacturaFiscalDto
     public string? PrimerConcepto { get; set; }
     public int Conceptos { get; set; }
     public int DocumentosPagados { get; set; }
+
+    /// <summary>El PDF que se subió con el mismo UUID, si lo hay.</summary>
+    public Guid? PdfId { get; set; }
 }
 
 public class IvaPorTasaDto

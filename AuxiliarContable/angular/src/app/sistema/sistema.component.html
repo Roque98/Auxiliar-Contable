@@ -229,6 +229,14 @@
                     @if (f.documentosPagados) { <div><dt>Facturas que paga</dt><dd>{{ f.documentosPagados }}</dd></div> }
                     <div><dt>Conceptos</dt><dd>{{ f.conceptos }}</dd></div>
                   </dl>
+                  <div class="si-archivos">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="verDocumento(f.documentoId, 'application/xml'); $event.stopPropagation()">
+                      <i class="bi bi-file-earmark-code" aria-hidden="true"></i> Ver XML</button>
+                    @if (f.pdfId) {
+                      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="verDocumento(f.pdfId, 'application/pdf'); $event.stopPropagation()">
+                        <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Ver PDF</button>
+                    } @else { <span class="si-nota">Sin PDF subido.</span> }
+                  </div>
                   <a class="btn btn-link btn-sm" routerLink="/mesa" [queryParams]="{ cliente: clienteId() }">Corregir cómo se registra en la mesa</a>
                 </td>
               </tr>

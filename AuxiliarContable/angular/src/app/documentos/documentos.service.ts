@@ -184,3 +184,25 @@ export const NOMBRES_DE_TIPO: Record<TipoDeDocumento, string> = {
 };
 
 export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/** Abre un documento guardado en otra pestaña (XML, PDF…); la ventana se abre antes para que el navegador no la bloquee. */
+export function abrirDocumento(
+  servicio: DocumentosService, organizacionId: string, documentoId: string, tipo: string, fallo: (e: unknown) => void,
+): void {
+  const ventana = window.open('', '_blank');
+  servicio.descargar(organizacionId, documentoId).subscribe({
+    next: blob => {
+      const url = URL.createObjectURL(blob.type && blob.type !== 'application/octet-stream' ? blob : new Blob([blob], { type: tipo }));
+      if (ventana) {
+        ventana.location.href = url;
+      } else {
+        window.location.href = url;
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+    error: e => {
+      ventana?.close();
+      fallo(e);
+    },
+  });
+}

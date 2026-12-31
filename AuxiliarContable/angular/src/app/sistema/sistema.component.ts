@@ -2,6 +2,7 @@ import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { DocumentosService, abrirDocumento } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { OperacionDto, OperacionesService } from '../mi-informacion/operaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
@@ -27,6 +28,7 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 })
 export class SistemaComponent implements OnInit {
   private readonly api = inject(BitacoraFiscalService);
+  private readonly documentos = inject(DocumentosService);
   private readonly perfiles = inject(PerfilFiscalService);
   private readonly operaciones = inject(OperacionesService);
   private readonly ruta = inject(ActivatedRoute);
@@ -48,6 +50,8 @@ export class SistemaComponent implements OnInit {
   readonly error = signal<string | null>(null);
   readonly filtros = signal<FiltrosFiscales>(SIN_FILTROS);
   readonly abierta = signal<string | null>(null);
+  /** La factura que pidió otra pantalla (por UUID), para abrirla en cuanto carguen. */
+  private pedida: string | null = null;
 
   readonly visibles = computed(() => { const d = this.datos(); return d ? filtrar(d.facturas, this.filtros()) : []; });
   readonly columnas = computed(() => { const d = this.datos(); return d ? columnasFiscales(d.facturas, this.filtros()) : []; });
@@ -71,6 +75,19 @@ export class SistemaComponent implements OnInit {
   ngOnInit(): void {
     const q = this.ruta.snapshot.queryParamMap;
     if (q.get('luz') === 'contable') this.luz.set('contable');
+    // Desde «Impuestos»: llega con el año, el mes y el UUID de la factura que se está viendo.
+    const anio = Number(q.get('anio'));
+    const mes = Number(q.get('mes'));
+    if (anio > 2000 && mes >= 0 && mes <= 12 && q.has('mes')) {
+      this.anio = anio;
+      this.mes = mes;
+    }
+    const uuid = q.get('uuid');
+    if (uuid) {
+      this.pedida = uuid.toUpperCase();
+      this.filtros.set({ ...SIN_FILTROS, texto: uuid });
+      this.filtrosC.set({ ...SIN_FILTROS, texto: uuid });
+    }
     this.perfiles.clientes().subscribe({
       next: lista => {
         this.clientes.set(lista);
@@ -106,9 +123,22 @@ export class SistemaComponent implements OnInit {
       return;
     }
     this.api.facturas(id, this.anio, this.mes).subscribe({
-      next: d => { this.datos.set(d); this.cargando.set(false); },
+      next: d => {
+        this.datos.set(d);
+        this.cargando.set(false);
+        const f = this.pedida ? d.facturas.find(x => x.uuid?.toUpperCase() === this.pedida) : undefined;
+        if (f) this.abierta.set(f.documentoId);
+        this.pedida = null;
+      },
       error: e => { this.error.set(mensajeDeError(e, 'No se pudieron leer las facturas.')); this.cargando.set(false); },
     });
+  }
+
+  /** Abre el XML o el PDF de la factura en otra pestaña (se puede guardar desde ahí). */
+  verDocumento(documentoId: string, tipo: string): void {
+    const id = this.clienteId();
+    if (!id) return;
+    abrirDocumento(this.documentos, id, documentoId, tipo, e => this.error.set(mensajeDeError(e, 'No se pudo abrir el archivo.')));
   }
 
   buscar(texto: string): void { this.filtros.set({ ...this.filtros(), texto }); }

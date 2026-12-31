@@ -1,4 +1,5 @@
 import { ObligacionFiscalDto } from '../concentrado/concentrado.service';
+import { RenglonContableDto } from '../sistema/bitacora-fiscal.service';
 
 /** Cómo se agrupan las contribuciones en la pantalla, como los grupos del balance. */
 export interface GrupoDeContribuciones {
@@ -45,3 +46,33 @@ export const ESTADOS: Record<string, { texto: string; clase: string }> = {
   sin_calcular: { texto: 'Sin calcular', clase: 'ig-etiqueta-tinta' },
   en_curso: { texto: 'En curso', clase: 'ig-etiqueta-tinta' },
 };
+
+/** Una póliza armada con sus renglones (cargos y abonos) para la ficha de la factura. */
+export interface PolizaDeLaFactura {
+  clave: string;
+  tipo: string;
+  numero: number;
+  fecha: string;
+  mes: number;
+  concepto: string;
+  renglones: RenglonContableDto[];
+  debe: number;
+  haber: number;
+}
+
+/** Junta los renglones por póliza (mes, tipo y número), en el orden en que llegan. */
+export function polizasDeLaFactura(renglones: RenglonContableDto[]): PolizaDeLaFactura[] {
+  const porClave = new Map<string, PolizaDeLaFactura>();
+  for (const r of renglones) {
+    const clave = `${r.mes}-${r.tipo}-${r.numero}`;
+    let p = porClave.get(clave);
+    if (!p) {
+      p = { clave, tipo: r.tipo, numero: r.numero, fecha: r.fecha, mes: r.mes, concepto: r.concepto, renglones: [], debe: 0, haber: 0 };
+      porClave.set(clave, p);
+    }
+    p.renglones.push(r);
+    p.debe += r.debe;
+    p.haber += r.haber;
+  }
+  return [...porClave.values()];
+}

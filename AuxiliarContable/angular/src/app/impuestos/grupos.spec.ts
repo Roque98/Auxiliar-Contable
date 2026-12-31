@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ObligacionFiscalDto } from '../concentrado/concentrado.service';
-import { agrupar } from './grupos';
+import { agrupar, polizasDeLaFactura } from './grupos';
+import { RenglonContableDto } from '../sistema/bitacora-fiscal.service';
 
 const o = (clave: string, nivel: 'federal' | 'estatal' = 'federal') => ({ clave, nivel } as ObligacionFiscalDto);
 
@@ -18,5 +19,18 @@ describe('impuestos por pagar', () => {
 
   it('sin retenciones ni trabajadores no salen esos grupos', () => {
     expect(agrupar([o('isr'), o('iva')]).map(x => x.clave)).toEqual(['propios']);
+  });
+});
+
+describe('pólizas de una factura', () => {
+  const r = (mes: number, tipo: string, numero: number, debe: number, haber: number) =>
+    ({ mes, tipo, numero, fecha: `2027-0${mes}-10`, concepto: 'Venta', cuenta: '401.01', nombre: 'Ventas', debe, haber } as RenglonContableDto);
+
+  it('junta los cargos y abonos por póliza y suma cada lado', () => {
+    const p = polizasDeLaFactura([r(3, 'Ingresos', 1001, 116, 0), r(3, 'Ingresos', 1001, 0, 100), r(3, 'Ingresos', 1001, 0, 16), r(4, 'Diario', 1002, 10, 10)]);
+    expect(p.length).toBe(2);
+    expect(p[0]).toMatchObject({ tipo: 'Ingresos', numero: 1001, debe: 116, haber: 116 });
+    expect(p[0].renglones.length).toBe(3);
+    expect(p[1].clave).toBe('4-Diario-1002');
   });
 });

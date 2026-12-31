@@ -82,6 +82,23 @@ public class BitacoraFiscalAppService : AuxiliarContableAppService, IBitacoraFis
             resultado.Facturas.Add(ADto(d.Id, h, rfc));
         }
 
+        // Sus PDF (representación impresa) se suben aparte con el mismo UUID.
+        var uuids = resultado.Facturas.Where(f => f.Uuid != null).Select(f => f.Uuid!).ToList();
+        if (uuids.Count > 0)
+        {
+            var pdfs = await AsyncExecuter.ToListAsync((await _documentos.GetQueryableAsync())
+                .Where(d => d.OrganizacionId == organizacionId && d.Uuid != null && uuids.Contains(d.Uuid) && d.TipoMime.Contains("pdf"))
+                .Select(d => new { d.Id, d.Uuid }));
+            var porUuid = pdfs.GroupBy(x => x.Uuid!).ToDictionary(g => g.Key, g => g.First().Id);
+            foreach (var f in resultado.Facturas)
+            {
+                if (f.Uuid != null && porUuid.TryGetValue(f.Uuid, out var pdf))
+                {
+                    f.PdfId = pdf;
+                }
+            }
+        }
+
         return resultado;
     }
 
