@@ -34,43 +34,9 @@
     <p class="ig-ayuda"><i class="bi bi-stars" aria-hidden="true"></i> {{ d.nuevosDeFacturas }} nuevo(s) de las facturas se dieron de alta.</p>
   }
 
-  <section class="en-filtros" aria-label="Filtros">
-    <input type="search" class="ig-control en-buscar" placeholder="Buscar por nombre, RFC o lo que se le compra"
-      [ngModel]="filtros().texto" (ngModelChange)="buscar($event)" aria-label="Buscar" />
-    <fieldset class="en-grupo">
-      <legend>Qué es</legend>
-      @for (p of papeles; track p.clave) {
-        <label class="en-casilla" [class.en-marcada]="marcado('papeles', p.clave)">
-          <input type="checkbox" [checked]="marcado('papeles', p.clave)" (change)="alternar('papeles', p.clave)" />
-          {{ p.etiqueta }} <span class="en-cuantos">{{ cuantos('papeles', p.clave) }}</span>
-        </label>
-      }
-    </fieldset>
-    <fieldset class="en-grupo">
-      <legend>A qué va lo que le compras</legend>
-      @for (t of tipos; track t.clave) {
-        <label class="en-casilla" [class.en-marcada]="marcado('tipos', t.clave)">
-          <input type="checkbox" [checked]="marcado('tipos', t.clave)" (change)="alternar('tipos', t.clave)" />
-          {{ t.etiqueta }} <span class="en-cuantos">{{ cuantos('tipos', t.clave) }}</span>
-        </label>
-      }
-    </fieldset>
-    <fieldset class="en-grupo">
-      <legend>Datos</legend>
-      @for (x of datosFiltro; track x.clave) {
-        <label class="en-casilla" [class.en-marcada]="marcado('datos', x.clave)">
-          <input type="checkbox" [checked]="marcado('datos', x.clave)" (change)="alternar('datos', x.clave)" />
-          {{ x.etiqueta }} <span class="en-cuantos">{{ cuantos('datos', x.clave) }}</span>
-        </label>
-      }
-    </fieldset>
-    <p class="ig-ayuda en-resumen">
-      {{ visibles().length }} de {{ d.entes.length }}
-      @if (hayFiltros()) {
-        · <button type="button" class="ig-btn-enlace" (click)="limpiar()">Quitar filtros</button>
-      }
-    </p>
-  </section>
+  <app-barra-de-filtros [columnas]="columnasDeFiltro()" [texto]="filtros().texto" placeholder="Buscar por nombre, RFC o lo que se le compra"
+    [visibles]="visibles().length" [total]="d.entes.length" nombre="entes"
+    (textoCambio)="buscar($event)" (seleccionCambio)="cambiarFiltro($event)" (limpiar)="limpiar()" />
 
   @if (d.entes.length === 0) {
     <p class="ig-ayuda">Todavía no hay entes: aparecen con las facturas del año o cuando lees una constancia.</p>

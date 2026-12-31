@@ -2,6 +2,8 @@ import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnChanges, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
+import { BarraDeFiltrosComponent } from '../shared/filtros/barra-de-filtros.component';
+import { CambioDeFiltro, ColumnaDeFiltro } from '../shared/filtros/barra-de-filtros';
 import { COLUMNAS_DE_PERSONAL, Marcados, Opcion, SITUACIONES, TIPOS_DE_CONTRATO_LABORAL, buscarEnPersona, etiqueta, filtrar, valoresDe } from './filtros';
 import { GuardarCandidatoDto, PersonaDto, PersonalDto, PersonalService } from './personal.service';
 
@@ -17,7 +19,7 @@ type Borrador =
 @Component({
   selector: 'app-personal',
   standalone: true,
-  imports: [FormsModule, DatePipe, NgTemplateOutlet],
+  imports: [FormsModule, DatePipe, NgTemplateOutlet, BarraDeFiltrosComponent],
   templateUrl: './personal.component.html',
   styleUrls: ['./tabla.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -87,12 +89,20 @@ export class PersonalComponent implements OnChanges {
     this.texto.set('');
   }
 
-  columnas(): { col: string; titulo: string; opciones: Opcion[] }[] {
+  readonly columnasDeFiltro = computed<ColumnaDeFiltro[]>(() => {
+    const columna = (clave: string, titulo: string, icono: string, opciones: Opcion[]): ColumnaDeFiltro => ({
+      clave, titulo, icono, seleccion: this.marcados()[clave] ?? [],
+      opciones: opciones.map(o => ({ ...o, cuantos: this.cuantos(clave, o.clave) })),
+    });
     return [
-      { col: 'situacion', titulo: 'Situación', opciones: SITUACIONES },
-      { col: 'area', titulo: 'Área', opciones: this.areas() },
-      { col: 'puesto', titulo: 'Puesto', opciones: this.puestos() },
+      columna('situacion', 'Situación', 'bi-flag', SITUACIONES),
+      columna('area', 'Área', 'bi-diagram-3', this.areas()),
+      columna('puesto', 'Puesto', 'bi-briefcase', this.puestos()),
     ];
+  });
+
+  cambiarFiltro(c: CambioDeFiltro): void {
+    this.marcados.set({ ...this.marcados(), [c.columna]: c.seleccion });
   }
 
   abrir(p: PersonaDto): void {

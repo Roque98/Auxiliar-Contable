@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { DocumentosService } from '../documentos/documentos.service';
 import { TipoDeDocumento } from '../documentos/tipos';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
+import { BarraDeFiltrosComponent } from '../shared/filtros/barra-de-filtros.component';
+import { CambioDeFiltro, ColumnaDeFiltro } from '../shared/filtros/barra-de-filtros';
 import { CLASES, COLUMNAS_DE_CONTRATOS, CONTRAPARTES, Marcados, Opcion, VIGENCIAS, buscarEnContrato, etiqueta, filtrar } from './filtros';
 import { ContratoDto, ContratosDto, GuardarContratoDto, PersonalService } from './personal.service';
 
@@ -15,7 +17,7 @@ import { ContratoDto, ContratosDto, GuardarContratoDto, PersonalService } from '
 @Component({
   selector: 'app-contratos',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, NgTemplateOutlet],
+  imports: [FormsModule, CurrencyPipe, DatePipe, NgTemplateOutlet, BarraDeFiltrosComponent],
   templateUrl: './contratos.component.html',
   styleUrls: ['./tabla.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,12 +57,23 @@ export class ContratosComponent implements OnChanges {
     });
   }
 
-  columnas(): { col: string; titulo: string; opciones: Opcion[] }[] {
+  readonly columnasDeFiltro = computed<ColumnaDeFiltro[]>(() => {
+    const columna = (clave: string, titulo: string, icono: string, opciones: Opcion[]): ColumnaDeFiltro => ({
+      clave, titulo, icono, seleccion: this.marcados()[clave] ?? [],
+      opciones: opciones.map(o => ({ ...o, cuantos: this.cuantos(clave, o.clave) })),
+    });
+    const rfcs = this.marcados()['rfc'];
     return [
-      { col: 'contraparte', titulo: 'Con quién', opciones: CONTRAPARTES },
-      { col: 'clase', titulo: 'De qué es', opciones: CLASES },
-      { col: 'vigencia', titulo: 'Vigencia', opciones: VIGENCIAS },
+      columna('contraparte', 'Con quién', 'bi-people', CONTRAPARTES),
+      columna('clase', 'De qué es', 'bi-tags', CLASES),
+      columna('vigencia', 'Vigencia', 'bi-calendar-check', VIGENCIAS),
+      // Solo aparece cuando se llega desde un ente: así se ve y se quita como cualquier otro filtro
+      ...(rfcs.length > 0 ? [columna('rfc', 'RFC', 'bi-person-badge', rfcs.map(r => ({ clave: r, etiqueta: r })))] : []),
     ];
+  });
+
+  cambiarFiltro(c: CambioDeFiltro): void {
+    this.marcados.set({ ...this.marcados(), [c.columna]: c.seleccion });
   }
 
   etiqueta(opciones: 'contraparte' | 'clase' | 'vigencia', clave: string | null | undefined): string {
