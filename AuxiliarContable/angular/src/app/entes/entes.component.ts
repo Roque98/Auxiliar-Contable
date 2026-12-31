@@ -27,6 +27,7 @@ export class EntesComponent implements OnChanges {
   readonly verProveedor = output<string>();
   readonly verCliente = output<string>();
   readonly verContratos = output<string>();
+  readonly verPersonal = output<string>();
 
   readonly papeles = PAPELES;
   readonly tipos = TIPOS;

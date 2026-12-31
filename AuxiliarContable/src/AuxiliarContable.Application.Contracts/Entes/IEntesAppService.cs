@@ -76,6 +76,9 @@ public class EnteDto
     public string? Situacion69B { get; set; }
     public string? Nivel69B { get; set; }
     public string? Gobierno { get; set; }
+
+    /// <summary>Contratos del negocio con este RFC.</summary>
+    public int Contratos { get; set; }
 }
 
 public class ParteDeLaMezclaDto

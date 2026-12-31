@@ -5,7 +5,7 @@ import { FILTROS_VACIOS, cuantosCon, filtrar } from './filtros';
 function ente(p: Partial<EnteDto>): EnteDto {
   return {
     rfc: 'AAA010101AAA', nombre: 'X', origen: 'factura', tieneConstancia: false, papeles: [], comprasDelAnio: 0, ventasDelAnio: 0,
-    leDebes: 0, teDebe: 0, mezcla: [], loQueSeLeCompra: [], loQueSeLeVende: [], facturas: 0, ...p,
+    leDebes: 0, teDebe: 0, mezcla: [], loQueSeLeCompra: [], loQueSeLeVende: [], facturas: 0, contratos: 0, ...p,
   };
 }
 

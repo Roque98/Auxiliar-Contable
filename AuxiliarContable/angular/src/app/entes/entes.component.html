@@ -140,8 +140,13 @@
                   </button>
                 }
                 <button type="button" class="ig-btn ig-btn-secundario" (click)="verContratos.emit(e.rfc)">
-                  <i class="bi bi-file-earmark-text" aria-hidden="true"></i> Contratos
+                  <i class="bi bi-file-earmark-text" aria-hidden="true"></i> Contratos@if (e.contratos > 0) { ({{ e.contratos }}) }
                 </button>
+                @if (e.papeles.includes('personal')) {
+                  <button type="button" class="ig-btn ig-btn-secundario" (click)="verPersonal.emit(e.rfc)">
+                    <i class="bi bi-person-badge" aria-hidden="true"></i> Ver en Personal
+                  </button>
+                }
                 @if (e.ligaDeFacturacion) {
                   <a class="ig-btn ig-btn-secundario" [href]="e.ligaDeFacturacion" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Sacar factura aquí

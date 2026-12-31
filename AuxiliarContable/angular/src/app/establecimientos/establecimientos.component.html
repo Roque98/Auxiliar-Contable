@@ -1,0 +1,99 @@
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+<div class="pt-encabezado">
+  <div>
+    <h2 class="pt-titulo"><i class="bi bi-shop" aria-hidden="true"></i> Establecimientos</h2>
+    <p class="ig-ayuda">Matriz, sucursales, bodegas y oficinas. Su municipio y estado dicen qué impuestos y permisos locales te tocan en cada lugar.</p>
+  </div>
+  @if (datos()?.puedeEditar) {
+    <div class="pt-acciones">
+      <button type="button" class="ig-btn ig-btn-secundario" (click)="nuevo()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar</button>
+    </div>
+  }
+</div>
+
+@if (borrador() && !abierto()) {
+  <ng-container *ngTemplateOutlet="formulario" />
+}
+
+@if (datos(); as d) {
+  @for (a of d.avisos; track a) {
+    <p class="ig-alerta ig-alerta-aviso">{{ a }}</p>
+  }
+  @if (d.establecimientos.length === 0) {
+    <p class="ig-ayuda">
+      Si trabajas en un solo lugar, no hace falta nada aquí: vale tu domicilio fiscal
+      @if (d.domicilioFiscal) { ({{ d.domicilioFiscal }}) }. Agrega los lugares si tienes más de uno.
+    </p>
+  }
+
+  <ul class="pt-lista">
+    @for (e of d.establecimientos; track e.id) {
+      <li class="pt-renglon" [class.pt-abierto]="abierto() === e.id">
+        <button type="button" class="pt-fila" (click)="abrir(e)" [attr.aria-expanded]="abierto() === e.id">
+          <span class="pt-quien">
+            <strong>{{ e.nombre }}</strong>
+            <span class="pt-sub">{{ lugar(e) }}</span>
+          </span>
+          <span class="pt-etiquetas">
+            <span class="pt-etiqueta">{{ tipo(e.tipo) }}</span>
+            @if (!e.abierto) { <span class="pt-etiqueta">Cerrado</span> }
+            @if (e.abierto && e.tipo !== 'matriz' && !e.avisoAlSat) { <span class="pt-etiqueta pt-alerta">Sin aviso al SAT</span> }
+          </span>
+        </button>
+
+        @if (abierto() === e.id) {
+          <div class="pt-detalle">
+            @if (borrador()) {
+              <ng-container *ngTemplateOutlet="formulario" />
+            } @else {
+              <dl class="pt-datos">
+                <div class="pt-ancho"><dt>Domicilio</dt><dd>{{ e.domicilio || '—' }}</dd></div>
+                <div><dt>C.P.</dt><dd>{{ e.codigoPostal || '—' }}</dd></div>
+                <div><dt>Aviso al SAT</dt><dd>{{ e.avisoAlSat ? 'Sí' : 'No' }}</dd></div>
+                @if (e.apertura) { <div><dt>Abrió</dt><dd>{{ e.apertura | date: 'd MMM y' }}</dd></div> }
+                @if (e.cierre) { <div><dt>Cerró</dt><dd>{{ e.cierre | date: 'd MMM y' }}</dd></div> }
+                @if (e.notas) { <div class="pt-ancho"><dt>Notas</dt><dd>{{ e.notas }}</dd></div> }
+              </dl>
+              @if (d.puedeEditar) {
+                <div class="pt-acciones">
+                  <button type="button" class="ig-btn ig-btn-secundario" (click)="quitar(e)"><i class="bi bi-trash" aria-hidden="true"></i> Quitar</button>
+                  <button type="button" class="ig-btn ig-btn-principal" (click)="editar(e)"><i class="bi bi-pencil" aria-hidden="true"></i> Cambiar</button>
+                </div>
+              }
+            }
+          </div>
+        }
+      </li>
+    }
+  </ul>
+} @else if (!error()) {
+  <div class="ig-esqueleto pt-esqueleto" aria-hidden="true"></div>
+}
+
+<ng-template #formulario>
+  @if (borrador(); as b) {
+    <form class="pt-formulario" (ngSubmit)="guardar()">
+      <label>Nombre <input class="ig-control" name="nombre" maxlength="150" required placeholder="Sucursal centro" [(ngModel)]="b.nombre" /></label>
+      <label>Tipo
+        <select class="ig-control" name="tipo" [(ngModel)]="b.tipo">
+          @for (t of tipos; track t.clave) { <option [value]="t.clave">{{ t.etiqueta }}</option> }
+        </select>
+      </label>
+      <label class="pt-ancho">Domicilio <input class="ig-control" name="domicilio" maxlength="500" [(ngModel)]="b.domicilio" /></label>
+      <label>C.P. <input class="ig-control" name="cp" maxlength="5" inputmode="numeric" [(ngModel)]="b.codigoPostal" /></label>
+      <label>Municipio <input class="ig-control" name="municipio" maxlength="100" [(ngModel)]="b.municipio" /></label>
+      <label>Estado <input class="ig-control" name="estado" maxlength="60" [(ngModel)]="b.estado" /></label>
+      <label>Abrió <input class="ig-control" type="date" name="apertura" [(ngModel)]="b.apertura" /></label>
+      <label>Cerró <input class="ig-control" type="date" name="cierre" [(ngModel)]="b.cierre" /></label>
+      <label class="pt-casilla-form"><input type="checkbox" name="aviso" [(ngModel)]="b.avisoAlSat" /> Ya se dio el aviso al SAT</label>
+      <label class="pt-ancho">Notas <textarea class="ig-control" name="notas" rows="2" maxlength="1000" [(ngModel)]="b.notas"></textarea></label>
+      <div class="pt-acciones pt-ancho">
+        <button type="button" class="ig-btn ig-btn-secundario" (click)="borrador.set(null)">Cancelar</button>
+        <button type="submit" class="ig-btn ig-btn-principal" [disabled]="guardando() || !b.nombre">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+      </div>
+    </form>
+  }
+</ng-template>

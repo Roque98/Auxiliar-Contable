@@ -19,6 +19,7 @@ export const PAPELES: { clave: string; etiqueta: string }[] = [
   { clave: 'cliente', etiqueta: 'Le vendes' },
   { clave: 'le_debes', etiqueta: 'Le debes' },
   { clave: 'te_debe', etiqueta: 'Te debe' },
+  { clave: 'personal', etiqueta: 'Es tu personal' },
 ];
 
 export const TIPOS: { clave: string; etiqueta: string }[] = [
