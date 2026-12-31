@@ -82,6 +82,13 @@ export class SistemaComponent implements OnInit {
       this.anio = anio;
       this.mes = mes;
     }
+    // Desde la pestaña IVA de «Impuestos»: las facturas de una tasa (16, 8, 0, exento…), emitidas o recibidas.
+    const columnas: Record<string, string[]> = {};
+    for (const c of ['sentido', 'iva']) {
+      const v = q.get(c);
+      if (v) columnas[c] = [v];
+    }
+    if (Object.keys(columnas).length) this.filtros.set({ ...SIN_FILTROS, ...columnas });
     const uuid = q.get('uuid');
     if (uuid) {
       this.pedida = uuid.toUpperCase();

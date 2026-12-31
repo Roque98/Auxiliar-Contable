@@ -157,6 +157,25 @@ export interface FacturaDelCalculo {
   concepto: string;
 }
 
+export interface RenglonPorTasaDto {
+  /** 16, 8, 7, 0, exento, no_objeto o sin_xml. */
+  tasa: string;
+  titulo: string;
+  base: number;
+  iva: number;
+  facturas: number;
+}
+
+export interface IvaPorTasaDelMesDto {
+  anio: number;
+  mes: number;
+  calculado: boolean;
+  cobrado: RenglonPorTasaDto[];
+  pagado: RenglonPorTasaDto[];
+  proporcion: number | null;
+  explicacion: string;
+}
+
 export interface FilaDelPapelDto {
   concepto: string;
   fundamento: string;
@@ -317,6 +336,11 @@ export class ConcentradoService {
   private readonly rest = inject(RestService);
   private readonly base = '/api/app/concentrado';
   private readonly api = { apiName: 'Default' };
+
+  /** Lo cobrado y pagado del mes por tasa de IVA y la proporción del art. 5o-V LIVA. */
+  ivaPorTasa(organizacionId: string, anio: number, mes: number): Observable<IvaPorTasaDelMesDto> {
+    return this.rest.request<void, IvaPorTasaDelMesDto>({ method: 'GET', url: `${this.base}/iva-por-tasa/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
 
   /** El papel de trabajo del ISR, IVA e IEPS: un renglón por concepto y una columna por mes (enero al mes pedido). */
   papelDelAnio(organizacionId: string, anio: number, mes: number): Observable<PapelDelAnioDto> {

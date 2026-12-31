@@ -11,6 +11,7 @@ using AuxiliarContable.MotorFiscal;
 using AuxiliarContable.Nomina;
 using AuxiliarContable.Organizaciones;
 using AuxiliarContable.PerfilesFiscales;
+using AuxiliarContable.Sistema;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 using Volo.Abp;
@@ -551,6 +552,139 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
         dto.Impuestos.AddRange(PapelDelAnio(resultado.Meses, anio, mes));
         return dto;
     }
+
+    public async Task<IvaPorTasaDelMesDto> GetIvaPorTasaAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var (_, resultado) = await CalculoAsync(organizacionId, anio, mes);
+        var dto = new IvaPorTasaDelMesDto { Anio = anio, Mes = mes, Calculado = resultado?.Detalle != null };
+        var d = resultado?.Detalle;
+        if (d == null)
+        {
+            return dto;
+        }
+
+        var periodo = Periodo(anio, mes);
+        static decimal? BaseDelMes(FacturaDelCalculo f, string periodo) =>
+            f.PorMes.TryGetValue(periodo, out var x) ? (x.TryGetValue("base", out var b) ? b : x.TryGetValue("deducible", out var de) ? de : null) : null;
+        var cobradas = d.Ingresos.Select(f => (f, b: BaseDelMes(f, periodo))).Where(x => x.b is { } v && v != 0).ToList();
+        var pagadas = d.Deducciones.Where(f => f.Tipo != "Nómina").Select(f => (f, b: BaseDelMes(f, periodo))).Where(x => x.b is { } v && v != 0).ToList();
+
+        var uuids = cobradas.Concat(pagadas).Select(x => x.f.Uuid.ToUpperInvariant()).Where(u => u.Length > 0).Distinct().ToList();
+        var huellas = new Dictionary<string, HuellaFiscal>(StringComparer.OrdinalIgnoreCase);
+        if (uuids.Count > 0)
+        {
+            var almacen = LazyServiceProvider.LazyGetRequiredService<AlmacenDeDocumentos>();
+            var docs = await AsyncExecuter.ToListAsync((await _documentos.GetQueryableAsync())
+                .Where(x => x.OrganizacionId == organizacionId && x.Tipo == TipoDeDocumento.Cfdi && x.Uuid != null && uuids.Contains(x.Uuid)));
+            foreach (var doc in docs)
+            {
+                if (huellas.ContainsKey(doc.Uuid!))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    if (HuellaFiscal.Leer(await almacen.LeerAsync(doc)) is { } h)
+                    {
+                        huellas[doc.Uuid!] = h;
+                    }
+                }
+                catch (AbpException)
+                {
+                    // Sin XML legible: cae en «sin XML».
+                }
+            }
+        }
+
+        HuellaFiscal? De(FacturaDelCalculo f) => huellas.TryGetValue(f.Uuid, out var h) ? h : null;
+        dto.Cobrado = PorTasa(cobradas.Select(x => (x.b!.Value, De(x.f))));
+        dto.Pagado = PorTasa(pagadas.Select(x => (x.b!.Value, De(x.f))));
+        (dto.Proporcion, dto.Explicacion) = Proporcion(dto.Cobrado);
+        return dto;
+    }
+
+    private static readonly string[] OrdenDeTasas = ["16", "8", "7", "0", "exento", "no_objeto", "sin_xml"];
+
+    /// <summary>
+    /// Reparte la base de cada factura en el mes (lo cobrado o pagado, sin IVA) entre sus tasas, en la misma proporción que
+    /// trae su XML. Una factura cobrada a medias aporta a cada tasa la parte que le toca.
+    /// </summary>
+    public static List<RenglonPorTasaDto> PorTasa(IEnumerable<(decimal BaseDelMes, HuellaFiscal? Huella)> facturas)
+    {
+        var r = new Dictionary<string, RenglonPorTasaDto>();
+        void Sumar(string tasa, decimal b, decimal iva)
+        {
+            if (!r.TryGetValue(tasa, out var x))
+            {
+                x = new RenglonPorTasaDto { Tasa = tasa, Titulo = TituloDeTasa(tasa) };
+                r[tasa] = x;
+            }
+
+            x.Base += b;
+            x.Iva += iva;
+            x.Facturas++;
+        }
+
+        foreach (var (baseDelMes, h) in facturas)
+        {
+            var total = h == null ? 0 : h.IvaPorTasa.Values.Sum(v => v.Base) + h.BaseExenta + h.BaseNoObjeto;
+            if (h == null || total == 0)
+            {
+                Sumar("sin_xml", baseDelMes, 0);
+                continue;
+            }
+
+            var factor = baseDelMes / total;
+            foreach (var (tasa, v) in h.IvaPorTasa)
+            {
+                Sumar(tasa, Math.Round(v.Base * factor, 2), Math.Round(v.Iva * factor, 2));
+            }
+
+            if (h.BaseExenta != 0)
+            {
+                Sumar("exento", Math.Round(h.BaseExenta * factor, 2), 0);
+            }
+
+            if (h.BaseNoObjeto != 0)
+            {
+                Sumar("no_objeto", Math.Round(h.BaseNoObjeto * factor, 2), 0);
+            }
+        }
+
+        return r.Values.OrderBy(x => Array.IndexOf(OrdenDeTasas, x.Tasa) is var i && i < 0 ? 99 : i).ToList();
+    }
+
+    /// <summary>Art. 5o, fracc. V, inciso d) LIVA: valor de los actos gravados (incluida la tasa 0) entre el total de actos
+    /// gravados y exentos del mes. Lo no objeto no entra.</summary>
+    public static (decimal? Proporcion, string Explicacion) Proporcion(List<RenglonPorTasaDto> cobrado)
+    {
+        var gravados = cobrado.Where(x => x.Tasa is "16" or "8" or "7" or "0").Sum(x => x.Base);
+        var exentos = cobrado.Where(x => x.Tasa == "exento").Sum(x => x.Base);
+        if (gravados + exentos == 0)
+        {
+            return (null, "Sin actos gravados ni exentos cobrados en el mes.");
+        }
+
+        var p = Math.Round(gravados / (gravados + exentos) * 100m, 4);
+        return (p, exentos == 0
+            ? "Todos los actos cobrados están gravados: el IVA de los gastos que se usan para ambos se acredita completo."
+            : "Hay actos exentos: el IVA de los gastos que se usan indistintamente para gravados y exentos se acredita en esta proporción (art. 5o, fracc. V, inciso d) LIVA).");
+    }
+
+    private static string TituloDeTasa(string tasa) => tasa switch
+    {
+        "16" => "Gravado al 16 %",
+        "8" => "Gravado al 8 % (frontera)",
+        "7" => "Gravado al 7 %",
+        "0" => "Tasa 0 %",
+        "exento" => "Exento",
+        "no_objeto" => "No objeto de IVA",
+        "sin_xml" => "Sin XML para desglosar",
+        _ => $"Tasa {tasa} %",
+    };
 
     /// <summary>
     /// Junta los renglones de cada mes en una tabla: un renglón por concepto (en el orden en que aparecen) y una columna
