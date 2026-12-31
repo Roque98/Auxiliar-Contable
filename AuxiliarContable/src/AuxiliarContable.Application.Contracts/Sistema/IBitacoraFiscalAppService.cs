@@ -84,6 +84,8 @@ public class BitacoraContableDto
 public class RenglonContableDto
 {
     public int Mes { get; set; }
+    /// <summary>Id de la operación que originó la póliza (vacío en las de cierre).</summary>
+    public string Operacion { get; set; } = "";
     /// <summary>Ingresos, Egresos o Diario.</summary>
     public string Tipo { get; set; } = "";
     public int Numero { get; set; }

@@ -46,6 +46,7 @@ export interface BitacoraFiscalDto {
 
 export interface RenglonContableDto {
   mes: number;
+  operacion: string;
   tipo: string;
   numero: number;
   fecha: string;

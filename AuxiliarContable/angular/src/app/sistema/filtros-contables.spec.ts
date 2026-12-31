@@ -4,7 +4,7 @@ import { columnasContables, filtrarContable, mayorDe, porCuenta, sumaContable } 
 import { SIN_FILTROS } from './filtros-fiscales';
 
 const r = (cuenta: string, nombre: string, debe: number, haber: number, extra: Partial<RenglonContableDto> = {}): RenglonContableDto => ({
-  mes: 5, tipo: 'Egresos', numero: 1, fecha: '2026-05-10', concepto: 'Renta', uuid: 'ABC', categoria: null, rfc: null, forma: null,
+  mes: 5, operacion: '', tipo: 'Egresos', numero: 1, fecha: '2026-05-10', concepto: 'Renta', uuid: 'ABC', categoria: null, rfc: null, forma: null,
   cuenta, nombre, debe, haber, texto: '', ...extra,
 });
 
