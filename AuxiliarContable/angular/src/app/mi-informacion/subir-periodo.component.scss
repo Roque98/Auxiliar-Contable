@@ -13,3 +13,10 @@
 .sp-boton { align-self: flex-start; cursor: pointer; }
 .sp-avance { margin: 0; font-size: var(--ig-texto-sm); }
 .sp-errores { margin: 0; padding-left: var(--ig-esp-4); font-size: var(--ig-texto-sm); color: var(--ig-error-texto); }
+
+.sp-aviso-contador { background: var(--ig-acento-suave); color: var(--ig-acento-texto); }
+.sp-zona-auto { grid-column: 1 / -1; box-shadow: inset 4px 0 0 var(--ig-acento); }
+.sp-chip {
+  display: inline-block; margin-right: .3rem; font-size: var(--ig-texto-xs); padding: .1rem .5rem;
+  border-radius: var(--ig-radio-pastilla); background: var(--ig-gris-fondo); color: var(--ig-tinta-suave);
+}

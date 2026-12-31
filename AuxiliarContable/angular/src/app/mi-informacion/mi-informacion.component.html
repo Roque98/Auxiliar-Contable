@@ -1,12 +1,23 @@
 <header class="mi-cabecera">
   <h1>Mi información</h1>
   <p class="mi-nota">Todo lo que le das al despacho. Cada compra o venta se amarra con su factura, su transacción y su control interno.</p>
+  @if (modo.esEquipo) {
+    <div class="mi-linterna" role="radiogroup" aria-label="Modo">
+      <button type="button" role="radio" [class.mi-linterna-activa]="!modo.activo()" [attr.aria-checked]="!modo.activo()" (click)="modo.poner(false)">
+        <i class="bi bi-person" aria-hidden="true"></i> Modo usuario</button>
+      <button type="button" role="radio" [class.mi-linterna-activa]="modo.activo()" [attr.aria-checked]="modo.activo()" (click)="modo.poner(true)">
+        <i class="bi bi-lamp" aria-hidden="true"></i> Modo contador</button>
+    </div>
+    @if (modo.activo()) {
+      <p class="mi-nota mi-nota-contador"><i class="bi bi-info-circle" aria-hidden="true"></i> Modo contador: subes por el cliente, de golpe, y el sistema relaciona sin hacer preguntas. Usa «Carga del contador».</p>
+    }
+  }
 </header>
 
 <nav class="mi-pestanas" aria-label="Mi información">
   @for (p of pestanas; track p.ruta) {
     <a class="mi-pestana" [routerLink]="p.ruta" routerLinkActive="mi-activa" queryParamsHandling="preserve" #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null">
-      <i [class]="'bi ' + p.icono" aria-hidden="true"></i> {{ p.nombre }}
+      <i [class]="'bi ' + p.icono" aria-hidden="true"></i> {{ nombreDe(p) }}
     </a>
   }
 </nav>
