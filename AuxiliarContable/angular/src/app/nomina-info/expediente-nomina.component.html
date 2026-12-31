@@ -1,0 +1,104 @@
+<div class="en">
+  @if (clientes(); as lista) {
+    @if (lista.length > 1) {
+      <label class="en-campo"><span>Cliente</span>
+        <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
+          <option [ngValue]="null" disabled>Elige un cliente…</option>
+          @for (c of lista; track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+        </select>
+      </label>
+    }
+  }
+  @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
+  @if (aviso(); as a) { <div class="ig-alerta ig-alerta-exito" role="status">{{ a }}</div> }
+
+  @if (datos(); as d) {
+    <section class="en-tarjeta">
+      <div class="en-cabecera">
+        <div>
+          <h2>Nómina {{ d.anio }}</h2>
+          <p class="en-nota">Todo lo de nómina aquí: información del personal, recibos timbrados, incidencias y lo del IMSS, INFONAVIT y FONACOT. Lo acomodo por trabajador con su fundamento; si algo quedó mal, corrígelo.</p>
+        </div>
+        <label class="en-campo"><span>Año</span>
+          <select class="ig-control" [(ngModel)]="anio" (ngModelChange)="cargar()">
+            @for (a of anios; track a) { <option [ngValue]="a">{{ a }}</option> }
+          </select>
+        </label>
+        @if (d.puedeEditar) {
+          <label class="btn btn-primary en-subir" [class.disabled]="subiendo()">
+            @if (subiendo()) { <span class="ig-girando" aria-hidden="true"></span> Subiendo… } @else { <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Subir documentos de nómina }
+            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.xlsx,.xls,.csv,application/pdf,image/*" (change)="subir($event)" hidden />
+          </label>
+        }
+      </div>
+      @if (!d.trabajadores.length) {
+        <p class="en-nota">Todavía no hay trabajadores: dalos de alta en <a routerLink="/mi-negocio" [queryParams]="{ cliente: clienteId(), vista: 'personal' }">Mi negocio › Personal</a> para acomodar todo por persona.</p>
+      }
+      <app-barra-de-filtros [columnas]="columnas()" [texto]="filtros().texto" placeholder="Buscar por archivo, qué es o fundamento"
+        [visibles]="visibles().length" [total]="d.documentos.length" nombre="documentos"
+        (textoCambio)="buscar($event)" (seleccionCambio)="cambiarFiltro($event)" (limpiar)="limpiar()" />
+    </section>
+
+    @for (g of grupos(); track g.clave) {
+      <section class="en-tarjeta en-grupo" [class.en-general]="g.clave === 'general'">
+        <button type="button" class="en-grupo-cabecera" (click)="alternar(g.clave)" [attr.aria-expanded]="abiertos().has(g.clave)">
+          <i [class]="'bi ' + (g.clave === 'general' ? 'bi-grid-3x3-gap' : 'bi-person')" aria-hidden="true"></i>
+          <span class="en-grupo-nombre"><strong>{{ g.nombre }}</strong>@if (g.detalle) { <small>{{ g.detalle }}</small> }</span>
+          <span class="en-materias">
+            @for (m of materias; track m.clave) { @if (g.porMateria[m.clave]; as n) { <span class="en-chip">{{ m.titulo }} {{ n }}</span> } }
+            @if (!g.docs.length) { <span class="en-chip en-chip-vacio">Sin documentos</span> }
+          </span>
+          <i [class]="'bi ' + (abiertos().has(g.clave) ? 'bi-chevron-up' : 'bi-chevron-down')" aria-hidden="true"></i>
+        </button>
+        @if (abiertos().has(g.clave)) {
+          <ul class="en-lista">
+            @for (x of g.docs; track x.documentoId + (x.trabajadorId ?? '')) {
+              <li>
+                <div class="en-doc">
+                  <span class="en-chip en-materia" [attr.data-materia]="x.materia">{{ tituloDeMateria(x.materia) }}</span>
+                  <span class="en-doc-texto">
+                    <strong>{{ x.detalle || x.nombre }}</strong>
+                    <small>{{ x.nombre }}@if (x.periodo) { · periodo {{ x.periodo }} }@if (x.importe) { · {{ x.importe | currency: 'MXN' : 'symbol-narrow' }} }</small>
+                    @if (x.fundamento) { <small class="en-fundamento"><i class="bi bi-bookmark" aria-hidden="true"></i> {{ x.fundamento }}</small> }
+                    @if (x.nota) { <small>{{ x.nota }}</small> }
+                  </span>
+                  <span class="en-origen">{{ x.origen === 'cfdi' ? 'Recibo timbrado' : x.origen === 'usuario' ? 'Revisado' : 'Lo acomodó el sistema' }}</span>
+                  @if (d.puedeEditar && x.origen !== 'cfdi') {
+                    <button type="button" class="btn btn-link btn-sm" (click)="corregir(x)">Corregir</button>
+                  }
+                </div>
+                @if (corrigiendo() === x.documentoId) {
+                  <form class="en-form" (ngSubmit)="guardar()">
+                    <label><span>Materia</span>
+                      <select class="ig-control" name="m" [(ngModel)]="borrador.materia">
+                        @for (m of materias; track m.clave) { <option [value]="m.clave">{{ m.titulo }} — {{ m.ayuda }}</option> }
+                      </select>
+                    </label>
+                    <label><span>Qué es</span><input class="ig-control" name="d" maxlength="120" [(ngModel)]="borrador.detalle" placeholder="p. ej. Incapacidad por enfermedad" /></label>
+                    <label><span>Periodo</span><input class="ig-control" name="p" maxlength="60" [(ngModel)]="borrador.periodo" placeholder="2026-12 o 1.ª quincena dic" /></label>
+                    <fieldset class="en-ancho">
+                      <legend>¿De quién es?</legend>
+                      <label class="en-casilla"><input type="checkbox" [checked]="!borrador.trabajadores.length" (change)="borrador.trabajadores = []" /> De todos (Información en general)</label>
+                      @for (t of d.trabajadores; track t.id) {
+                        <label class="en-casilla"><input type="checkbox" [checked]="borrador.trabajadores.includes(t.id)" (change)="marcar(t.id, $any($event.target).checked)" /> {{ t.nombre }}</label>
+                      }
+                    </fieldset>
+                    <label class="en-ancho"><span>Nota (opcional)</span><input class="ig-control" name="n" maxlength="500" [(ngModel)]="borrador.nota" /></label>
+                    <div class="en-botones en-ancho">
+                      <button type="submit" class="btn btn-primary btn-sm" [disabled]="subiendo()">Guardar</button>
+                      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="corrigiendo.set(null)">Cancelar</button>
+                    </div>
+                  </form>
+                }
+              </li>
+            } @empty {
+              <li class="en-nota">{{ g.clave === 'general' ? 'Aquí va lo que afecta a todos.' : 'No hay documentos de este trabajador con esos filtros.' }}</li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  } @else if (cargando()) {
+    <p class="en-nota"><span class="ig-girando" aria-hidden="true"></span> Cargando…</p>
+  }
+</div>

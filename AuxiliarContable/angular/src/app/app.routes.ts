@@ -92,6 +92,8 @@ export const APP_ROUTES: Routes = [
         path: 'control/expedientes',
         loadComponent: () => import('./control-interno/control-interno.component').then(c => c.ControlInternoComponent),
       },
+      // Nómina (Excel «Para claudio»): información en general y por trabajador, con materia y fundamento.
+      { path: 'nomina', loadComponent: () => import('./nomina-info/expediente-nomina.component').then(c => c.ExpedienteNominaComponent) },
       { path: 'todo', loadComponent: () => import('./mi-informacion/todo.component').then(c => c.TodoComponent) },
       // La semana, quincena o mes de una vez, en tres casillas (menos efectivo que el día a día).
       { path: 'periodo', loadComponent: () => import('./mi-informacion/subir-periodo.component').then(c => c.SubirPeriodoComponent) },

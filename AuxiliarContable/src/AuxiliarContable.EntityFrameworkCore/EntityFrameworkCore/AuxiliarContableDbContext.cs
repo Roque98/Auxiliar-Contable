@@ -100,6 +100,7 @@ public class AuxiliarContableDbContext :
     public DbSet<LeyesDelCliente.PreguntaSobreLeyes> PreguntasSobreLeyes { get; set; }
     public DbSet<Contabilidad.ConciliacionIntegral> ConciliacionesIntegrales { get; set; }
     public DbSet<Nomina.Trabajador> Trabajadores { get; set; }
+    public DbSet<Nomina.ClasificacionDeNomina> ClasificacionesDeNomina { get; set; }
     public DbSet<Nomina.PeriodoDeNomina> PeriodosDeNomina { get; set; }
     public DbSet<Nomina.MovimientoAfiliatorio> MovimientosAfiliatorios { get; set; }
     public DbSet<Nomina.ContratoEspecializado> ContratosEspecializados { get; set; }
@@ -499,6 +500,20 @@ public class AuxiliarContableDbContext :
             b.Property(x => x.Intereses).HasPrecision(18, 2);
             b.Property(x => x.PagoParaNoGenerarIntereses).HasPrecision(18, 2);
             b.HasIndex(x => new { x.OrganizacionId, x.DocumentoId }).IsUnique();
+        });
+
+        // AppClasificacionesDeNomina: cada documento de nómina por trabajador (o general) con materia, periodo y fundamento.
+        builder.Entity<Nomina.ClasificacionDeNomina>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "ClasificacionesDeNomina", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Materia).IsRequired().HasMaxLength(20);
+            b.Property(x => x.Detalle).HasMaxLength(120);
+            b.Property(x => x.Periodo).HasMaxLength(60);
+            b.Property(x => x.Fundamento).HasMaxLength(400);
+            b.Property(x => x.Origen).IsRequired().HasMaxLength(10);
+            b.Property(x => x.Nota).HasMaxLength(500);
+            b.HasIndex(x => new { x.OrganizacionId, x.DocumentoId });
         });
 
         // AppExpedientesDePermisos: licencias y permisos del negocio con sus fechas y quién los capturó o confirmó (JSON).
