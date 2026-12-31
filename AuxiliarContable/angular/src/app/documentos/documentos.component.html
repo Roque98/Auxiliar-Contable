@@ -52,6 +52,10 @@
         @if (!zona || zona === 'dinero') {
         <div class="dc-zona" data-testid="zona-dinero">
           <h3><i class="bi bi-bank" aria-hidden="true"></i> Estados de cuenta y dinero</h3>
+          <p class="dc-consejo"><i class="bi bi-lightbulb" aria-hidden="true"></i> Si subes tu información día con día, tu contabilidad y tus impuestos serán más exactos.</p>
+          <a class="btn btn-outline-primary dc-guiado" routerLink="/mi-informacion/dinero/guiado" [queryParams]="{ cliente: c.id }">
+            <i class="bi bi-signpost-split" aria-hidden="true"></i> Te guío paso a paso
+          </a>
           <p class="dc-nota">Estados de cuenta y comprobantes de transferencias o pagos: PDF, captura o foto.</p>
           <label class="dc-campo">
             <span>¿Qué es?</span>
@@ -134,6 +138,9 @@
                 @case ('error') { <i class="bi bi-x-circle-fill" aria-hidden="true"></i> }
               }
               <span class="dc-subida-nombre">{{ s.nombre }}</span>
+              @if (s.revisar) {
+                <a class="dc-subida-revisar" [routerLink]="['/mi-informacion/dinero/revisar', s.revisar]" [queryParams]="{ cliente: c.id }">Revisar lo que leí <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+              }
               @if (s.mensaje) {
                 <span class="dc-subida-mensaje">{{ s.mensaje }}</span>
               }
@@ -153,6 +160,31 @@
           <a class="dc-nota" routerLink="/mi-informacion/todo" [queryParams]="{ cliente: c.id }">Ver todas las operaciones del mes</a>
         </div>
       }
+    </section>
+  }
+
+  @if (zona === 'dinero' && archivosDeBancos().length) {
+    <section class="dc-tarjeta" aria-labelledby="dc-bancos">
+      <h2 id="dc-bancos">Tus archivos de bancos</h2>
+      <ul class="dc-bancos">
+        @for (b of archivosDeBancos().slice(0, 12); track b.documentoId) {
+          <li>
+            <a [routerLink]="['/mi-informacion/dinero/revisar', b.documentoId]" [queryParams]="{ cliente: c.id }">
+              <span class="dc-bancos-nombre">{{ b.nombre }}</span>
+              <small>{{ tituloDeClase(b.clase) }}@if (b.banco) { · {{ b.banco }} }@if (b.terminacion) { •••• {{ b.terminacion }} }</small>
+            </a>
+            @if (b.confirmada) {
+              <span class="dc-estado dc-estado-ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Confirmado</span>
+            } @else if (b.clase === 'transferencia') {
+              <span class="dc-estado">Se amarra solo</span>
+            } @else if (b.revisado) {
+              <span class="dc-estado dc-estado-medio">Falta confirmar</span>
+            } @else {
+              <span class="dc-estado dc-estado-pendiente">Por revisar</span>
+            }
+          </li>
+        }
+      </ul>
     </section>
   }
 

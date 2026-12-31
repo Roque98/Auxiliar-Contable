@@ -1,0 +1,73 @@
+<div class="rb">
+  <a class="rb-regresar" routerLink="/mi-informacion/dinero" [queryParams]="{ cliente: clienteId() }"><i class="bi bi-arrow-left" aria-hidden="true"></i> Bancos</a>
+  <p class="rb-consejo"><i class="bi bi-lightbulb" aria-hidden="true"></i> Si subes tu información día con día, tu contabilidad y tus impuestos serán más exactos.</p>
+  <h1 class="rb-titulo">Te guío paso a paso</h1>
+  @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
+
+  <section class="rb-tarjeta" aria-live="polite">
+    <p class="rb-nota">Paso {{ numeroDePaso() }} de {{ datos().clase === 'transferencia' ? 2 : 6 }}</p>
+    @switch (paso()) {
+      @case ('clase') {
+        <h2>¿Qué vas a subir?</h2>
+        <div class="rb-opciones">
+          @for (c of clases; track c.clave) {
+            <button type="button" class="rb-opcion" (click)="elegirClase(c.clave)">
+              <i [class]="'bi ' + c.icono" aria-hidden="true"></i><strong>{{ c.titulo }}</strong><small>{{ c.ayuda }}</small>
+            </button>
+          }
+        </div>
+      }
+      @case ('cuenta') {
+        <h2>¿De qué cuenta es tu {{ titulo(datos().clase).toLowerCase() }}?</h2>
+        <div class="rb-opciones">
+          @for (t of tiposDeCuenta; track t.clave) {
+            <button type="button" class="rb-opcion" (click)="elegirCuenta(t.clave)"><strong>{{ t.titulo }}</strong></button>
+          }
+        </div>
+      }
+      @case ('banco') {
+        <h2>¿De qué banco es y cuál es la terminación de la cuenta?</h2>
+        <form class="rb-form" (ngSubmit)="siguiente('saldos')">
+          <label><span>Banco</span><input class="ig-control" name="banco" maxlength="80" [ngModel]="datos().banco" (ngModelChange)="cambiar('banco', $event)" placeholder="BBVA, Banorte, Nu…" /></label>
+          <label><span>Últimos 4 dígitos</span><input class="ig-control" name="term" maxlength="4" inputmode="numeric" pattern="[0-9]{0,4}" [ngModel]="datos().terminacion" (ngModelChange)="cambiar('terminacion', $event)" /></label>
+          <div class="rb-botones rb-ancho"><button type="submit" class="btn btn-primary rb-chico">Siguiente</button></div>
+        </form>
+      }
+      @case ('saldos') {
+        <h2>Dame los saldos (y lo que veas en la primera hoja)</h2>
+        <p class="rb-nota">Con esto compruebo que lo que lea cuadre. Si no los tienes, déjalos vacíos.</p>
+        <form class="rb-form" (ngSubmit)="siguiente('signo')">
+          <label><span>Del</span><input class="ig-control" type="date" name="pi" [ngModel]="datos().periodoInicial" (ngModelChange)="cambiar('periodoInicial', $event)" /></label>
+          <label><span>Al</span><input class="ig-control" type="date" name="pf" [ngModel]="datos().periodoFinal" (ngModelChange)="cambiar('periodoFinal', $event)" /></label>
+          <label><span>{{ esCredito() ? 'Saldo anterior (lo que debías)' : 'Saldo inicial' }}</span><input class="ig-control" type="number" step="0.01" name="si" [ngModel]="datos().saldoInicial" (ngModelChange)="cambiar('saldoInicial', $event)" /></label>
+          <label><span>{{ esCredito() ? 'Saldo al corte (lo que debes)' : 'Saldo final' }}</span><input class="ig-control" type="number" step="0.01" name="sf" [ngModel]="datos().saldoFinal" (ngModelChange)="cambiar('saldoFinal', $event)" /></label>
+          @if (esCredito()) {
+            <label><span>Intereses cobrados</span><input class="ig-control" type="number" step="0.01" min="0" name="int" [ngModel]="datos().intereses" (ngModelChange)="cambiar('intereses', $event)" /></label>
+            <label><span>Pago para no generar intereses</span><input class="ig-control" type="number" step="0.01" min="0" name="png" [ngModel]="datos().pagoParaNoGenerarIntereses" (ngModelChange)="cambiar('pagoParaNoGenerarIntereses', $event)" /></label>
+          }
+          <div class="rb-botones rb-ancho"><button type="submit" class="btn btn-primary rb-chico">Siguiente</button></div>
+        </form>
+      }
+      @case ('signo') {
+        <h2>¿Cómo marca tu {{ titulo(datos().clase).toLowerCase() }} lo que entra y lo que sale?</h2>
+        <div class="rb-opciones">
+          @for (s of signos; track s.clave) {
+            <button type="button" class="rb-opcion" (click)="elegirSigno(s.clave)"><strong>{{ s.titulo }}</strong></button>
+          }
+          <button type="button" class="rb-opcion" (click)="elegirSigno(null)"><strong>No sé</strong><small>Lo detecto yo.</small></button>
+        </div>
+      }
+      @case ('subir') {
+        <h2>Ahora sí, súbelo</h2>
+        <p class="rb-nota">PDF, captura o foto. En cuanto lo lea te enseño lo que encontré para que lo revises.</p>
+        <label class="btn btn-primary rb-grande" [class.disabled]="ocupado()">
+          @if (ocupado()) { <span class="ig-girando" aria-hidden="true"></span> Subiendo y leyendo… } @else { <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Elegir archivo }
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/*" (change)="subir($event)" [disabled]="ocupado()" hidden />
+        </label>
+      }
+    }
+    @if (historial().length && !ocupado()) {
+      <button type="button" class="btn btn-link rb-volver" (click)="regresar()"><i class="bi bi-arrow-left" aria-hidden="true"></i> Regresar</button>
+    }
+  </section>
+</div>

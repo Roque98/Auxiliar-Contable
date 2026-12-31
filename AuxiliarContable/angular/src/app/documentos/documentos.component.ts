@@ -6,6 +6,7 @@ import { ClienteVisibleDto, EstadoDeDocumento, PerfilFiscalService } from '../pe
 import { chatEncendido } from '../shared/chat';
 import { OperacionDto, OperacionesService } from '../mi-informacion/operaciones.service';
 import { PatasComponent } from '../mi-informacion/patas.component';
+import { ArchivoDeBancoDto, RevisionBancoService, tituloDeClase } from '../bancos/revision-banco.service';
 import {
   DocumentoDeBovedaDto,
   DocumentosService,
@@ -21,6 +22,8 @@ interface Subida {
   nombre: string;
   estado: 'subiendo' | 'ok' | 'duplicado' | 'aviso' | 'error';
   mensaje?: string;
+  /** Estado de cuenta subido: se puede revisar lo que se leyó. */
+  revisar?: string;
 }
 
 interface Mes {
@@ -71,6 +74,10 @@ export class DocumentosComponent implements OnInit {
   /** Sin chat (sin API de Claude) no se ofrece «preguntar al asistente». */
   readonly chat = chatEncendido();
   readonly clienteId = signal<string | null>(null);
+  private readonly bancos = inject(RevisionBancoService);
+  /** Bancos: los archivos subidos y si ya se revisaron (Excel «Para claudio»). */
+  readonly archivosDeBancos = signal<ArchivoDeBancoDto[]>([]);
+  readonly tituloDeClase = tituloDeClase;
   readonly resumen = signal<ResumenDelMesDto[]>([]);
   readonly documentos = signal<DocumentoDeBovedaDto[] | null>(null);
   readonly total = signal(0);
@@ -177,7 +184,14 @@ export class DocumentosComponent implements OnInit {
     this.router.navigate([], { queryParams: { cliente: id }, replaceUrl: true });
     if (id) {
       this.recargar();
+      this.cargarBancos();
     }
+  }
+
+  cargarBancos(): void {
+    const id = this.clienteId();
+    if (this.zona !== 'dinero' || !id) return;
+    this.bancos.archivos(id).subscribe({ next: l => this.archivosDeBancos.set(l), error: () => this.archivosDeBancos.set([]) });
   }
 
   recargar(): void {
@@ -287,6 +301,7 @@ export class DocumentosComponent implements OnInit {
               nombre: archivos[i].name,
               estado: r.aviso ? 'aviso' : r.esDuplicado ? 'duplicado' : 'ok',
               mensaje: r.aviso ?? (r.esDuplicado ? 'Ya estaba en la bóveda.' : undefined),
+              revisar: r.documento.tipo === TipoDeDocumento.EstadoDeCuenta ? r.documento.id : undefined,
             });
           },
           error: e => resolver({ nombre: archivos[i].name, estado: 'error', mensaje: mensajeDeError(e, 'No se pudo subir.') }),
@@ -294,7 +309,14 @@ export class DocumentosComponent implements OnInit {
       );
       this.subidas.update(s => s.map((x, j) => (j === i ? resultado : x)));
     }
+    // Un solo estado de cuenta: directo a «esto parece un estado de cuenta, ¿es correcto?».
+    const subidas = this.subidas();
+    if (zona === 'dinero' && subidas.length === 1 && subidas[0].revisar) {
+      this.router.navigate(['/mi-informacion/dinero/revisar', subidas[0].revisar], { queryParams: { cliente: id } });
+      return;
+    }
     this.recargar();
+    this.cargarBancos();
   }
 
   /**

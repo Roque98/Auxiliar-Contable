@@ -78,6 +78,8 @@ public class AuxiliarContableDbContext :
     public DbSet<global::AuxiliarContable.Personal.Contrato> ContratosDelNegocio { get; set; }
     public DbSet<global::AuxiliarContable.Establecimientos.Establecimiento> Establecimientos { get; set; }
 
+    public DbSet<Bancos.RevisionDeBanco> RevisionesDeBancos { get; set; }
+
     public DbSet<Contabilidad.PartidaPendiente> PartidasPendientes { get; set; }
 
     public DbSet<Contabilidad.MovimientoFueraDelBanco> MovimientosFueraDelBanco { get; set; }
@@ -477,6 +479,25 @@ public class AuxiliarContableDbContext :
             b.Property(x => x.Estado).HasMaxLength(60);
             b.Property(x => x.Notas).HasMaxLength(1000);
             b.HasIndex(x => x.OrganizacionId);
+        });
+
+        // AppRevisionesDeBancos: lo que el cliente revisó y confirmó de cada archivo de bancos (uno por documento).
+        builder.Entity<Bancos.RevisionDeBanco>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "RevisionesDeBancos", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Clase).IsRequired().HasMaxLength(30);
+            b.Property(x => x.TipoDeCuenta).HasMaxLength(20);
+            b.Property(x => x.Banco).HasMaxLength(80);
+            b.Property(x => x.Terminacion).HasMaxLength(4);
+            b.Property(x => x.PeriodoInicial).HasMaxLength(10);
+            b.Property(x => x.PeriodoFinal).HasMaxLength(10);
+            b.Property(x => x.Signo).HasMaxLength(20);
+            b.Property(x => x.SaldoInicial).HasPrecision(18, 2);
+            b.Property(x => x.SaldoFinal).HasPrecision(18, 2);
+            b.Property(x => x.Intereses).HasPrecision(18, 2);
+            b.Property(x => x.PagoParaNoGenerarIntereses).HasPrecision(18, 2);
+            b.HasIndex(x => new { x.OrganizacionId, x.DocumentoId }).IsUnique();
         });
 
         // AppExpedientesDePermisos: licencias y permisos del negocio con sus fechas y quién los capturó o confirmó (JSON).

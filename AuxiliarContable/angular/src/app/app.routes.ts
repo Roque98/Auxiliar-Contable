@@ -80,6 +80,9 @@ export const APP_ROUTES: Routes = [
         data: { zona: 'dinero' },
       },
       { path: 'dinero/efectivo', loadComponent: () => import('./dinero/dinero.component').then(c => c.DineroComponent) },
+      // Bancos (Excel «Para claudio»): el manual guiado y la revisión de lo que se leyó de cada archivo.
+      { path: 'dinero/guiado', loadComponent: () => import('./bancos/guiado.component').then(c => c.GuiadoDeBancosComponent) },
+      { path: 'dinero/revisar/:documentoId', loadComponent: () => import('./bancos/revision-banco.component').then(c => c.RevisionBancoComponent) },
       {
         path: 'control',
         loadComponent: () => import('./documentos/documentos.component').then(c => c.DocumentosComponent),
