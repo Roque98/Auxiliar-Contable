@@ -37,7 +37,7 @@ export interface PersonalDto {
 
 export interface DatosLaboralesDto {
   puesto?: string | null;
-  area?: string | null;
+  areaDeTrabajo?: string | null;
   tipoDeContrato?: string | null;
   finDelContrato?: string | null;
   domicilio?: string | null;
@@ -49,7 +49,7 @@ export interface GuardarCandidatoDto {
   curp?: string | null;
   rfc?: string | null;
   puesto?: string | null;
-  area?: string | null;
+  areaDeTrabajo?: string | null;
   telefono?: string | null;
   domicilio?: string | null;
   notas?: string | null;

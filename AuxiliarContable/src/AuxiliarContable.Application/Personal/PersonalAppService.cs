@@ -65,7 +65,7 @@ public class PersonalAppService : AuxiliarContableAppService, IPersonalAppServic
             throw new UserFriendlyException("Pon cuándo termina la prueba, la capacitación o el contrato.");
         }
 
-        t.DatosLaborales(entrada.Puesto, entrada.Area, entrada.TipoDeContrato, entrada.FinDelContrato, entrada.Domicilio);
+        t.DatosLaborales(entrada.Puesto, entrada.AreaDeTrabajo, entrada.TipoDeContrato, entrada.FinDelContrato, entrada.Domicilio);
         await _trabajadores.UpdateAsync(t, autoSave: true);
         return DeTrabajador(t, DateOnly.FromDateTime(Clock.Now), 0);
     }
@@ -88,13 +88,13 @@ public class PersonalAppService : AuxiliarContableAppService, IPersonalAppServic
         {
             c = await _candidatos.FirstOrDefaultAsync(x => x.Id == id && x.OrganizacionId == organizacionId)
                 ?? throw new EntityNotFoundException(typeof(Candidato), id);
-            c.Describir(entrada.Nombre, entrada.Curp, entrada.Rfc, entrada.Puesto, entrada.Area, entrada.Telefono, entrada.Domicilio, entrada.Notas);
+            c.Describir(entrada.Nombre, entrada.Curp, entrada.Rfc, entrada.Puesto, entrada.AreaDeTrabajo, entrada.Telefono, entrada.Domicilio, entrada.Notas);
             await _candidatos.UpdateAsync(c, autoSave: true);
         }
         else
         {
             c = new Candidato(GuidGenerator.Create(), organizacionId);
-            c.Describir(entrada.Nombre, entrada.Curp, entrada.Rfc, entrada.Puesto, entrada.Area, entrada.Telefono, entrada.Domicilio, entrada.Notas);
+            c.Describir(entrada.Nombre, entrada.Curp, entrada.Rfc, entrada.Puesto, entrada.AreaDeTrabajo, entrada.Telefono, entrada.Domicilio, entrada.Notas);
             await _candidatos.InsertAsync(c, autoSave: true);
         }
 

@@ -77,7 +77,8 @@ public class PersonaDto
 public class DatosLaboralesDto
 {
     public string? Puesto { get; set; }
-    public string? Area { get; set; }
+    /// <summary>Área o departamento («Area» lo reserva el enrutado de MVC).</summary>
+    public string? AreaDeTrabajo { get; set; }
     public string? TipoDeContrato { get; set; }
     public DateTime? FinDelContrato { get; set; }
     public string? Domicilio { get; set; }
@@ -90,7 +91,8 @@ public class GuardarCandidatoDto
     public string? Curp { get; set; }
     public string? Rfc { get; set; }
     public string? Puesto { get; set; }
-    public string? Area { get; set; }
+    /// <summary>Área o departamento («Area» lo reserva el enrutado de MVC).</summary>
+    public string? AreaDeTrabajo { get; set; }
     public string? Telefono { get; set; }
     public string? Domicilio { get; set; }
     public string? Notas { get; set; }

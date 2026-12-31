@@ -104,7 +104,7 @@ export class PersonalComponent implements OnChanges {
 
   editar(p: PersonaDto): void {
     this.borrador.set(p.tipo === 'candidato'
-      ? { tipo: 'candidato', datos: { id: p.id, nombre: p.nombre, curp: p.curp, rfc: p.rfc, puesto: p.puesto, area: p.area, telefono: p.telefono, domicilio: p.domicilio, notas: p.notas } }
+      ? { tipo: 'candidato', datos: { id: p.id, nombre: p.nombre, curp: p.curp, rfc: p.rfc, puesto: p.puesto, areaDeTrabajo: p.area, telefono: p.telefono, domicilio: p.domicilio, notas: p.notas } }
       : { tipo: 'trabajador', id: p.id, puesto: p.puesto ?? '', area: p.area ?? '', tipoDeContrato: p.tipoDeContrato ?? '',
           finDelContrato: p.finDelContrato?.slice(0, 10) ?? '', domicilio: p.domicilio ?? '' });
   }
@@ -132,7 +132,7 @@ export class PersonalComponent implements OnChanges {
       this.api.guardarCandidato(this.organizacionId(), b.datos).subscribe(listo);
     } else {
       this.api.guardarDatosLaborales(this.organizacionId(), b.id, {
-        puesto: b.puesto || null, area: b.area || null, tipoDeContrato: b.tipoDeContrato || null,
+        puesto: b.puesto || null, areaDeTrabajo: b.area || null, tipoDeContrato: b.tipoDeContrato || null,
         finDelContrato: b.finDelContrato || null, domicilio: b.domicilio || null,
       }).subscribe(listo);
     }
