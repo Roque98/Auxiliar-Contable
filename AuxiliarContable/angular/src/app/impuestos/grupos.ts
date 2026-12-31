@@ -1,4 +1,4 @@
-import { ObligacionFiscalDto } from '../concentrado/concentrado.service';
+import { GrupoDeFacturasDto, ObligacionFiscalDto } from '../concentrado/concentrado.service';
 import { RenglonContableDto } from '../sistema/bitacora-fiscal.service';
 
 /** Cómo se agrupan las contribuciones en la pantalla, como los grupos del balance. */
@@ -78,10 +78,11 @@ export function polizasDeLaFactura(renglones: RenglonContableDto[]): PolizaDeLaF
 }
 
 /** Pestañas de la hoja de impuestos: el resumen y el cálculo de cada impuesto que le toca. */
-export type VistaDeImpuestos = 'resumen' | 'isr' | 'iva' | 'ieps' | 'isn';
+export type VistaDeImpuestos = 'resumen' | 'papel' | 'isr' | 'iva' | 'ieps' | 'isn';
 
 export const VISTAS: { clave: VistaDeImpuestos; titulo: string }[] = [
   { clave: 'resumen', titulo: 'Resumen' },
+  { clave: 'papel', titulo: 'Papel del mes' },
   { clave: 'isr', titulo: 'ISR' },
   { clave: 'iva', titulo: 'IVA' },
   { clave: 'ieps', titulo: 'IEPS' },
@@ -90,10 +91,24 @@ export const VISTAS: { clave: VistaDeImpuestos; titulo: string }[] = [
 
 /** Las pestañas que se ven: el resumen y solo los impuestos que le aplican. */
 export function vistasQueAplican(claves: string[]): { clave: VistaDeImpuestos; titulo: string }[] {
-  return VISTAS.filter(v => v.clave === 'resumen' || claves.includes(v.clave));
+  return VISTAS.filter(v => v.clave === 'resumen' || v.clave === 'papel' || claves.includes(v.clave));
 }
 
 /** Columnas (índice de mes 0-11) del papel: si acumula, de enero al mes; si es definitivo, solo el mes. */
 export function columnasDelPapel(acumulativo: boolean, mes: number): number[] {
   return acumulativo ? Array.from({ length: mes }, (_, i) => i) : [mes - 1];
+}
+
+/** Renglones (sección, renglón y factura) para descargar el papel del mes como hoja de cálculo (CSV). */
+export function filasDelPapel(papel: { ingresos: GrupoDeFacturasDto[]; egresos: GrupoDeFacturasDto[] }): string[][] {
+  const filas = [['Sección', 'Renglón', 'Fecha', 'RFC', 'Nombre', 'Concepto', 'UUID', 'Importe', 'Total de la factura', 'Motivo']];
+  for (const [seccion, grupos] of [['Ingresos', papel.ingresos], ['Egresos', papel.egresos]] as const) {
+    for (const g of grupos) {
+      filas.push([seccion, g.titulo, '', '', '', '', '', g.importe.toFixed(2), '', '']);
+      for (const f of g.facturas) {
+        filas.push([seccion, g.titulo, f.fecha, f.rfc, f.nombre, f.concepto, f.uuid, f.importe.toFixed(2), f.total.toFixed(2), f.motivo ?? '']);
+      }
+    }
+  }
+  return filas;
 }

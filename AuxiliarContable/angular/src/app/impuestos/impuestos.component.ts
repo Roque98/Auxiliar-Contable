@@ -5,13 +5,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { mesPorOmision } from '../concentrado/concentrado';
 import {
   ConcentradoService, DeudasFiscalesDto, DetalleDeRenglonDto, FacturaExplicadaDto, GrupoDeFacturasDto, ObligacionFiscalDto,
-  IvaPorTasaDelMesDto, PapelDelAnioDto, PataDelSoporteDto, RenglonDelPapel, SoporteDePolizaDto,
+  IvaPorTasaDelMesDto, PapelDelAnioDto, PapelDelMesDto, PataDelSoporteDto, RenglonDelPapel, SoporteDePolizaDto,
 } from '../concentrado/concentrado.service';
 import { DocumentosService, MESES, abrirDocumento } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { MESES_CORTOS } from '../contabilidad/libros';
-import { ESTADOS, VistaDeImpuestos, agrupar, columnasDelPapel, polizasDeLaFactura, vistasQueAplican } from './grupos';
+import { ESTADOS, VistaDeImpuestos, agrupar, columnasDelPapel, filasDelPapel, polizasDeLaFactura, vistasQueAplican } from './grupos';
 
 /** Un paso de la bajada: la contribución, el renglón de su cálculo, un grupo de facturas, una clase y la factura. */
 type Nivel =
@@ -68,6 +68,7 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
   readonly vistas = computed(() => vistasQueAplican((this.deudas()?.obligaciones ?? []).map(o => o.clave)));
   readonly papel = signal<PapelDelAnioDto | null>(null);
   readonly porTasa = signal<IvaPorTasaDelMesDto | null>(null);
+  readonly papelDelMes = signal<PapelDelMesDto | null>(null);
   /** El papel del impuesto de la pestaña, con sus columnas: de enero al mes si acumula, o solo el mes si es definitivo. */
   readonly papelVisto = computed(() => {
     const p = this.papel()?.impuestos.find(i => i.clave === this.vista());
@@ -99,7 +100,7 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
       this.mes = mes;
     }
     const vista = q.get('vista');
-    if (vista && ['resumen', 'isr', 'iva', 'ieps', 'isn'].includes(vista)) {
+    if (vista && ['resumen', 'papel', 'isr', 'iva', 'ieps', 'isn'].includes(vista)) {
       this.vista.set(vista as VistaDeImpuestos);
     }
     this.perfiles.clientes().subscribe({
@@ -145,11 +146,13 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
       this.deudas.set(null);
       this.papel.set(null);
       this.porTasa.set(null);
+      this.papelDelMes.set(null);
     }
     this.cargando.set(true);
     this.error.set(null);
     this.api.papelDelAnio(id, this.anio, this.mes).subscribe({ next: p => this.papel.set(p), error: () => this.papel.set(null) });
     this.api.ivaPorTasa(id, this.anio, this.mes).subscribe({ next: p => this.porTasa.set(p), error: () => this.porTasa.set(null) });
+    this.api.papelDelMes(id, this.anio, this.mes).subscribe({ next: p => this.papelDelMes.set(p), error: () => this.papelDelMes.set(null) });
     this.api.deudasFiscales(id, this.anio, this.mes).subscribe({
       next: d => {
         this.deudas.set(d);
@@ -170,6 +173,20 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
     this.vista.set(v);
     this.niveles.set([]);
     void this.router.navigate([], { queryParams: { vista: v === 'resumen' ? null : v }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** Descarga el papel del mes (ingresos y egresos con sus facturas) para abrirlo en Excel. */
+  descargarPapel(): void {
+    const p = this.papelDelMes();
+    if (!p) {
+      return;
+    }
+    const csv = '\ufeff' + filasDelPapel(p).map(f => f.map(x => `"${x.replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `papel-${this.anio}-${String(this.mes).padStart(2, '0')}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   }
 
   /** Pestañas de abajo: año y mes. */
