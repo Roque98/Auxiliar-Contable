@@ -46,6 +46,7 @@ export const ORDEN_DEL_CLIENTE = [
   '::Menu:PerfilFiscal',
   '::Menu:Credenciales',
   '::Menu:MisLeyes',
+  '::Menu:DofDelDia',
   '::Menu:Leyes',
   '::Menu:Sentencias',
   '::Menu:Ayuda',
@@ -73,6 +74,7 @@ export const ORDEN_DEL_EQUIPO = [
   '::Menu:PerfilFiscal',
   '::Menu:Credenciales',
   '::Menu:MisLeyes',
+  '::Menu:DofDelDia',
   '::Menu:LeyesPorActualizar',
   '::Menu:Leyes',
   '::Menu:Sentencias',
@@ -123,6 +125,7 @@ function configureRoutes() {
     routes.patch('::Menu:Impuestos', { invisible: anonimo });
     routes.patch('::Menu:Leyes', { invisible: anonimo });
     routes.patch('::Menu:MisLeyes', { invisible: anonimo });
+    routes.patch('::Menu:DofDelDia', { invisible: anonimo });
     routes.patch('::Menu:Sentencias', { invisible: anonimo });
     routes.patch('::Menu:Credenciales', { invisible: anonimo });
     // El chat solo si está encendido en el servidor (sin API de Claude se trabaja por pantallas).
@@ -236,6 +239,14 @@ function configureRoutes() {
       name: '::Menu:MisLeyes',
       iconClass: 'bi bi-upload',
       order: 1.84,
+      layout: eLayoutType.application,
+      invisible: true,
+    },
+    {
+      path: '/dof',
+      name: '::Menu:DofDelDia',
+      iconClass: 'bi bi-newspaper',
+      order: 1.845,
       layout: eLayoutType.application,
       invisible: true,
     },

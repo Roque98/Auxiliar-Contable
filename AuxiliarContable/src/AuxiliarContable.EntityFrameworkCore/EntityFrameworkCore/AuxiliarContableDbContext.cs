@@ -96,6 +96,7 @@ public class AuxiliarContableDbContext :
     public DbSet<Contabilidad.OperacionInterpretada> OperacionesInterpretadas { get; set; }
     public DbSet<Normativa.AnalisisNormativo> AnalisisNormativos { get; set; }
     public DbSet<LeyesDelCliente.LeyDelCliente> LeyesDeClientes { get; set; }
+    public DbSet<Normativa.Dof.NotaDelDof> NotasDelDof { get; set; }
     public DbSet<LeyesDelCliente.HallazgoDeLey> HallazgosDeLeyes { get; set; }
     public DbSet<LeyesDelCliente.PreguntaSobreLeyes> PreguntasSobreLeyes { get; set; }
     public DbSet<Contabilidad.ConciliacionIntegral> ConciliacionesIntegrales { get; set; }
@@ -740,6 +741,20 @@ public class AuxiliarContableDbContext :
         });
 
         // «Mis leyes»: leyes estatales y municipales que sube el cliente, lo que el motor encontró en ellas y las preguntas.
+        builder.Entity<Normativa.Dof.NotaDelDof>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "NotasDelDof", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Edicion).IsRequired().HasMaxLength(Normativa.Dof.NotaDelDof.MaxCortoLength);
+            b.Property(x => x.Organismo).IsRequired().HasMaxLength(Normativa.Dof.NotaDelDof.MaxOrganismoLength);
+            b.Property(x => x.Titulo).IsRequired().HasMaxLength(Normativa.Dof.NotaDelDof.MaxTituloLength);
+            b.Property(x => x.Materia).IsRequired().HasMaxLength(Normativa.Dof.NotaDelDof.MaxCortoLength);
+            b.Property(x => x.Accion).IsRequired().HasMaxLength(Normativa.Dof.NotaDelDof.MaxCortoLength);
+            b.Property(x => x.Leyes).IsRequired().HasMaxLength(Normativa.Dof.NotaDelDof.MaxLeyesLength);
+            b.Property(x => x.Motivo).IsRequired().HasMaxLength(Normativa.Dof.NotaDelDof.MaxMotivoLength);
+            b.HasIndex(x => x.CodNota).IsUnique();
+            b.HasIndex(x => new { x.Fecha, x.Relevancia });
+        });
         builder.Entity<LeyesDelCliente.LeyDelCliente>(b =>
         {
             b.ToTable(AuxiliarContableConsts.DbTablePrefix + "LeyesDeClientes", AuxiliarContableConsts.DbSchema);

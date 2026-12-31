@@ -1,0 +1,57 @@
+<div class="dof">
+  <header class="dof-cabecera">
+    <h1>Mis leyes: DOF del día</h1>
+    <p class="dof-nota">Lo que publica el Diario Oficial de la Federación, revisado cada 3 horas y clasificado: qué ley de nuestra biblioteca toca,
+      si la reforma, expide algo nuevo o la quita, y qué tanto importa. Lo del núcleo fiscal (ISR, IVA, CFF, Ley de Ingresos, Miscelánea) va arriba de cada día.</p>
+    <a class="btn btn-link btn-sm" routerLink="/mis-leyes"><i class="bi bi-upload" aria-hidden="true"></i> Subir una ley municipal o estatal</a>
+  </header>
+
+  <section class="dof-tarjeta">
+    <div class="dof-barra">
+      <label class="dof-campo"><span>Desde</span><input class="ig-control" type="date" [(ngModel)]="desde" (change)="cargar()" /></label>
+      <label class="dof-campo"><span>Hasta</span><input class="ig-control" type="date" [(ngModel)]="hasta" (change)="cargar()" /></label>
+      <label class="dof-campo"><span>Mostrar</span>
+        <select class="ig-control" [(ngModel)]="minima" (ngModelChange)="cargar()">
+          <option [ngValue]="2">Solo lo importante</option>
+          <option [ngValue]="1">Lo que puede afectar</option>
+          <option [ngValue]="0">Todo lo publicado</option>
+        </select>
+      </label>
+    </div>
+    @if (datos(); as d) {
+      <app-barra-de-filtros [columnas]="columnas()" [texto]="filtros().texto" placeholder="Buscar en el título, el organismo o la ley"
+        [visibles]="visibles().length" [total]="d.notas.length" nombre="publicaciones"
+        (textoCambio)="buscar($event)" (seleccionCambio)="cambiarFiltro($event)" (limpiar)="limpiar()" />
+      <p class="dof-nota">
+        @if (d.ultimaLeida) { Último DOF leído: {{ fechaLarga(d.ultimaLeida) }}. } @else { Todavía no se ha leído el DOF; la primera lectura tarda unos minutos. }
+        @if (nucleo()) { <strong>{{ nucleo() }} del núcleo fiscal en este periodo.</strong> }
+      </p>
+    }
+  </section>
+
+  @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
+  @if (cargando()) { <p class="dof-nota"><span class="ig-girando" aria-hidden="true"></span> Leyendo el DOF…</p> }
+
+  @for (dia of dias(); track dia.fecha) {
+    <section class="dof-dia">
+      <h2>{{ fechaLarga(dia.fecha) }}</h2>
+      <ul>
+        @for (n of dia.notas; track n.codNota) {
+          <li class="dof-nota-dof" [attr.data-relevancia]="n.relevancia">
+            <div class="dof-chips">
+              <span class="dof-chip dof-rel">{{ relevancias[n.relevancia] }}</span>
+              <span class="dof-chip">{{ n.materia }}</span>
+              <span class="dof-chip">{{ acciones[n.accion] ?? n.accion }}</span>
+              @for (l of n.leyes; track l) { <span class="dof-chip dof-ley">{{ l }}</span> }
+              <span class="dof-edicion">{{ n.edicion }}</span>
+            </div>
+            <a [href]="n.liga" target="_blank" rel="noopener">{{ n.titulo }}</a>
+            <small>{{ n.organismo }} · {{ n.motivo }}</small>
+          </li>
+        }
+      </ul>
+    </section>
+  } @empty {
+    @if (datos() && !cargando()) { <p class="dof-nota">No hay publicaciones con esos filtros.</p> }
+  }
+</div>

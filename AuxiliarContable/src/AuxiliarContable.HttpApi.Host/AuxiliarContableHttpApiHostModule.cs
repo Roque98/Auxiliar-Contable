@@ -266,6 +266,13 @@ public class AuxiliarContableHttpApiHostModule : AbpModule
             cliente.Timeout = TimeSpan.FromSeconds(20);
         });
 
+        // Índice diario del DOF (API pública del SIDOF): «Mis leyes → DOF».
+        context.Services.AddHttpClient(AuxiliarContable.Normativa.SidofDiarioOficial.NombreHttpClient, cliente =>
+        {
+            cliente.Timeout = TimeSpan.FromSeconds(40);
+            cliente.DefaultRequestHeaders.UserAgent.ParseAdd("AuxiliarContable/1.0");
+        });
+
         // Verificación de CFDI del SAT (servicio público del código QR): el estatus de cada factura cada noche.
         context.Services.AddHttpClient(AuxiliarContable.HealthChecks.VerificadorDeCfdiSat.NombreHttpClient, cliente =>
         {
@@ -654,6 +661,7 @@ public class AuxiliarContableHttpApiHostModule : AbpModule
         await context.AddBackgroundWorkerAsync<MiNegocio.RevisorDeLoQueCuentaWorker>();
         await context.AddBackgroundWorkerAsync<Contabilidad.RecordatorioDeLoQueFaltaWorker>();
         await context.AddBackgroundWorkerAsync<Contabilidad.AvisosDePermisosWorker>();
+        await context.AddBackgroundWorkerAsync<Normativa.VigiaDelDofWorker>();
         await context.AddBackgroundWorkerAsync<Nomina.RecordatorioRepseWorker>();
 
         await FecharFacturasSinFechaAsync(context.ServiceProvider);
