@@ -308,6 +308,16 @@ function configureRoutes() {
       requiredPolicy: 'AuxiliarContable.Organizaciones',
     },
 
+    // Sistema: la bitácora de lo conciliado con muchos filtros (luz fiscal y contable). Solo el equipo.
+    {
+      path: '/sistema',
+      name: '::Menu:SistemaConciliado',
+      iconClass: 'bi bi-funnel',
+      order: 1.455,
+      layout: eLayoutType.application,
+      requiredPolicy: 'AuxiliarContable.Organizaciones',
+    },
+
     // Nómina: el despacho la captura y calcula; el cliente la consulta (pedido del 2-dic-2026).
     {
       path: '/nomina',

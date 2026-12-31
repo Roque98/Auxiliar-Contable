@@ -100,6 +100,13 @@ export const APP_ROUTES: Routes = [
     ],
   },
   {
+    // Sistema (Excel «Para claudio»): la bitácora de lo conciliado con luz fiscal y luz contable. Solo el equipo.
+    path: 'sistema',
+    loadComponent: () => import('./sistema/sistema.component').then(c => c.SistemaComponent),
+    canActivate: [authGuard, permissionGuard],
+    data: { requiredPolicy: 'AuxiliarContable.Organizaciones' },
+  },
+  {
     // La mesa de trabajo del despacho: el servidor la niega a quien no es del equipo (Autorizador).
     path: 'mesa',
     loadComponent: () => import('./mesa/mesa.component').then(c => c.MesaComponent),
