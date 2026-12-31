@@ -313,6 +313,7 @@ public class AuxiliarContableDbContext :
             b.ToTable(AuxiliarContableConsts.DbTablePrefix + "Documentos", AuxiliarContableConsts.DbSchema);
             b.ConfigureByConvention();
             b.Property(x => x.NombreOriginal).IsRequired().HasMaxLength(DocumentoConsts.MaxNombreLength);
+            b.Property(x => x.Clase).HasMaxLength(30);
             b.Property(x => x.TipoMime).IsRequired().HasMaxLength(DocumentoConsts.MaxTipoMimeLength);
             b.Property(x => x.Sha256).IsRequired().HasMaxLength(DocumentoConsts.HashLength);
             b.Property(x => x.Motivo).HasMaxLength(500);

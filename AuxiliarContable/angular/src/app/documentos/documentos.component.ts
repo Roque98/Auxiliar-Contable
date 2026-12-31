@@ -9,6 +9,7 @@ import { OperacionDto, OperacionesService } from '../mi-informacion/operaciones.
 import { PatasComponent } from '../mi-informacion/patas.component';
 import { ActualizacionDelSatDto, ActualizacionSatService } from './actualizacion-sat.service';
 import { diaDe } from './dia';
+import { ClasificarControlComponent } from '../control/clasificar-control.component';
 import { ArchivoDeBancoDto, RevisionBancoService, tituloDeClase } from '../bancos/revision-banco.service';
 import {
   DocumentoDeBovedaDto,
@@ -48,7 +49,7 @@ const POR_PAGINA = 20;
 @Component({
   selector: 'app-documentos',
   standalone: true,
-  imports: [FormsModule, RouterLink, PatasComponent, DatePipe],
+  imports: [FormsModule, RouterLink, PatasComponent, DatePipe, ClasificarControlComponent],
   templateUrl: './documentos.component.html',
   styleUrls: ['./documentos.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

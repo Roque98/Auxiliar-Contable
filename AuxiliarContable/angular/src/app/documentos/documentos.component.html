@@ -173,7 +173,11 @@
           <p class="dc-nota">Para cada una dinos su factura, cómo se pagó y su ticket o nota. Lo que no tengas, dilo; lo que no sepas ahorita, déjalo: queda en gris en «Todo».</p>
           @for (o of porAmarrar(); track o.id) {
             <div class="dc-operacion">
-              <app-patas [organizacionId]="c.id" [operacion]="o" (cambio)="amarrada(o, $event)" />
+              @if (zona === 'control' && o.controlInterno.documentoId) {
+                <app-clasificar-control [organizacionId]="c.id" [operacion]="o" (cambio)="amarrada(o, $event)" />
+              } @else {
+                <app-patas [organizacionId]="c.id" [operacion]="o" (cambio)="amarrada(o, $event)" />
+              }
             </div>
           }
           <a class="dc-nota" routerLink="/mi-informacion/todo" [queryParams]="{ cliente: c.id }">Ver todas las operaciones del mes</a>

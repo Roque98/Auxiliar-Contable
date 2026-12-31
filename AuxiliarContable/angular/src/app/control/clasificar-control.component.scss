@@ -1,0 +1,34 @@
+.cc { display: flex; flex-direction: column; gap: var(--ig-esp-2); }
+.cc-archivo { margin: 0; font-size: var(--ig-texto-sm); color: var(--ig-texto-secundario); word-break: break-word; }
+.cc-pregunta { margin: 0; font-weight: var(--ig-peso-medio); small { font-weight: var(--ig-peso-normal); color: var(--ig-texto-secundario); } }
+.cc-aviso { margin: 0; font-size: var(--ig-texto-sm); padding: var(--ig-esp-2) var(--ig-esp-3); border-radius: var(--ig-radio); background: var(--ig-acento-suave); color: var(--ig-acento-texto); }
+.cc-botones { display: flex; gap: var(--ig-esp-2); flex-wrap: wrap; }
+.cc-opciones { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--ig-esp-2); }
+.cc-opciones-largas { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.cc-opcion {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; cursor: pointer;
+  padding: var(--ig-esp-2) var(--ig-esp-3); background: var(--ig-blanco); border-radius: var(--ig-radio-md);
+  border: var(--ig-borde);
+  font-size: var(--ig-texto-sm);
+  transition: border-color var(--ig-rapido), box-shadow var(--ig-rapido);
+  small { color: var(--ig-texto-secundario); font-size: var(--ig-texto-xs); }
+  &:hover:not(:disabled) { border-color: var(--ig-acento); box-shadow: var(--ig-sombra-sutil); }
+  &:focus-visible { outline: none; box-shadow: var(--ig-anillo-foco); }
+}
+.cc-datos {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--ig-esp-2) var(--ig-esp-3); margin: 0;
+  dt { font-size: var(--ig-texto-xs); color: var(--ig-texto-secundario); font-weight: var(--ig-peso-normal); }
+  dd { margin: 0; font-weight: var(--ig-peso-medio); }
+}
+.cc-form {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: var(--ig-esp-2) var(--ig-esp-3); align-items: end;
+  label { display: flex; flex-direction: column; gap: .2rem; font-size: var(--ig-texto-sm); }
+  label span { color: var(--ig-texto-secundario); font-size: var(--ig-texto-xs); }
+}
+.cc-ancho { grid-column: 1 / -1; }
+.cc-seguro {
+  padding: var(--ig-esp-2) var(--ig-esp-3); border-radius: var(--ig-radio-md); background: var(--ig-alerta-suave); color: var(--ig-alerta-texto);
+  ul { margin: var(--ig-esp-1) 0; padding-left: 1.2rem; font-size: var(--ig-texto-sm); }
+}
+.cc-volver { align-self: flex-start; padding: 0; }
+.cc-ok { color: var(--ig-exito); }

@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;
@@ -42,6 +43,25 @@ public class Documento : FullAuditedAggregateRoot<Guid>
 
     /// <summary>Lo que Claude leyó del documento (JSON de <c>AnalisisDeDocumento</c>): null = aún no se analiza.</summary>
     public string? Analisis { get; protected set; }
+
+    /// <summary>
+    /// Qué es un documento de control interno según el cliente (Excel «Para claudio»): ticket, ticket digital, nota de
+    /// venta o de compra, reporte, contrato, vale, recibo u otro. Null = todavía no lo confirma.
+    /// </summary>
+    public string? Clase { get; protected set; }
+
+    public static readonly string[] ClasesDeControl =
+        ["ticket", "ticket_digital", "nota_de_venta", "nota_de_compra", "reporte", "contrato", "vale", "recibo", "otro"];
+
+    public void Clasificar(string clase)
+    {
+        if (!ClasesDeControl.Contains(clase))
+        {
+            throw new UserFriendlyException("Esa clase de documento no existe.");
+        }
+
+        Clase = clase;
+    }
 
     public DateTime? AnalizadoUtc { get; protected set; }
 

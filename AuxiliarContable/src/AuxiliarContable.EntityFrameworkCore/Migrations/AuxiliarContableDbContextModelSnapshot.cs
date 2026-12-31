@@ -1685,6 +1685,10 @@ namespace AuxiliarContable.Migrations
                     b.Property<DateTime?>("AnalizadoUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Clase")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .IsRequired()

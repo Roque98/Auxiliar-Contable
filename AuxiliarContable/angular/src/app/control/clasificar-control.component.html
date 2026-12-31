@@ -1,0 +1,93 @@
+@if (o(); as op) {
+  <div class="cc">
+    @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
+    <p class="cc-archivo"><i class="bi bi-clipboard-check" aria-hidden="true"></i> {{ info()?.nombre ?? op.controlInterno.nombreDelDocumento ?? op.descripcion }}</p>
+
+    @switch (paso()) {
+      @case ('clase') {
+        @if (info(); as i) {
+          <p class="cc-pregunta">Esto parece un{{ i.claseDetectada === 'nota_de_venta' || i.claseDetectada === 'nota_de_compra' ? 'a' : '' }} <strong>{{ titulo(i.claseDetectada).toLowerCase() }}</strong>. ¿Es correcto?</p>
+          <div class="cc-botones">
+            <button type="button" class="btn btn-primary btn-sm" (click)="confirmarClase(i.claseDetectada)" [disabled]="ocupado()">Sí, es correcto</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="paso.set('elegir')">No, es otra cosa</button>
+          </div>
+        }
+      }
+      @case ('elegir') {
+        <p class="cc-pregunta">¿Qué es?</p>
+        <div class="cc-opciones">
+          @for (c of opcionesDeClase; track c.clave) {
+            <button type="button" class="cc-opcion" (click)="confirmarClase(c.clave)" [disabled]="ocupado()"><i [class]="'bi ' + c.icono" aria-hidden="true"></i> {{ c.titulo }}</button>
+          }
+        </div>
+      }
+      @case ('datos') {
+        @if (info()?.clase === 'contrato') {
+          <p class="cc-aviso"><i class="bi bi-info-circle" aria-hidden="true"></i> Si es un contrato nuevo, agrégalo también a
+            <a routerLink="/mi-negocio" [queryParams]="{ cliente: organizacionId(), vista: 'contratos' }">Mi negocio › Contratos y políticas</a>.</p>
+        }
+        <p class="cc-pregunta">Esta es la información que leí@if (info()?.loQueLei; as l) { <small> — {{ l }}</small> }</p>
+        @if (!corrigiendo()) {
+          <dl class="cc-datos">
+            <div><dt>Qué fue</dt><dd>{{ op.descripcion }}</dd></div>
+            <div><dt>Fecha</dt><dd>{{ op.fecha.substring(0, 10) }}</dd></div>
+            <div><dt>Importe</dt><dd>{{ op.importe != null ? (op.importe | currency: 'MXN' : 'symbol-narrow') : 'sin leer' }}</dd></div>
+            <div><dt>Con quién</dt><dd>{{ op.contraparte || 'sin leer' }}</dd></div>
+            <div><dt>Es</dt><dd>{{ op.sentido === Sentido.Entrada ? 'Venta o cobro' : 'Compra o gasto' }}</dd></div>
+          </dl>
+          <div class="cc-botones">
+            <button type="button" class="btn btn-primary btn-sm" (click)="paso.set('relacion')">Sí, está correcta</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="corregir()"><i class="bi bi-pencil" aria-hidden="true"></i> Corregir</button>
+          </div>
+        } @else {
+          <form class="cc-form" (ngSubmit)="pedirConfirmacion()">
+            <label class="cc-ancho"><span>Qué fue</span><input class="ig-control" name="d" maxlength="256" [(ngModel)]="borrador.descripcion" required /></label>
+            <label><span>Fecha</span><input class="ig-control" type="date" name="f" [(ngModel)]="borrador.fecha" required /></label>
+            <label><span>Importe</span><input class="ig-control" type="number" min="0" step="0.01" name="i" [(ngModel)]="borrador.importe" /></label>
+            <label><span>Con quién</span><input class="ig-control" name="c" maxlength="256" [(ngModel)]="borrador.contraparte" /></label>
+            <label><span>Es</span>
+              <select class="ig-control" name="s" [(ngModel)]="borrador.sentido">
+                <option [ngValue]="Sentido.Salida">Compra o gasto</option>
+                <option [ngValue]="Sentido.Entrada">Venta o cobro</option>
+              </select>
+            </label>
+            @if (cambiosPorConfirmar(); as cs) {
+              <div class="cc-seguro cc-ancho" role="alertdialog">
+                <strong><i class="bi bi-question-circle-fill" aria-hidden="true"></i> ¿Está seguro?</strong>
+                <ul>@for (x of cs; track x) { <li>{{ x }}</li> }</ul>
+                <div class="cc-botones">
+                  <button type="button" class="btn btn-primary btn-sm" (click)="siEstoySeguro()" [disabled]="ocupado()">Sí, estoy seguro</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cambiosPorConfirmar.set(null)">No</button>
+                </div>
+              </div>
+            } @else {
+              <div class="cc-botones cc-ancho">
+                <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="corrigiendo.set(false)">Cancelar</button>
+              </div>
+            }
+          </form>
+        }
+      }
+      @case ('relacion') {
+        <p class="cc-pregunta">¿Con qué tiene que ver?</p>
+        <div class="cc-opciones cc-opciones-largas">
+          @for (r of relaciones; track r.clave) {
+            <button type="button" class="cc-opcion" (click)="elegirRelacion(r.clave)" [disabled]="ocupado()">
+              <strong>{{ r.titulo }}</strong><small>{{ r.ayuda }}</small>
+            </button>
+          }
+        </div>
+        <button type="button" class="btn btn-link btn-sm cc-volver" (click)="paso.set('datos')">Regresar</button>
+      }
+      @case ('falta') {
+        @if (faltan().length) {
+          <p class="cc-pregunta">¿Ya subiste o relacionaste lo demás? Súbelo ahora o dime por qué todavía no.</p>
+        } @else {
+          <p class="cc-pregunta"><i class="bi bi-check-circle-fill cc-ok" aria-hidden="true"></i> Listo: no le falta nada.</p>
+        }
+        <app-patas [organizacionId]="organizacionId()" [operacion]="op" (cambio)="amarrada($event)" />
+      }
+    }
+  </div>
+}
