@@ -26,6 +26,8 @@ export class PersonalComponent implements OnChanges {
   private readonly api = inject(PersonalService);
 
   readonly organizacionId = input.required<string>();
+  /** Viene de «Entes»: se busca ese RFC. */
+  readonly rfc = input<string | null>(null);
 
   readonly situaciones = SITUACIONES;
   readonly tiposDeContrato = TIPOS_DE_CONTRATO_LABORAL;
@@ -43,6 +45,7 @@ export class PersonalComponent implements OnChanges {
   readonly hayFiltros = computed(() => this.texto().trim().length > 0 || Object.values(this.marcados()).some(v => v.length > 0));
 
   ngOnChanges(): void {
+    this.texto.set(this.rfc() ?? '');
     this.cargar();
   }
 

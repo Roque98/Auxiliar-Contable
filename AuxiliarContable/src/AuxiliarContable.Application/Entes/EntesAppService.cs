@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using AuxiliarContable.Autorizacion;
 using AuxiliarContable.Documentos;
 using AuxiliarContable.MiNegocio;
+using AuxiliarContable.Nomina;
+using AuxiliarContable.Personal;
 using AuxiliarContable.Organizaciones;
 using AuxiliarContable.PerfilesFiscales;
 using AuxiliarContable.Proveedores;
@@ -25,11 +27,15 @@ public class EntesAppService : AuxiliarContableAppService, IEntesAppService
     private readonly IAsyncQueryableExecuter _ejecutor;
     private readonly IMiNegocioAppService _miNegocio;
     private readonly IPerfilFiscalAppService _perfiles;
+    private readonly IRepository<Trabajador, Guid> _trabajadores;
+    private readonly IRepository<Contrato, Guid> _contratos;
 
     public EntesAppService(Autorizador autorizador, IRepository<Ente, Guid> entes, IRepository<RenglonDeCfdi, Guid> renglones,
         IRepository<Documento, Guid> documentos, IAsyncQueryableExecuter ejecutor, IMiNegocioAppService miNegocio,
-        IPerfilFiscalAppService perfiles)
+        IPerfilFiscalAppService perfiles, IRepository<Trabajador, Guid> trabajadores, IRepository<Contrato, Guid> contratos)
     {
+        _trabajadores = trabajadores;
+        _contratos = contratos;
         _autorizador = autorizador;
         _entes = entes;
         _renglones = renglones;
@@ -71,6 +77,20 @@ public class EntesAppService : AuxiliarContableAppService, IEntesAppService
             Entes = ArmadoDeEntes.Armar(proveedores.Proveedores, clientes.Clientes, renglones, guardados),
             NuevosDeFacturas = nuevos.Count,
         };
+
+        // Liga a Personal y a Contratos (Excel: «afecta a contratos» y a personal desde el ente)
+        var personal = (await _trabajadores.GetListAsync(t => t.OrganizacionId == organizacionId && t.Rfc != null))
+            .Select(t => t.Rfc!.Trim().ToUpperInvariant()).ToHashSet();
+        var contratos = (await _contratos.GetListAsync(c => c.OrganizacionId == organizacionId && c.Rfc != null))
+            .GroupBy(c => c.Rfc!.ToUpperInvariant()).ToDictionary(g => g.Key, g => g.Count());
+        foreach (var e in dto.Entes)
+        {
+            e.Contratos = contratos.GetValueOrDefault(e.Rfc.ToUpperInvariant());
+            if (personal.Contains(e.Rfc.ToUpperInvariant()))
+            {
+                e.Papeles.Add("personal");
+            }
+        }
         if (!dto.HayContabilidad && dto.Entes.Count > 0)
         {
             dto.Avisos.Add("Todavía no hay pólizas: lo comprado y vendido sale de las facturas, y el reparto por cuenta aparece cuando se haga la contabilidad.");

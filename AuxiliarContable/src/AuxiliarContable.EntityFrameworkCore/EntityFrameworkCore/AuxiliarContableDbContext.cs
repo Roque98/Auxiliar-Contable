@@ -76,6 +76,7 @@ public class AuxiliarContableDbContext :
     public DbSet<global::AuxiliarContable.Entes.Ente> Entes { get; set; }
     public DbSet<global::AuxiliarContable.Personal.Candidato> CandidatosDePersonal { get; set; }
     public DbSet<global::AuxiliarContable.Personal.Contrato> ContratosDelNegocio { get; set; }
+    public DbSet<global::AuxiliarContable.Establecimientos.Establecimiento> Establecimientos { get; set; }
 
     public DbSet<Contabilidad.PartidaPendiente> PartidasPendientes { get; set; }
 
@@ -461,6 +462,21 @@ public class AuxiliarContableDbContext :
             b.Property(x => x.Monto).HasPrecision(18, 2);
             b.Property(x => x.Notas).HasMaxLength(2000);
             b.HasIndex(x => new { x.OrganizacionId, x.Rfc });
+        });
+
+        // AppEstablecimientos: matriz, sucursales, bodegas y oficinas del negocio.
+        builder.Entity<global::AuxiliarContable.Establecimientos.Establecimiento>(b =>
+        {
+            b.ToTable(AuxiliarContableConsts.DbTablePrefix + "Establecimientos", AuxiliarContableConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Nombre).IsRequired().HasMaxLength(150);
+            b.Property(x => x.Tipo).IsRequired().HasMaxLength(20);
+            b.Property(x => x.Domicilio).HasMaxLength(500);
+            b.Property(x => x.CodigoPostal).HasMaxLength(5);
+            b.Property(x => x.Municipio).HasMaxLength(100);
+            b.Property(x => x.Estado).HasMaxLength(60);
+            b.Property(x => x.Notas).HasMaxLength(1000);
+            b.HasIndex(x => x.OrganizacionId);
         });
 
         // AppExpedientesDePermisos: licencias y permisos del negocio con sus fechas y quién los capturó o confirmó (JSON).

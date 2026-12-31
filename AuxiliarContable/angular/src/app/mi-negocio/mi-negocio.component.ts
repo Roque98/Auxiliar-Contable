@@ -14,6 +14,7 @@ import { LoQueCuentaComponent } from '../lo-que-cuenta/lo-que-cuenta.component';
 import { EntesComponent } from '../entes/entes.component';
 import { ContratosComponent } from '../personal/contratos.component';
 import { PersonalComponent } from '../personal/personal.component';
+import { EstablecimientosComponent } from '../establecimientos/establecimientos.component';
 import { TEMAS_DE_PESTANA } from '../lo-que-cuenta/temas';
 import { ArrendadorDeclaradoDto, ArrendamientosDto, BalanceGeneralDto, DeclaracionDeRentasDto, BancosDelNegocioDto, MapaDeRiesgosDto, PermisosDelNegocioDto, RegistroDePermisoDto, GuardarRegistroDePermisoDto, CambiosEnElCapitalDto, EstadoDeActividadesDto, EstadoDeResultadosDto, FlujosDeEfectivoDto, NotaDto, NotasDto, PendienteDeNotaDto, RenglonDeResultadosDto, ClientesDto, FichaDeClienteDto, FichaDeProveedorDto, InventariosDto, MiNegocioService, PreciosDto, ProveedoresDto, TipoDeEntidadDto, NormaDelBalanceDto, SeccionDelBalanceDto } from './mi-negocio.service';
 
@@ -39,7 +40,7 @@ type Nivel =
 @Component({
   selector: 'app-mi-negocio',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, AcercaDelNegocioComponent, LoQueCuentaComponent, EntesComponent, PersonalComponent, ContratosComponent],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet, AcercaDelNegocioComponent, LoQueCuentaComponent, EntesComponent, PersonalComponent, ContratosComponent, EstablecimientosComponent],
   templateUrl: './mi-negocio.component.html',
   styleUrls: ['./mi-negocio.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -286,11 +287,16 @@ export class MiNegocioComponent implements OnInit {
     this.cargar();
   }
 
-  /** De «Entes» a «Contratos» con el RFC ya filtrado; null al entrar por la pestaña. */
+  /** De «Entes» a «Contratos» o «Personal» con el RFC ya filtrado; null al entrar por la pestaña. */
   readonly rfcDeContratos = signal<string | null>(null);
 
   verContratosDe(rfc: string): void {
     this.cambiarPestana('contratos');
+    this.rfcDeContratos.set(rfc);
+  }
+
+  verPersonalDe(rfc: string): void {
+    this.cambiarPestana('personal');
     this.rfcDeContratos.set(rfc);
   }
 
@@ -315,7 +321,7 @@ export class MiNegocioComponent implements OnInit {
       this.error.set(mensajeDeError(e, 'No se pudo cargar la información.'));
       listo();
     };
-    if (this.pestana() === 'platica' || this.pestana() === 'entes' || this.pestana() === 'personal' || this.pestana() === 'contratos') {
+    if (this.pestana() === 'platica' || this.pestana() === 'entes' || this.pestana() === 'personal' || this.pestana() === 'contratos' || this.pestana() === 'establecimientos') {
       listo();
     } else if (this.pestana() === 'balance') {
       this.api.balance(id, this.anio, this.mes).subscribe({ next: b => { this.balance.set(b); listo(); }, error: fallo });

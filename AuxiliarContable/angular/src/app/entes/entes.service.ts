@@ -34,6 +34,7 @@ export interface EnteDto {
   situacion69B?: string | null;
   nivel69B?: string | null;
   gobierno?: string | null;
+  contratos: number;
 }
 
 export interface EntesDto {
