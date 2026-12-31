@@ -1,0 +1,188 @@
+<div class="cf">
+  <header class="cf-cabecera">
+    <div>
+      <h1>Contabilidad</h1>
+      <p class="cf-nota">La contabilidad ya estructurada, como en un sistema contable: catálogo de cuentas, pólizas de ingresos, egresos y diario,
+        balanza, estados financieros y auxiliares. Abajo cambias de año y de mes.</p>
+    </div>
+    <div class="cf-acciones">
+      @if (clientes(); as lista) {
+        @if (lista.length > 1) {
+          <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)" aria-label="Cliente">
+            <option [ngValue]="null" disabled>Elige un cliente…</option>
+            @for (c of lista; track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+          </select>
+        }
+      }
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="imprimir()"><i class="bi bi-printer" aria-hidden="true"></i> Imprimir</button>
+    </div>
+  </header>
+
+  <nav class="cf-pestanas" role="tablist" aria-label="Libros">
+    @for (p of pestanas; track p.clave) {
+      <button type="button" role="tab" [attr.aria-selected]="pestana() === p.clave" [class.cf-activa]="pestana() === p.clave" (click)="ver(p.clave)">
+        <i class="bi" [class]="'bi ' + p.icono" aria-hidden="true"></i> {{ p.titulo }}</button>
+    }
+  </nav>
+
+  @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
+  @if (aviso(); as a) { <div class="ig-alerta ig-alerta-exito" role="status">{{ a }}</div> }
+  @if (cargando()) { <p class="cf-nota"><span class="ig-girando" aria-hidden="true"></span> Leyendo…</p> }
+
+  @if (!clienteId()) {
+    <p class="cf-nota">Elige un cliente.</p>
+  } @else {
+    @switch (pestana()) {
+      @case ('catalogo') {
+        <section class="cf-hoja">
+          <div class="cf-titulo-hoja">
+            <h2>Catálogo de cuentas</h2>
+            <label class="btn btn-primary btn-sm" [class.disabled]="subiendo()">
+              <i class="bi bi-upload" aria-hidden="true"></i> {{ catalogo()?.archivo ? 'Reemplazar catálogo' : 'Subir catálogo (XML del SAT)' }}
+              <input type="file" accept=".xml,text/xml" hidden (change)="subirCatalogo($event)" />
+            </label>
+          </div>
+          @if (catalogo(); as c) {
+            @for (a of c.avisos; track a) { <p class="cf-nota">{{ a }}</p> }
+            @if (c.archivo) { <p class="cf-nota">En uso: {{ c.archivo }} · {{ c.cuentas.length }} cuentas.</p> }
+            @if (cuentas().length) {
+              <table class="cf-tabla">
+                <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Código agrupador</th><th scope="col">Nivel</th><th scope="col">Naturaleza</th></tr></thead>
+                <tbody>
+                  @for (k of cuentas(); track k.numCta) {
+                    <tr [class.cf-mayor]="k.nivel === 1">
+                      <td [style.padding-left.rem]="0.5 + (k.nivel - 1) * 1.25">{{ k.numCta }}</td>
+                      <td>{{ k.descripcion }}</td><td>{{ k.codAgrup }}</td><td>{{ k.nivel }}</td>
+                      <td>{{ k.naturaleza === 'A' ? 'Acreedora' : 'Deudora' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          }
+        </section>
+      }
+
+      @case ('polizas') {
+        <section class="cf-hoja">
+          <div class="cf-titulo-hoja">
+            <h2>Pólizas de {{ meses[mes() - 1] }} {{ anio() }}</h2>
+            <div class="cf-filtro-tipo" role="radiogroup" aria-label="Tipo de póliza">
+              @for (t of ['todas', 'Ingresos', 'Egresos', 'Diario']; track t) {
+                <button type="button" role="radio" [attr.aria-checked]="tipoPoliza() === t" [class.cf-activa]="tipoPoliza() === t" (click)="tipoPoliza.set(t)">
+                  {{ t === 'todas' ? 'Todas' : t }}@if (t !== 'todas') { ({{ cuentaPorTipo()[t] ?? 0 }}) }</button>
+              }
+            </div>
+          </div>
+          @if (pol(); as d) {
+            @if (d.mesesSinPolizas.length) { <p class="cf-nota">Este mes todavía no tiene pólizas generadas. Se generan en la <a routerLink="/mesa" [queryParams]="{ cliente: clienteId() }">mesa de trabajo</a>.</p> }
+            @for (p of polizasVisibles(); track p.clave) {
+              <article class="cf-poliza">
+                <header>
+                  <strong>{{ p.tipo }} {{ p.numero }}</strong><span>{{ p.fecha }}</span><span class="cf-concepto">{{ p.concepto }}</span>
+                  @if (p.uuid) { <small>UUID {{ p.uuid }}</small> }
+                </header>
+                <table class="cf-tabla">
+                  <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Concepto</th><th scope="col" class="cf-num">Cargo</th><th scope="col" class="cf-num">Abono</th></tr></thead>
+                  <tbody>
+                    @for (m of p.movimientos; track $index) {
+                      <tr><td>{{ m.cuenta }}</td><td>{{ m.nombre }}</td><td>{{ m.texto || m.concepto }}</td>
+                        <td class="cf-num">{{ m.debe ? (m.debe | number: '1.2-2') : '' }}</td><td class="cf-num">{{ m.haber ? (m.haber | number: '1.2-2') : '' }}</td></tr>
+                    }
+                  </tbody>
+                  <tfoot><tr [class.cf-descuadre]="!p.cuadra"><td colspan="3">{{ p.cuadra ? 'Sumas iguales' : 'No cuadra' }}</td>
+                    <td class="cf-num">{{ p.cargos | number: '1.2-2' }}</td><td class="cf-num">{{ p.abonos | number: '1.2-2' }}</td></tr></tfoot>
+                </table>
+              </article>
+            } @empty {
+              @if (!d.mesesSinPolizas.length) { <p class="cf-nota">No hay pólizas de ese tipo en el mes.</p> }
+            }
+          }
+        </section>
+      }
+
+      @case ('balanza') {
+        @if (electronica(); as e) {
+          <section class="cf-hoja">
+            <h2>Balanza de comprobación · {{ meses[mes() - 1] }} {{ anio() }}</h2>
+            @for (a of e.resultado.avisos; track a) { <p class="cf-nota">{{ a }}</p> }
+            <table class="cf-tabla">
+              <thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col" class="cf-num">Saldo inicial</th><th scope="col" class="cf-num">Cargos</th><th scope="col" class="cf-num">Abonos</th><th scope="col" class="cf-num">Saldo final</th></tr></thead>
+              <tbody>
+                @for (b of balanza(); track b.cuenta) {
+                  <tr class="cf-fila" [class.cf-mayor]="b.nivel === 1" tabindex="0" (click)="verAuxiliar(b)" (keydown.enter)="verAuxiliar(b)">
+                    <td [style.padding-left.rem]="0.5 + (b.nivel - 1) * 1.25">{{ b.cuenta }}</td><td>{{ b.nombre }}</td>
+                    <td class="cf-num">{{ b.saldoInicial | number: '1.2-2' }}</td><td class="cf-num">{{ b.debe | number: '1.2-2' }}</td>
+                    <td class="cf-num">{{ b.haber | number: '1.2-2' }}</td><td class="cf-num">{{ b.saldoFinal | number: '1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot><tr><td colspan="2">Sumas (cuentas de mayor)</td><td class="cf-num">{{ sumasBalanza().inicial | number: '1.2-2' }}</td>
+                <td class="cf-num">{{ sumasBalanza().debe | number: '1.2-2' }}</td><td class="cf-num">{{ sumasBalanza().haber | number: '1.2-2' }}</td>
+                <td class="cf-num">{{ sumasBalanza().final | number: '1.2-2' }}</td></tr></tfoot>
+            </table>
+            <p class="cf-nota">Da clic en una cuenta para ver su auxiliar.</p>
+          </section>
+        }
+      }
+
+      @case ('estados') {
+        @if (electronica(); as e) {
+          @if (e.resultado.estados; as ef) {
+            <section class="cf-hoja">
+              <h2>Estados financieros del {{ ef.desde }} al {{ ef.hasta }}@if (ef.preliminar) { <small>(preliminares)</small> }</h2>
+              <app-renglones titulo="Estado de situación financiera" [renglones]="situacion()" />
+              <app-renglones titulo="Estado de resultados" [renglones]="resultado()" />
+              @for (a of ef.advertencias; track a) { <p class="cf-nota">{{ a }}</p> }
+            </section>
+          } @else {
+            <p class="cf-nota">El motor no pudo armar los estados de este mes. @for (a of e.resultado.avisos; track a) { {{ a }} }</p>
+          }
+        }
+      }
+
+      @case ('auxiliares') {
+        @if (electronica()) {
+          <section class="cf-hoja">
+            <div class="cf-titulo-hoja">
+              <h2>Auxiliar de cuenta</h2>
+              <select class="ig-control" [ngModel]="cuentaAuxiliar()" (ngModelChange)="cuentaAuxiliar.set($event)" aria-label="Cuenta">
+                <option [ngValue]="null" disabled>Elige una cuenta…</option>
+                @for (b of balanza(); track b.cuenta) { <option [ngValue]="b.cuenta">{{ b.cuenta }} {{ b.nombre }}</option> }
+              </select>
+            </div>
+            @if (auxiliar(); as a) {
+              <table class="cf-tabla">
+                <thead><tr><th scope="col">Fecha</th><th scope="col">Póliza</th><th scope="col">Concepto</th><th scope="col" class="cf-num">Cargo</th><th scope="col" class="cf-num">Abono</th><th scope="col" class="cf-num">Saldo</th></tr></thead>
+                <tbody>
+                  @for (m of a.renglones; track $index) {
+                    <tr><td>{{ m.fecha }}</td><td>{{ m.tipo }} {{ m.poliza }}</td><td>{{ m.texto || m.concepto }}</td>
+                      <td class="cf-num">{{ m.debe ? (m.debe | number: '1.2-2') : '' }}</td><td class="cf-num">{{ m.haber ? (m.haber | number: '1.2-2') : '' }}</td>
+                      <td class="cf-num">{{ m.saldo | number: '1.2-2' }}</td></tr>
+                  } @empty { <tr><td colspan="6" class="cf-nota">Sin movimientos en el mes.</td></tr> }
+                </tbody>
+                <tfoot><tr [class.cf-descuadre]="!a.cuadra"><td colspan="3">{{ a.cuadra ? 'Cuadra con la balanza' : 'No cuadra con la balanza' }}</td>
+                  <td class="cf-num">{{ a.cargos | number: '1.2-2' }}</td><td class="cf-num">{{ a.abonos | number: '1.2-2' }}</td><td class="cf-num">{{ a.saldoFinal | number: '1.2-2' }}</td></tr></tfoot>
+              </table>
+            }
+          </section>
+        }
+      }
+    }
+  }
+
+  <footer class="cf-periodos" aria-label="Periodo">
+    <div class="cf-anios" role="tablist" aria-label="Año">
+      @for (a of anios(); track a) {
+        <button type="button" role="tab" [attr.aria-selected]="anio() === a" [class.cf-activa]="anio() === a" (click)="elegirAnio(a)">{{ a }}</button>
+      }
+    </div>
+    <div class="cf-meses" role="tablist" aria-label="Mes">
+      @for (m of meses; track $index) {
+        <button type="button" role="tab" [attr.aria-selected]="mes() === $index + 1" [class.cf-activa]="mes() === $index + 1"
+          [disabled]="!disponible($index + 1)" (click)="periodo(anio(), $index + 1)">{{ m }}</button>
+      }
+    </div>
+    @if (inicio(); as i) { <small>Inicio de operaciones: {{ i }}</small> }
+  </footer>
+</div>

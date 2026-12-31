@@ -328,6 +328,14 @@ function configureRoutes() {
       layout: eLayoutType.application,
       requiredPolicy: 'AuxiliarContable.Organizaciones',
     },
+    {
+      path: '/contabilidad',
+      name: '::Menu:LibrosContables',
+      iconClass: 'bi bi-journal-bookmark',
+      order: 1.457,
+      layout: eLayoutType.application,
+      requiredPolicy: 'AuxiliarContable.Organizaciones',
+    },
 
     // Nómina: el despacho la captura y calcula; el cliente la consulta (pedido del 2-dic-2026).
     {
