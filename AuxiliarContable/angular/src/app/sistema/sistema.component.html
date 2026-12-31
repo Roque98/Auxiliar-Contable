@@ -39,12 +39,101 @@
   @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
 
   @if (luz() === 'contable') {
-    <section class="si-tarjeta">
-      <h2><i class="bi bi-journal-text" aria-hidden="true"></i> Luz contable</h2>
-      <p class="si-nota">Recorre el catálogo de cuentas cada vez más a fondo: rubro, cuenta, terceros, movimientos y la póliza con su soporte (factura, banco y control interno).</p>
-      <a class="btn btn-primary" routerLink="/concentrado" [queryParams]="{ cliente: clienteId(), anio: anio, mes: mes || null }">
-        <i class="bi bi-diagram-3" aria-hidden="true"></i> Abrir las cuentas contables</a>
-    </section>
+    @if (contable(); as c) {
+      <section class="si-tarjeta">
+        <div class="si-fechas">
+          <label class="si-campo"><span>Desde</span><input class="ig-control" type="date" [ngModel]="filtrosC().desde" (ngModelChange)="fechaC('desde', $event)" /></label>
+          <label class="si-campo"><span>Hasta</span><input class="ig-control" type="date" [ngModel]="filtrosC().hasta" (ngModelChange)="fechaC('hasta', $event)" /></label>
+          <button type="button" class="btn btn-outline-secondary btn-sm si-exportar" (click)="exportarC()" [disabled]="!visiblesC().length">
+            <i class="bi bi-download" aria-hidden="true"></i> Descargar lo filtrado</button>
+        </div>
+        <app-barra-de-filtros [columnas]="columnasC()" [texto]="filtrosC().texto" placeholder="Buscar por cuenta, nombre, concepto, RFC o UUID"
+          [visibles]="visiblesC().length" [total]="c.renglones.length" nombre="movimientos"
+          (textoCambio)="buscarC($event)" (seleccionCambio)="cambiarFiltroC($event)" (limpiar)="limpiarC()" />
+        @if (mesesSinPolizas()) { <p class="si-nota"><i class="bi bi-info-circle" aria-hidden="true"></i> Sin pólizas generadas todavía: {{ mesesSinPolizas() }}. Se generan en la mesa de trabajo.</p> }
+        <a class="btn btn-link btn-sm" routerLink="/concentrado" [queryParams]="{ cliente: clienteId(), anio: anio, mes: mes || null }">
+          <i class="bi bi-diagram-3" aria-hidden="true"></i> Ver por rubros en el concentrado</a>
+      </section>
+
+      @if (visiblesC().length) {
+        <section class="si-totales" aria-label="Totales de lo filtrado">
+          <div><span>Pólizas</span><strong>{{ sumaC().polizas | number }}</strong></div>
+          <div><span>Movimientos</span><strong>{{ sumaC().movimientos | number }}</strong></div>
+          <div><span>Debe</span><strong>{{ sumaC().debe | currency: 'MXN' : 'symbol-narrow' }}</strong></div>
+          <div><span>Haber</span><strong>{{ sumaC().haber | currency: 'MXN' : 'symbol-narrow' }}</strong></div>
+          <div><span>Debe − haber</span><strong>{{ sumaC().debe - sumaC().haber | currency: 'MXN' : 'symbol-narrow' }}</strong></div>
+        </section>
+
+        <section class="si-tarjeta">
+          <h2><i class="bi bi-list-columns" aria-hidden="true"></i> Por cuenta</h2>
+          <p class="si-nota">Da clic en una cuenta para ver solo sus movimientos.</p>
+          <div class="si-tabla-caja">
+            <table class="si-tabla">
+              <thead><tr><th scope="col">Cuenta</th><th scope="col" class="si-num">Movimientos</th><th scope="col" class="si-num">Debe</th><th scope="col" class="si-num">Haber</th><th scope="col" class="si-num">Saldo</th></tr></thead>
+              <tbody>
+                @for (s of cuentasC(); track s.cuenta) {
+                  <tr class="si-fila" tabindex="0" (click)="aFondo(s.cuenta)" (keydown.enter)="aFondo(s.cuenta)">
+                    <td><strong>{{ s.cuenta }}</strong> {{ s.nombre }}</td>
+                    <td class="si-num">{{ s.movimientos | number }}</td>
+                    <td class="si-num">{{ s.debe | number: '1.2-2' }}</td>
+                    <td class="si-num">{{ s.haber | number: '1.2-2' }}</td>
+                    <td class="si-num">{{ s.saldo | number: '1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      <div class="si-tabla-caja">
+        <table class="si-tabla">
+          <thead>
+            <tr><th scope="col">Póliza</th><th scope="col">Fecha</th><th scope="col">Cuenta</th><th scope="col">Concepto</th><th scope="col" class="si-num">Debe</th><th scope="col" class="si-num">Haber</th></tr>
+          </thead>
+          <tbody>
+            @for (r of visiblesC(); track $index; let i = $index) {
+              <tr class="si-fila" [class.si-fila-abierta]="polizaAbierta() === clavePoliza(r)" (click)="alternarPoliza(r)" tabindex="0" (keydown.enter)="alternarPoliza(r)">
+                <td>{{ r.tipo }} {{ r.numero }}@if (!mes) { <small>{{ meses[r.mes - 1] }}</small> }</td>
+                <td>{{ r.fecha.slice(0, 10) }}</td>
+                <td><strong>{{ r.cuenta }}</strong> <small>{{ r.nombre }}</small></td>
+                <td>{{ r.concepto }}@if (r.texto && r.texto !== r.concepto) { <small>{{ r.texto }}</small> }</td>
+                <td class="si-num">{{ r.debe ? (r.debe | number: '1.2-2') : '' }}</td>
+                <td class="si-num">{{ r.haber ? (r.haber | number: '1.2-2') : '' }}</td>
+              </tr>
+              @if (polizaAbierta() === clavePoliza(r) && esPrimero(i)) {
+                <tr class="si-detalle">
+                  <td colspan="6">
+                    <strong>Póliza completa</strong>
+                    <dl>
+                      @if (r.uuid) { <div><dt>UUID</dt><dd>{{ r.uuid }}</dd></div> }
+                      @if (r.rfc) { <div><dt>RFC</dt><dd>{{ r.rfc }}</dd></div> }
+                      @if (r.forma) { <div><dt>Forma de pago</dt><dd>{{ r.forma }} {{ formas[r.forma] ?? '' }}</dd></div> }
+                      @if (r.categoria) { <div><dt>Categoría</dt><dd>{{ r.categoria }}</dd></div> }
+                    </dl>
+                    <table class="si-tabla">
+                      <tbody>
+                        @for (m of polizaCompleta(r); track $index) {
+                          <tr><td>{{ m.cuenta }} {{ m.nombre }}</td><td>{{ m.texto }}</td>
+                            <td class="si-num">{{ m.debe ? (m.debe | number: '1.2-2') : '' }}</td><td class="si-num">{{ m.haber ? (m.haber | number: '1.2-2') : '' }}</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                    <a class="btn btn-link btn-sm" routerLink="/mesa" [queryParams]="{ cliente: clienteId() }">Corregir cómo se registra en la mesa</a>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr><td colspan="6" class="si-nota">No hay movimientos con esos filtros.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (cargando()) {
+      <p class="si-nota"><span class="ig-girando" aria-hidden="true"></span> Leyendo las pólizas…</p>
+    } @else if (clientes()?.length) {
+      <p class="si-nota">Elige un cliente.</p>
+    }
   } @else if (datos(); as d) {
     <section class="si-tarjeta">
       <div class="si-fechas">

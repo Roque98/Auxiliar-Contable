@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using AuxiliarContable.Autorizacion;
 using AuxiliarContable.Contabilidad;
 using AuxiliarContable.Documentos;
+using AuxiliarContable.MotorFiscal;
 using AuxiliarContable.Organizaciones;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
+using Volo.Abp.Authorization;
 using Volo.Abp.Domain.Repositories;
 
 namespace AuxiliarContable.Sistema;
@@ -22,10 +25,12 @@ public class BitacoraFiscalAppService : AuxiliarContableAppService, IBitacoraFis
     private readonly IRepository<Documento, Guid> _documentos;
     private readonly AlmacenDeDocumentos _almacen;
     private readonly RegistroDeOperaciones _registro;
+    private readonly IRepository<PolizasDelMes, Guid> _polizas;
 
     public BitacoraFiscalAppService(Autorizador autorizador, IRepository<Documento, Guid> documentos, AlmacenDeDocumentos almacen,
-        RegistroDeOperaciones registro)
+        RegistroDeOperaciones registro, IRepository<PolizasDelMes, Guid> polizas)
     {
+        _polizas = polizas;
         _autorizador = autorizador;
         _documentos = documentos;
         _almacen = almacen;
@@ -114,5 +119,59 @@ public class BitacoraFiscalAppService : AuxiliarContableAppService, IBitacoraFis
             Conceptos = h.Conceptos,
             DocumentosPagados = h.DocumentosPagados,
         };
+    }
+
+    public async Task<BitacoraContableDto> GetPolizasAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        if (!(await _autorizador.QuienMiraAsync()).Equipo)
+        {
+            throw new AbpAuthorizationException("Las pólizas son del despacho.");
+        }
+
+        if (anio is < 2000 or > 2100 || mes is < 0 or > 12)
+        {
+            throw new UserFriendlyException("Periodo no válido.");
+        }
+
+        var meses = await _polizas.GetListAsync(p => p.OrganizacionId == organizacionId && p.Anio == anio && (mes == 0 || p.Mes == mes));
+        var resultado = new BitacoraContableDto { Anio = anio, Mes = mes };
+        IEnumerable<int> periodo = mes == 0 ? Enumerable.Range(1, 12) : [mes];
+        resultado.MesesSinPolizas = periodo.Where(m => meses.All(p => p.Mes != m)).ToList();
+        foreach (var p in meses.OrderBy(x => x.Mes))
+        {
+            resultado.Renglones.AddRange(Renglones(p.Mes, p.Resultado));
+        }
+
+        return resultado;
+    }
+
+    /// <summary>Aplana las pólizas guardadas (JSON de <see cref="ResultadoContable"/>) en un renglón por cargo o abono.</summary>
+    public static IEnumerable<RenglonContableDto> Renglones(int mes, string json)
+    {
+        foreach (var p in Leer(json).Polizas)
+        {
+            foreach (var m in p.Movimientos)
+            {
+                yield return new RenglonContableDto
+                {
+                    Mes = mes, Tipo = p.Tipo, Numero = p.Numero, Fecha = p.Fecha, Concepto = p.Concepto, Uuid = p.Uuid,
+                    Categoria = p.Categoria, Rfc = p.Rfc, Forma = p.Forma, Cuenta = m.Cuenta, Nombre = m.Nombre,
+                    Debe = m.Debe, Haber = m.Haber, Texto = m.Texto
+                };
+            }
+        }
+    }
+
+    private static ResultadoContable Leer(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ResultadoContable>(json) ?? new ResultadoContable();
+        }
+        catch (JsonException)
+        {
+            return new ResultadoContable();
+        }
     }
 }
