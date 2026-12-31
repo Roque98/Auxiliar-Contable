@@ -43,8 +43,18 @@ public class VigiaDelDof : ITransientDependency
             var publicadas = await _dof.NotasDelDiaAsync(dia, cancellationToken);
             if (publicadas.Count == 0) continue;
             var codigos = publicadas.Select(p => p.CodNota).ToList();
-            var ya = (await _notas.GetListAsync(n => codigos.Contains(n.CodNota), cancellationToken: cancellationToken))
-                .Select(n => n.CodNota).ToHashSet();
+            var guardadas = await _notas.GetListAsync(n => codigos.Contains(n.CodNota), cancellationToken: cancellationToken);
+            var ya = guardadas.Select(n => n.CodNota).ToHashSet();
+            // Si las reglas cambiaron, lo ya guardado de estos días se vuelve a clasificar.
+            foreach (var g in guardadas)
+            {
+                var c = ClasificadorDelDof.Clasificar(g.Organismo, g.Titulo);
+                if (c.Relevancia != g.Relevancia || c.Materia != g.Materia || string.Join(",", c.Leyes) != g.Leyes)
+                {
+                    g.Clasificar(c);
+                    await _notas.UpdateAsync(g, cancellationToken: cancellationToken);
+                }
+            }
             foreach (var p in publicadas.Where(p => !ya.Contains(p.CodNota)).DistinctBy(p => p.CodNota))
             {
                 var c = ClasificadorDelDof.Clasificar(p.Organismo, p.Titulo);

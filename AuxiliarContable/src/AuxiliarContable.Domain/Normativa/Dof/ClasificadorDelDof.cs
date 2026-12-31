@@ -33,7 +33,7 @@ public static class ClasificadorDelDof
         (R(@"comercio exterior"), "RGCE"),
         (R(@"ley aduanera"), "LAdua"),
         (R(@"impuestos generales de importacion"), "LIGIE"),
-        (R(@"ley federal del trabajo"), "LFT"),
+        (R(@"ley federal del trabajo|plataformas digitales"), "LFT"),
         (R(@"seguro social|\bimss\b"), "LSS"),
         (R(@"fondo nacional de la vivienda|infonavit"), "LIFNVT"),
         (R(@"fondo nacional para el consumo|fonacot"), "LIFNCT"),
