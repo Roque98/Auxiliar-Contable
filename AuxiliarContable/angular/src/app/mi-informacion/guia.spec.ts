@@ -28,7 +28,8 @@ describe('guía del trabajo diario', () => {
     expect(p.pata).toBe('transaccion');
     expect(p.texto).toContain('comprobante de la transacción');
     const textos = p.opciones.map(o => o.texto);
-    expect(textos).toEqual(['Sí, subo el comprobante ahora', 'Viene en el estado de cuenta', 'Lo pagué en efectivo', 'Lo subiré después', 'No lo subiré']);
+    expect(textos).toEqual(['Sí, subo el comprobante ahora', 'Viene en el estado de cuenta', 'Lo pagué en efectivo', 'Lo subiré después', 'No lo subiré',
+      'No afectó a ningún banco: te explico', 'El sistema no detectó que ya lo subí', 'No aplica']);
     expect(p.opciones[0].accion).toMatchObject({ tipo: 'subir', documento: TipoDeDocumento.ComprobanteDePago });
     expect(p.opciones[4].advertencia).toContain('impuestos');
 
@@ -90,10 +91,14 @@ describe('guía del trabajo diario', () => {
       'Ya le pedí al contador que la hiciera',
       'La subiré después: todavía no la hago',
       'La subiré después: no me la han mandado',
-      'No habrá factura',
+      'Me la emitirán un mes después',
+      'El ente no emite factura, o se me pasó pedirla a tiempo',
+      'Otra opción: te explico qué pasó',
+      'El sistema no detectó que ya lo subí',
+      'No aplica',
     ]);
     // Sin factura, la transacción ofrece también «a crédito».
-    const t = siguientePregunta(op({ factura: { estado: EstadoDePata.NoHay, motivo: 'No habrá factura' }, controlInterno: ligada }), null)!;
+    const t = siguientePregunta(op({ factura: { estado: EstadoDePata.NoHay, motivo: 'El ente no emite factura' }, controlInterno: ligada }), null)!;
     expect(t.opciones.map(o => o.texto)).toContain('Aún no se paga (a crédito)');
   });
 
@@ -124,5 +129,14 @@ describe('guía del trabajo diario', () => {
     expect(contestada(lista.controlInterno)).toBe(true);
     expect(prometida(lista.controlInterno)).toBe(true);
     expect(prometida({ estado: EstadoDePata.Pendiente, motivo: 'Se amarra con el estado de cuenta al conciliar.' })).toBe(false);
+  });
+
+  it('al final pregunta por la nómina, salvo que el sistema no vea relación con ella', () => {
+    const todo = { factura: ligada, transaccion: ligada, controlInterno: ligada };
+    const n = siguientePregunta(op({ ...todo, nomina: pendiente }), null)!;
+    expect(n.pata).toBe('nomina');
+    expect(n.opciones.map(o => o.texto)).toContain('No tiene que ver con nómina');
+    expect(siguientePregunta(op({ ...todo, nomina: pendiente, nominaDetectada: true }), null)).toBeNull();
+    expect(siguientePregunta(op(todo), null)).toBeNull();
   });
 });

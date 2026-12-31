@@ -1,11 +1,16 @@
 namespace AuxiliarContable.Contabilidad;
 
-/// <summary>Las tres patas de una operación: su factura, la transacción (el dinero) y su control interno.</summary>
+/// <summary>
+/// Las patas de una operación: su factura, la transacción (el dinero), su control interno y, desde el Excel «Para
+/// claudio» (30-dic-2026), su nómina (recibos, IMSS, INFONAVIT, FONACOT…). Lo que no tiene que ver con nómina se marca
+/// «no hay» con el motivo «No tiene que ver con nómina».
+/// </summary>
 public enum PataDeOperacion
 {
     Factura = 0,
     Transaccion = 1,
     ControlInterno = 2,
+    Nomina = 3,
 }
 
 /// <summary>En qué quedó una pata.</summary>

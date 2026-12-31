@@ -5,6 +5,8 @@ import { Observable } from 'rxjs';
 import { DocumentosService } from '../documentos/documentos.service';
 import { TipoDeDocumento } from '../documentos/tipos';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
+import { CirculoComponent } from './circulo.component';
+import { Circulo, PATAS_DE_LA_BITACORA, circulo } from './circulos';
 import {
   EstadoDePata,
   FormaDeTransaccion,
@@ -18,7 +20,7 @@ import {
 } from './operaciones.service';
 import { Accion, FacturaDeLaOperacion, Opcion, Pregunta, siguientePregunta } from './guia';
 
-type Pata = 'factura' | 'transaccion' | 'controlInterno';
+type Pata = 'factura' | 'transaccion' | 'controlInterno' | 'nomina';
 
 /**
  * Las tres patas de una operación (factura · transacción · control interno) con su círculo y lo que se puede
@@ -28,7 +30,7 @@ type Pata = 'factura' | 'transaccion' | 'controlInterno';
 @Component({
   selector: 'app-patas',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe],
+  imports: [FormsModule, CurrencyPipe, DatePipe, CirculoComponent],
   templateUrl: './patas.component.html',
   styleUrls: ['./patas.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +54,16 @@ export class PatasComponent {
   readonly Sentido = SentidoDeOperacion;
   readonly motivos = MOTIVOS;
   readonly categorias = NOMBRES_DE_CATEGORIA;
+
+  /** «Otra opción: te explico»: lo que escribe el cliente antes de guardar. */
+  readonly explicando = signal<Extract<Accion, { tipo: 'explicar' }> | null>(null);
+  explicacion = '';
+
+  circuloDe(pata: Pata): Circulo {
+    const o = this.o()!;
+    const def = PATAS_DE_LA_BITACORA.find(x => x.pata === pata)!;
+    return circulo(pata, def.nombre, o[pata]);
+  }
 
   readonly o = signal<OperacionDto | null>(null);
   readonly ocupado = signal(false);
@@ -124,14 +136,6 @@ export class PatasComponent {
     this.juntarCon = null;
   }
 
-  clase(e: EstadoDePata): string {
-    return e === EstadoDePata.Ligada ? 'pt-circulo pt-ligada' : e === EstadoDePata.NoHay ? 'pt-circulo pt-nohay' : 'pt-circulo pt-pendiente';
-  }
-
-  etiqueta(e: EstadoDePata): string {
-    return e === EstadoDePata.Ligada ? 'amarrada' : e === EstadoDePata.NoHay ? 'no hay' : 'pendiente';
-  }
-
   guardarDatos(): void {
     this.guardar({});
   }
@@ -160,8 +164,8 @@ export class PatasComponent {
     this.guardar({ [pata]: { estado: EstadoDePata.Pendiente } });
   }
 
-  /** Sube el ticket, la nota o el comprobante (al mes de la operación) y lo amarra a su pata. */
-  subirA(evento: Event, pata: 'transaccion' | 'controlInterno'): void {
+  /** Sube el ticket, la nota, el comprobante o el documento de nómina (al mes de la operación) y lo amarra a su pata. */
+  subirA(evento: Event, pata: 'transaccion' | 'controlInterno' | 'nomina'): void {
     const entrada = evento.target as HTMLInputElement;
     const archivo = entrada.files?.[0];
     entrada.value = '';
@@ -170,7 +174,7 @@ export class PatasComponent {
       return;
     }
     const fecha = new Date(o.fecha);
-    const tipo = pata === 'transaccion' ? TipoDeDocumento.ComprobanteDePago : TipoDeDocumento.ControlInterno;
+    const tipo = pata === 'transaccion' ? TipoDeDocumento.ComprobanteDePago : pata === 'nomina' ? TipoDeDocumento.Nomina : TipoDeDocumento.ControlInterno;
     this.ocupado.set(true);
     this.error.set(null);
     this.documentos.subir(this.organizacionId(), tipo, archivo, fecha.getUTCFullYear(), fecha.getUTCMonth() + 1).subscribe({
@@ -232,6 +236,10 @@ export class PatasComponent {
       case 'preguntar':
         this.preguntaExtra.set(a.pregunta);
         return;
+      case 'explicar':
+        this.explicacion = '';
+        this.explicando.set(a);
+        return;
       case 'guardar':
         this.preguntaExtra.set(null);
         this.guardar({ [a.pata]: { estado: a.respuesta.estado, motivo: a.respuesta.motivo ?? null, forma: a.respuesta.forma ?? null } });
@@ -246,11 +254,28 @@ export class PatasComponent {
     }
   }
 
+  /** Corrige al sistema: sí es de nómina (queda pendiente el documento, ya sin la marca de «no tiene que ver»). */
+  siEsDeNomina(): void {
+    this.guardar({ nomina: { estado: EstadoDePata.Pendiente, motivo: 'Sí tiene que ver con nómina: falta subir el documento' } });
+  }
+
+  guardarExplicacion(): void {
+    const a = this.explicando();
+    const texto = this.explicacion.trim();
+    if (!a || !texto) {
+      return;
+    }
+    this.explicando.set(null);
+    this.preguntaExtra.set(null);
+    this.guardar({ [a.pata]: { estado: a.estado, motivo: `${a.prefijo}: ${texto}`.slice(0, 500) } });
+  }
+
   cancelarConfirmacion(): void {
     this.porConfirmar.set(null);
   }
 
   volverAPreguntar(): void {
+    this.explicando.set(null);
     this.preguntaExtra.set(null);
     this.porConfirmar.set(null);
   }
