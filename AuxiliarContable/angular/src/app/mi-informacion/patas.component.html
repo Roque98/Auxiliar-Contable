@@ -15,6 +15,17 @@
               <button type="button" class="btn btn-outline-secondary pt-boton" (click)="cancelarConfirmacion()">Regresar</button>
             </div>
           </div>
+        } @else if (explicando(); as ex) {
+          <form class="pt-guia-explicar" (ngSubmit)="guardarExplicacion()">
+            <label class="pt-campo pt-ancho">
+              <span>{{ ex.ayuda }}</span>
+              <textarea class="ig-control" name="explicacion" rows="3" maxlength="450" [(ngModel)]="explicacion" required></textarea>
+            </label>
+            <div class="pt-guia-opciones">
+              <button type="submit" class="btn btn-primary pt-boton" [disabled]="ocupado() || !explicacion.trim()">Guardar</button>
+              <button type="button" class="btn btn-outline-secondary pt-boton" (click)="volverAPreguntar()">Regresar</button>
+            </div>
+          </form>
         } @else {
           <div class="pt-guia-opciones">
             @for (opc of p.opciones; track opc.texto) {
@@ -53,7 +64,7 @@
 
     <!-- Factura -->
     <div class="pt-pata" data-testid="pata-factura">
-      <h4><span [class]="clase(op.factura.estado)" aria-hidden="true"></span> Factura <small>· {{ etiqueta(op.factura.estado) }}</small></h4>
+      <h4><app-circulo [c]="circuloDe('factura')" /> Factura <small>· {{ circuloDe('factura').detalle }}</small></h4>
       @switch (op.factura.estado) {
         @case (Estado.Ligada) {
           <p class="pt-dato">
@@ -81,7 +92,7 @@
 
     <!-- Transacción -->
     <div class="pt-pata" data-testid="pata-transaccion">
-      <h4><span [class]="clase(op.transaccion.estado)" aria-hidden="true"></span> Transacción <small>· {{ etiqueta(op.transaccion.estado) }}</small></h4>
+      <h4><app-circulo [c]="circuloDe('transaccion')" /> Banco o transacción <small>· {{ circuloDe('transaccion').detalle }}</small></h4>
       @switch (op.transaccion.estado) {
         @case (Estado.Ligada) {
           <p class="pt-dato">
@@ -136,7 +147,7 @@
 
     <!-- Control interno -->
     <div class="pt-pata" data-testid="pata-control">
-      <h4><span [class]="clase(op.controlInterno.estado)" aria-hidden="true"></span> Control interno <small>· {{ etiqueta(op.controlInterno.estado) }}</small></h4>
+      <h4><app-circulo [c]="circuloDe('controlInterno')" /> Control interno <small>· {{ circuloDe('controlInterno').detalle }}</small></h4>
       @switch (op.controlInterno.estado) {
         @case (Estado.Ligada) { <p class="pt-dato">{{ op.controlInterno.nombreDelDocumento }}</p> }
         @case (Estado.NoHay) { <p class="pt-dato">{{ op.controlInterno.motivo }}</p> }
@@ -164,6 +175,36 @@
       }
       @if (puedeEditar() && op.controlInterno.estado !== Estado.Pendiente) {
         <button type="button" class="btn btn-link pt-deshacer" (click)="despues('controlInterno')" [disabled]="ocupado()">Cambiar</button>
+      }
+    </div>
+
+    <!-- Nómina -->
+    <div class="pt-pata" data-testid="pata-nomina">
+      <h4><app-circulo [c]="circuloDe('nomina')" /> Nómina <small>· {{ circuloDe('nomina').detalle }}</small></h4>
+      @switch (op.nomina.estado) {
+        @case (Estado.Ligada) { <p class="pt-dato">{{ op.nomina.nombreDelDocumento }}</p> }
+        @case (Estado.NoHay) {
+          <p class="pt-dato">{{ op.nomina.motivo }}@if (op.nominaDetectada) { <small> (lo detectó el sistema)</small> }</p>
+        }
+        @default { @if (op.nomina.motivo) { <p class="pt-dato pt-despues"><i class="bi bi-clock" aria-hidden="true"></i> {{ op.nomina.motivo }}</p> } }
+      }
+      @if (puedeEditar() && op.nomina.estado !== Estado.Ligada) {
+        <div class="pt-acciones">
+          <label class="btn btn-outline-primary pt-boton">
+            <i class="bi bi-paperclip" aria-hidden="true"></i> Subir recibo, IMSS, INFONAVIT o FONACOT
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,application/pdf,image/*" (change)="subirA($event, 'nomina')" hidden />
+          </label>
+          @if (op.nominaDetectada || op.nomina.estado === Estado.NoHay) {
+            <button type="button" class="btn btn-outline-secondary pt-boton" (click)="siEsDeNomina()" [disabled]="ocupado()">Sí tiene que ver con nómina</button>
+          } @else {
+            @for (m of motivos.nomina; track m) {
+              <button type="button" class="btn btn-outline-secondary pt-boton" (click)="noHay('nomina', m)" [disabled]="ocupado()">{{ m }}</button>
+            }
+          }
+        </div>
+      }
+      @if (puedeEditar() && op.nomina.estado === Estado.Ligada) {
+        <button type="button" class="btn btn-link pt-deshacer" (click)="despues('nomina')" [disabled]="ocupado()">Cambiar</button>
       }
     </div>
 

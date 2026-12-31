@@ -1,4 +1,4 @@
-﻿using AuxiliarContable.Conversaciones;
+using AuxiliarContable.Conversaciones;
 using AuxiliarContable.Documentos;
 using AuxiliarContable.PerfilesFiscales;
 using AuxiliarContable.Organizaciones;
@@ -799,6 +799,7 @@ public class AuxiliarContableDbContext :
             b.Property(x => x.FacturaMotivo).HasMaxLength(Contabilidad.OperacionConsts.MaxMotivoLength);
             b.Property(x => x.TransaccionMotivo).HasMaxLength(Contabilidad.OperacionConsts.MaxMotivoLength);
             b.Property(x => x.ControlMotivo).HasMaxLength(Contabilidad.OperacionConsts.MaxMotivoLength);
+            b.Property(x => x.NominaMotivo).HasMaxLength(Contabilidad.OperacionConsts.MaxMotivoLength);
             b.Ignore(x => x.Ligadas);
             b.Ignore(x => x.Respondidas);
             b.HasIndex(x => new { x.OrganizacionId, x.Fecha });

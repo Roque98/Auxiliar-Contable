@@ -55,6 +55,10 @@ public class Operacion : AuditedAggregateRoot<Guid>
     public Guid? ControlDocumentoId { get; protected set; }
     public string? ControlMotivo { get; protected set; }
 
+    public EstadoDePata NominaEstado { get; protected set; }
+    public Guid? NominaDocumentoId { get; protected set; }
+    public string? NominaMotivo { get; protected set; }
+
     /// <summary>Lo de la revisión contable que el despacho ya aceptó (códigos separados por coma).</summary>
     public string? Aceptados { get; protected set; }
 
@@ -137,6 +141,13 @@ public class Operacion : AuditedAggregateRoot<Guid>
         ControlMotivo = null;
     }
 
+    public void LigarNomina(Guid documentoId)
+    {
+        NominaEstado = EstadoDePata.Ligada;
+        NominaDocumentoId = documentoId;
+        NominaMotivo = null;
+    }
+
     /// <summary>«No hay»: el motivo es lo que dijo el cliente («no se facturó», «no tengo la referencia»…).</summary>
     public void DeclararQueNoHay(PataDeOperacion pata, string motivo)
     {
@@ -151,6 +162,10 @@ public class Operacion : AuditedAggregateRoot<Guid>
             case PataDeOperacion.Transaccion:
                 TransaccionEstado = EstadoDePata.NoHay;
                 TransaccionMotivo = m;
+                break;
+            case PataDeOperacion.Nomina:
+                NominaEstado = EstadoDePata.NoHay;
+                NominaMotivo = m;
                 break;
             default:
                 ControlEstado = EstadoDePata.NoHay;
@@ -174,6 +189,9 @@ public class Operacion : AuditedAggregateRoot<Guid>
                 break;
             case PataDeOperacion.Transaccion:
                 TransaccionMotivo = m;
+                break;
+            case PataDeOperacion.Nomina:
+                NominaMotivo = m;
                 break;
             default:
                 ControlMotivo = m;
@@ -202,6 +220,11 @@ public class Operacion : AuditedAggregateRoot<Guid>
                 ClaveDeMovimiento = null;
                 TransaccionMotivo = null;
                 break;
+            case PataDeOperacion.Nomina:
+                NominaEstado = EstadoDePata.Pendiente;
+                NominaDocumentoId = null;
+                NominaMotivo = null;
+                break;
             default:
                 ControlEstado = EstadoDePata.Pendiente;
                 ControlDocumentoId = null;
@@ -214,6 +237,7 @@ public class Operacion : AuditedAggregateRoot<Guid>
     {
         PataDeOperacion.Factura => FacturaEstado,
         PataDeOperacion.Transaccion => TransaccionEstado,
+        PataDeOperacion.Nomina => NominaEstado,
         _ => ControlEstado,
     };
 
@@ -255,6 +279,13 @@ public class Operacion : AuditedAggregateRoot<Guid>
             ControlMotivo = otra.ControlMotivo;
         }
 
+        if (NominaEstado == EstadoDePata.Pendiente && NominaMotivo == null)
+        {
+            NominaEstado = otra.NominaEstado;
+            NominaDocumentoId = otra.NominaDocumentoId;
+            NominaMotivo = otra.NominaMotivo;
+        }
+
         Importe ??= otra.Importe;
         Contraparte ??= otra.Contraparte;
     }
@@ -274,7 +305,7 @@ public class Operacion : AuditedAggregateRoot<Guid>
 
     /// <summary>Cuántas patas están amarradas (verde).</summary>
     public int Ligadas => (FacturaEstado == EstadoDePata.Ligada ? 1 : 0) + (TransaccionEstado == EstadoDePata.Ligada ? 1 : 0)
-                          + (ControlEstado == EstadoDePata.Ligada ? 1 : 0);
+                          + (ControlEstado == EstadoDePata.Ligada ? 1 : 0) + (NominaEstado == EstadoDePata.Ligada ? 1 : 0);
 
     /// <summary>Cuántas patas ya tienen respuesta (verde o ámbar).</summary>
     public int Respondidas => (FacturaEstado != EstadoDePata.Pendiente ? 1 : 0) + (TransaccionEstado != EstadoDePata.Pendiente ? 1 : 0)

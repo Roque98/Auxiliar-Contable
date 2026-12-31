@@ -99,6 +99,7 @@ public class RegistroDeOperaciones : ITransientDependency
                 {
                     PataDeOperacion.Factura => "Las dos operaciones ya tienen factura y son distintas: deja la que no va «para después» antes de juntarlas.",
                     PataDeOperacion.Transaccion => "Las dos operaciones ya tienen transacción y son distintas: deja la que no va «para después» antes de juntarlas.",
+                    PataDeOperacion.Nomina => "Las dos operaciones ya tienen documento de nómina y son distintos: deja el que no va «para después» antes de juntarlas.",
                     _ => "Las dos operaciones ya tienen control interno y son distintos: deja el que no va «para después» antes de juntarlas.",
                 });
             }
@@ -116,6 +117,7 @@ public class RegistroDeOperaciones : ITransientDependency
                                        || (a.MovimientoFueraDelBancoId != null && a.MovimientoFueraDelBancoId == b.MovimientoFueraDelBancoId)
                                        || (a.ClaveDeMovimiento != null && a.ClaveDeMovimiento == b.ClaveDeMovimiento)
                                        || (a.TransaccionDocumentoId != null && a.TransaccionDocumentoId == b.TransaccionDocumentoId),
+        PataDeOperacion.Nomina => a.NominaDocumentoId != null && a.NominaDocumentoId == b.NominaDocumentoId,
         _ => a.ControlDocumentoId != null && a.ControlDocumentoId == b.ControlDocumentoId,
     };
 

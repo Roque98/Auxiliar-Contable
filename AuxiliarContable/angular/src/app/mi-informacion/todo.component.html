@@ -68,10 +68,9 @@
       }
     </div>
     <p class="td-nota">
-      <span class="td-circulo td-ligada" aria-hidden="true"></span> amarrada
-      <span class="td-circulo td-nohay" aria-hidden="true"></span> no hay
-      <span class="td-circulo td-pendiente" aria-hidden="true"></span> pendiente
-      — en orden: factura · transacción · control interno. Las más completas van primero.
+      @for (l of leyenda; track l.detalle) { <span class="td-muestra"><app-circulo [c]="l" tam=".8rem" /> {{ l.detalle }}</span> }
+      <br />Cada renglón: banco · factura · control interno · nómina. Primero lo que pasó por el banco, luego lo que tiene
+      factura sin banco y luego lo que solo tiene control interno. Entre más lleno el círculo, más completo.
       @if (d.cerrado) { <strong>El mes está cerrado: solo se puede ver.</strong> }
     </p>
 
@@ -98,13 +97,12 @@
     </div>
 
     <ul class="td-lista">
-      @for (o of visibles(); track o.id) {
+      @for (o of visibles(); track o.id; let i = $index) {
+        @if (encabezado(i); as g) { <li class="td-grupo" role="presentation">{{ g }}</li> }
         <li>
           <button type="button" class="td-fila" (click)="abrir(o)" [attr.aria-expanded]="abierta() === o.id">
-            <span class="td-circulos" [attr.aria-label]="o.ligadas + ' de 3 amarradas'">
-              <span [class]="circulo(o.factura.estado)"></span>
-              <span [class]="circulo(o.transaccion.estado)"></span>
-              <span [class]="circulo(o.controlInterno.estado)"></span>
+            <span class="td-circulos">
+              @for (c of circulos(o); track c.pata) { <app-circulo [c]="c" /> }
             </span>
             <span class="td-fecha">{{ o.fecha | date: 'dd/MM' : 'UTC' }}</span>
             <span class="td-desc">

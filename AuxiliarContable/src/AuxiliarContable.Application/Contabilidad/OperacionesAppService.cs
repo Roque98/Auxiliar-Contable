@@ -30,6 +30,7 @@ public class OperacionesAppService : AuxiliarContableAppService, IOperacionesApp
     private readonly GestorDePeriodos _periodos;
     private readonly Autorizador _autorizador;
     private readonly IRepository<ContratoEspecializado, Guid> _contratos;
+    private readonly IRepository<Trabajador, Guid> _trabajadores;
 
     public OperacionesAppService(
         IRepository<Operacion, Guid> operaciones,
@@ -40,8 +41,10 @@ public class OperacionesAppService : AuxiliarContableAppService, IOperacionesApp
         RegistroDeOperaciones registro,
         GestorDePeriodos periodos,
         Autorizador autorizador,
-        IRepository<ContratoEspecializado, Guid> contratos)
+        IRepository<ContratoEspecializado, Guid> contratos,
+        IRepository<Trabajador, Guid> trabajadores)
     {
+        _trabajadores = trabajadores;
         _contratos = contratos;
         _operaciones = operaciones;
         _documentos = documentos;
@@ -67,8 +70,9 @@ public class OperacionesAppService : AuxiliarContableAppService, IOperacionesApp
 
         var lista = await AsyncExecuter.ToListAsync((await _operaciones.GetQueryableAsync())
             .Where(o => o.OrganizacionId == organizacionId && o.Fecha >= desde && o.Fecha < hasta));
-        // Las más completas primero: lo amarrado, luego lo respondido; y dentro, lo más reciente.
-        lista = lista.OrderByDescending(o => o.Ligadas).ThenByDescending(o => o.Respondidas)
+        // El orden de la bitácora (Excel «Para claudio»): primero lo que pasó por el banco, luego lo que tiene factura sin
+        // banco, luego lo que solo tiene control interno; dentro de cada grupo, lo más completo y lo más reciente.
+        lista = lista.OrderBy(GrupoDeLaBitacora).ThenByDescending(o => o.Ligadas).ThenByDescending(o => o.Respondidas)
             .ThenByDescending(o => o.Fecha).ThenByDescending(o => o.CreationTime).ToList();
 
         var cerrado = await _periodos.EstaCerradoAsync(organizacionId, anio, mes);
@@ -265,6 +269,20 @@ public class OperacionesAppService : AuxiliarContableAppService, IOperacionesApp
             }
         }
 
+        if (input.Nomina is { } n)
+        {
+            if (n.Estado == EstadoDePata.Ligada)
+            {
+                var doc = await DocumentoDelClienteAsync(o.OrganizacionId, n.DocumentoId
+                    ?? throw new UserFriendlyException("Sube el recibo, la lista de raya o el documento del IMSS, INFONAVIT o FONACOT."));
+                o.LigarNomina(doc.Id);
+            }
+            else
+            {
+                Responder(o, PataDeOperacion.Nomina, n);
+            }
+        }
+
         await _operaciones.UpdateAsync(o, autoSave: true);
 
         // ¿El UUID o la referencia ya estaban en otra operación del cliente? Son la misma: se juntan.
@@ -406,7 +424,7 @@ public class OperacionesAppService : AuxiliarContableAppService, IOperacionesApp
 
     private async Task<List<OperacionDelClienteDto>> DescribirAsync(List<Operacion> lista)
     {
-        var docIds = lista.SelectMany(o => new[] { o.FacturaDocumentoId, o.TransaccionDocumentoId, o.ControlDocumentoId })
+        var docIds = lista.SelectMany(o => new[] { o.FacturaDocumentoId, o.TransaccionDocumentoId, o.ControlDocumentoId, o.NominaDocumentoId })
             .OfType<Guid>().Distinct().ToList();
         var docs = docIds.Count == 0
             ? new Dictionary<Guid, Documento>()
@@ -419,6 +437,9 @@ public class OperacionesAppService : AuxiliarContableAppService, IOperacionesApp
             : (await _movimientos.GetListAsync(m => movIds.Contains(m.Id))).ToDictionary(m => m.Id);
 
         string? Nombre(Guid? id) => id is { } x && nombres.TryGetValue(x, out var n) ? n : null;
+        var orgs = lista.Select(o => o.OrganizacionId).Distinct().ToList();
+        var trabajadores = orgs.Count == 0 ? [] : (await _trabajadores.GetListAsync(t => orgs.Contains(t.OrganizacionId)))
+            .Select(t => t.NombreCompleto).ToList();
 
         return lista.Select(o =>
         {
@@ -448,10 +469,28 @@ public class OperacionesAppService : AuxiliarContableAppService, IOperacionesApp
                     Estado = o.ControlEstado, DocumentoId = o.ControlDocumentoId, NombreDelDocumento = Nombre(o.ControlDocumentoId), Motivo = o.ControlMotivo,
                     Analisis = Analisis(o.ControlDocumentoId),
                 },
+                Nomina = NominaDe(o, Nombre(o.NominaDocumentoId), trabajadores, out var detectada),
+                NominaDetectada = detectada,
                 Ligadas = o.Ligadas,
                 Respondidas = o.Respondidas,
             };
         }).ToList();
+    }
+
+    internal static int GrupoDeLaBitacora(Operacion o) =>
+        o.TransaccionEstado == EstadoDePata.Ligada && o.TransaccionForma == FormaDeTransaccion.Banco ? 0
+        : o.FacturaEstado == EstadoDePata.Ligada ? 1
+        : o.ControlEstado == EstadoDePata.Ligada ? 2
+        : 3;
+
+    /// <summary>La pata de nómina; si nadie la contestó y no se ve relación con nómina, sale «no tiene que ver».</summary>
+    private static PataDto NominaDe(Operacion o, string? documento, IReadOnlyCollection<string> trabajadores, out bool detectada)
+    {
+        detectada = o.NominaEstado == EstadoDePata.Pendiente && o.NominaMotivo == null
+                    && !RelacionConNomina.Tiene(o.Descripcion, o.Contraparte, trabajadores);
+        return detectada
+            ? new PataDto { Estado = EstadoDePata.NoHay, Motivo = RelacionConNomina.MotivoDetectado }
+            : new PataDto { Estado = o.NominaEstado, DocumentoId = o.NominaDocumentoId, NombreDelDocumento = documento, Motivo = o.NominaMotivo };
     }
 
     private async Task<Operacion> DelClienteAsync(Guid organizacionId, Guid operacionId)

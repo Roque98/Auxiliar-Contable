@@ -21,7 +21,7 @@ export enum SentidoDeOperacion {
   Entrada = 1,
 }
 
-export type Pata = 'factura' | 'transaccion' | 'controlInterno';
+export type Pata = 'factura' | 'transaccion' | 'controlInterno' | 'nomina';
 
 export interface PataMinima {
   estado: EstadoDePata;
@@ -45,6 +45,10 @@ export interface OperacionMinima {
   factura: PataMinima;
   transaccion: PataMinima;
   controlInterno: PataMinima;
+  /** Opcional: las operaciones de antes no la traen. */
+  nomina?: PataMinima;
+  /** El sistema no vio relación con nómina (la pata sale «No tiene que ver con nómina»). */
+  nominaDetectada?: boolean;
 }
 
 /** Lo que dice el XML de la factura de la operación (`OperacionesAppService.GetFactura`). */
@@ -89,6 +93,8 @@ export interface RespuestaDePata {
 
 export type Accion =
   | { tipo: 'subir'; pata: Pata; documento: TipoDeDocumento; acepta: string }
+  /** Pide que el cliente escriba qué pasó y lo guarda con ese estado y el prefijo del motivo. */
+  | { tipo: 'explicar'; pata: Pata; estado: EstadoDePata; prefijo: string; ayuda: string }
   | { tipo: 'guardar'; pata: Pata; respuesta: RespuestaDePata }
   | { tipo: 'preguntar'; pregunta: Pregunta };
 
@@ -144,6 +150,18 @@ const guardar = (pata: Pata, respuesta: RespuestaDePata): Accion => ({ tipo: 'gu
 const despues = (pata: Pata, motivo: string): Accion => guardar(pata, { estado: EstadoDePata.Pendiente, motivo });
 const noHay = (pata: Pata, motivo: string): Accion => guardar(pata, { estado: EstadoDePata.NoHay, motivo });
 
+/** Respuestas que valen para cualquier pata (Excel «Para claudio», hoja Información). */
+export const NO_APLICA = 'No aplica';
+export const NO_DETECTADO = 'El sistema no detectó que ya lo subí';
+export const SIN_RELACION_CON_NOMINA = 'No tiene que ver con nómina';
+const noAplica = (pata: Pata): Opcion => ({ texto: NO_APLICA, accion: noHay(pata, NO_APLICA) });
+const noDetectado = (pata: Pata): Opcion => ({
+  texto: NO_DETECTADO,
+  accion: despues(pata, `${NO_DETECTADO}: revisar`),
+});
+const explicar = (pata: Pata, texto: string, estado: EstadoDePata, prefijo: string, ayuda: string): Opcion =>
+  ({ texto, accion: { tipo: 'explicar', pata, estado, prefijo, ayuda } });
+
 const dinero = (n: number | null) => (n == null ? '' : ` por ${n.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}`);
 
 /** La siguiente pregunta para la operación, o null si ya están contestadas las tres patas. Orden: factura, transacción, control interno. */
@@ -158,6 +176,9 @@ export function siguientePregunta(op: OperacionMinima, f: FacturaDeLaOperacion |
   }
   if (!contestada(op.controlInterno)) {
     return preguntaDeControl(op, op.factura.estado === EstadoDePata.Ligada ? f : null);
+  }
+  if (op.nomina && !op.nominaDetectada && !contestada(op.nomina)) {
+    return preguntaDeNomina(op);
   }
   return null;
 }
@@ -196,12 +217,20 @@ export function preguntaDeFactura(op: OperacionMinima): Pregunta {
       { texto: 'La subiré después: todavía no la hago', accion: despues('factura', 'La subiré después: todavía no la hago') },
       { texto: 'La subiré después: no me la han mandado', accion: despues('factura', 'La subiré después: no me la han mandado') },
       {
-        texto: 'No habrá factura',
-        accion: noHay('factura', 'No habrá factura'),
+        texto: 'Me la emitirán un mes después',
+        accion: despues('factura', 'La factura se emitirá el mes siguiente'),
+        advertencia: 'No es lo recomendable: una factura en PUE debe ser del mes en que se pagó. Se deja anotada para amarrarla al conciliar.',
+      },
+      {
+        texto: venta ? 'No habrá factura' : 'El ente no emite factura, o se me pasó pedirla a tiempo',
+        accion: noHay('factura', venta ? 'No habrá factura' : 'El ente no emite factura, o se pasó pedirla a tiempo'),
         advertencia: venta
           ? 'Aunque no factures, el ingreso se acumula igual para tus impuestos (y puede ir en la factura global al público en general).'
           : 'Sin factura, el gasto no es deducible y su IVA no se puede acreditar.',
       },
+      explicar('factura', 'Otra opción: te explico qué pasó', EstadoDePata.NoHay, 'Explicación del cliente', '¿Qué pasó con la factura?'),
+      noDetectado('factura'),
+      noAplica('factura'),
     ],
   };
 }
@@ -217,6 +246,9 @@ function opcionesDeBanco(op: OperacionMinima, f: FacturaDeLaOperacion | null): O
     { texto: 'Lo pagué en efectivo', accion: guardar('transaccion', { estado: EstadoDePata.Ligada, forma: FormaDeTransaccion.Efectivo }), advertencia: efectivoContraFactura ?? avisoDeEfectivo(op, f) },
     { texto: 'Lo subiré después', accion: despues('transaccion', 'Subiré el comprobante después') },
     { texto: 'No lo subiré', accion: noHay('transaccion', 'No subirá el comprobante de la transacción'), advertencia: ADVERTENCIA_SIN_DOCUMENTO },
+    explicar('transaccion', 'No afectó a ningún banco: te explico', EstadoDePata.NoHay, 'Sin banco', '¿Por qué no pasó por ningún banco?'),
+    noDetectado('transaccion'),
+    noAplica('transaccion'),
   ];
   if (!f) {
     opciones.splice(3, 0, { texto: 'Aún no se paga (a crédito)', accion: guardar('transaccion', { estado: EstadoDePata.Ligada, forma: FormaDeTransaccion.Credito }) });
@@ -371,8 +403,26 @@ export function preguntaDeControl(op: OperacionMinima, f: FacturaDeLaOperacion |
     texto: `¿Vas a subir ${que}?`,
     opciones: [
       { texto: 'Sí, lo subo ahora (foto o PDF)', principal: true, accion: { tipo: 'subir', pata: 'controlInterno', documento: TipoDeDocumento.ControlInterno, acepta: FOTO_O_PDF } },
-      { texto: 'Lo subiré después', accion: despues('controlInterno', 'Lo subiré después') },
-      { texto: 'No lo voy a subir', accion: noHay('controlInterno', 'No subirá el comprobante interno'), advertencia: ADVERTENCIA_SIN_DOCUMENTO },
+      { texto: 'Aún no me lo dan: lo subiré cuando me lo den', accion: despues('controlInterno', 'Aún no me dan el ticket o reporte: lo subiré cuando me lo den') },
+      { texto: 'No lo subí porque no existe', accion: noHay('controlInterno', 'El ticket o reporte no existe'), advertencia: ADVERTENCIA_SIN_DOCUMENTO },
+      { texto: 'No lo subí porque se perdió', accion: noHay('controlInterno', 'El ticket o reporte se perdió'), advertencia: ADVERTENCIA_SIN_DOCUMENTO },
+      noDetectado('controlInterno'),
+      noAplica('controlInterno'),
+    ],
+  };
+}
+
+/** Nómina: recibos, lista de raya, IMSS (IDSE, SIPARE, SUA), INFONAVIT, FONACOT o la Secretaría del Trabajo. */
+export function preguntaDeNomina(op: OperacionMinima): Pregunta {
+  return {
+    pata: 'nomina',
+    titulo: 'Nómina',
+    texto: '¿Esto tiene que ver con la nómina? Si sí, sube el recibo, la lista de raya o el documento del IMSS, INFONAVIT o FONACOT.',
+    opciones: [
+      { texto: 'Sí, lo subo ahora', principal: true, accion: { tipo: 'subir', pata: 'nomina', documento: TipoDeDocumento.Nomina, acepta: FOTO_O_PDF + ',' + XML } },
+      { texto: SIN_RELACION_CON_NOMINA, accion: noHay('nomina', SIN_RELACION_CON_NOMINA) },
+      { texto: 'Aún no me dan la información: la subiré cuando me la den', accion: despues('nomina', 'Aún no me dan la información de nómina: la subiré cuando me la den') },
+      noDetectado('nomina'),
     ],
   };
 }

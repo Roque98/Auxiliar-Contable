@@ -730,6 +730,16 @@ namespace AuxiliarContable.Migrations
                     b.Property<Guid?>("MovimientoFueraDelBancoId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("NominaDocumentoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("NominaEstado")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NominaMotivo")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<Guid>("OrganizacionId")
                         .HasColumnType("uuid");
 

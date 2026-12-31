@@ -7,6 +7,8 @@ import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { EstadoDePata, OperacionDto, OperacionesDelMesDto, OperacionesService, PorSubirDto, SentidoDeOperacion } from './operaciones.service';
 import { PatasComponent } from './patas.component';
+import { CirculoComponent } from './circulo.component';
+import { Circulo, circulosDe, completa, grupoDe } from './circulos';
 
 type Filtro = 'todas' | 'faltan' | 'completas';
 
@@ -17,7 +19,7 @@ type Filtro = 'todas' | 'faltan' | 'completas';
 @Component({
   selector: 'app-todo',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DatePipe, PatasComponent],
+  imports: [FormsModule, CurrencyPipe, DatePipe, PatasComponent, CirculoComponent],
   templateUrl: './todo.component.html',
   styleUrls: ['./todo.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,9 +62,9 @@ export class TodoComponent implements OnInit {
     const lista = this.datos()?.operaciones ?? [];
     switch (this.filtro()) {
       case 'faltan':
-        return lista.filter(o => o.respondidas < 3);
+        return lista.filter(o => !completa(o));
       case 'completas':
-        return lista.filter(o => o.respondidas === 3);
+        return lista.filter(o => completa(o));
       default:
         return lista;
     }
@@ -72,8 +74,8 @@ export class TodoComponent implements OnInit {
     const lista = this.datos()?.operaciones ?? [];
     return {
       todas: lista.length,
-      faltan: lista.filter(o => o.respondidas < 3).length,
-      completas: lista.filter(o => o.respondidas === 3).length,
+      faltan: lista.filter(o => !completa(o)).length,
+      completas: lista.filter(o => completa(o)).length,
     };
   });
 
@@ -166,9 +168,27 @@ export class TodoComponent implements OnInit {
       });
   }
 
-  circulo(e: EstadoDePata): string {
-    return e === EstadoDePata.Ligada ? 'td-circulo td-ligada' : e === EstadoDePata.NoHay ? 'td-circulo td-nohay' : 'td-circulo td-pendiente';
+  circulos(o: OperacionDto): Circulo[] {
+    return circulosDe(o);
   }
+
+  /** El título del grupo si esta operación abre uno nuevo (banco, factura sin banco, solo control, lo demás). */
+  encabezado(i: number): string | null {
+    const l = this.visibles();
+    const g = grupoDe(l[i]);
+    return i === 0 || grupoDe(l[i - 1]).clave !== g.clave ? g.titulo : null;
+  }
+
+  /** Muestras de la leyenda. */
+  readonly leyenda: Circulo[] = [
+    { pata: 'factura', nombre: '', avance: 100, tono: 'completo', detalle: 'amarrado', explicacion: 'amarrado' },
+    { pata: 'factura', nombre: '', avance: 50, tono: 'completo', detalle: 'a medias', explicacion: 'a medias' },
+    { pata: 'transaccion', nombre: '', avance: 100, tono: 'efectivo', detalle: 'efectivo', explicacion: 'efectivo' },
+    { pata: 'nomina', nombre: '', avance: 100, tono: 'no_aplica', detalle: 'no aplica', explicacion: 'no aplica' },
+    { pata: 'factura', nombre: '', avance: 100, tono: 'no_hay', detalle: 'no habrá', explicacion: 'no habrá' },
+    { pata: 'factura', nombre: '', avance: 35, tono: 'revisar', detalle: 'dice que ya lo subió', explicacion: 'dice que ya lo subió' },
+    { pata: 'factura', nombre: '', avance: 0, tono: 'pendiente', detalle: 'falta', explicacion: 'falta' },
+  ];
 
   /** Lo que se lee de corrido en el renglón: qué hay en cada pata. */
   resumen(o: OperacionDto): string {
@@ -180,7 +200,9 @@ export class TodoComponent implements OnInit {
         : o.transaccion.estado === EstadoDePata.NoHay ? o.transaccion.motivo : 'falta transacción',
       o.controlInterno.estado === EstadoDePata.Ligada ? (o.controlInterno.nombreDelDocumento ?? 'Control interno')
         : o.controlInterno.estado === EstadoDePata.NoHay ? o.controlInterno.motivo : 'falta control interno',
-    ];
+      o.nomina.estado === EstadoDePata.Ligada ? (o.nomina.nombreDelDocumento ?? 'Nómina')
+        : o.nomina.estado === EstadoDePata.NoHay ? (o.nominaDetectada ? '' : o.nomina.motivo) : 'falta nómina',
+    ].filter(x => !!x);
     return partes.join(' · ');
   }
 }

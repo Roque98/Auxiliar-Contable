@@ -98,6 +98,13 @@ public class OperacionDelClienteDto
     public PataDto Transaccion { get; set; } = new();
     public PataDto ControlInterno { get; set; } = new();
 
+    /// <summary>
+    /// Recibos, IMSS, INFONAVIT, FONACOT… Si no se contestó y no se ve relación con nómina, sale «no hay» con el motivo
+    /// «No tiene que ver con nómina» y <see cref="NominaDetectada"/> en true (el cliente lo puede corregir).
+    /// </summary>
+    public PataDto Nomina { get; set; } = new();
+    public bool NominaDetectada { get; set; }
+
     /// <summary>Patas en verde (amarradas).</summary>
     public int Ligadas { get; set; }
 
@@ -190,6 +197,7 @@ public class GuardarOperacionDto
     public GuardarPataDto? Factura { get; set; }
     public GuardarPataDto? Transaccion { get; set; }
     public GuardarPataDto? ControlInterno { get; set; }
+    public GuardarPataDto? Nomina { get; set; }
 }
 
 public class GuardarPataDto

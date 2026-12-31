@@ -58,6 +58,9 @@ export interface OperacionDto {
   factura: PataDto;
   transaccion: PataDto;
   controlInterno: PataDto;
+  nomina: PataDto;
+  /** El sistema no vio relación con nómina: la pata sale «No tiene que ver con nómina». */
+  nominaDetectada: boolean;
   ligadas: number;
   respondidas: number;
 }
@@ -102,6 +105,7 @@ export interface GuardarOperacionDto {
   factura?: GuardarPataDto | null;
   transaccion?: GuardarPataDto | null;
   controlInterno?: GuardarPataDto | null;
+  nomina?: GuardarPataDto | null;
 }
 
 /** Lo que se contesta con un toque cuando una pata no existe. */
@@ -109,6 +113,7 @@ export const MOTIVOS = {
   factura: ['No se facturó', 'No cuento con ella'],
   transaccion: ['No tengo la referencia o folio', 'No tengo el comprobante de la transferencia'],
   controlInterno: ['No tengo comprobante interno'],
+  nomina: ['No tiene que ver con nómina'],
 } as const;
 
 /** `OperacionesAppService` (`/api/app/operaciones`): factura · transacción · control interno de cada operación. */
