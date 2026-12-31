@@ -31,27 +31,64 @@ const SISTEMA = '::Menu:Sistema';
 const MODULOS = '::Menu:Modulos';
 
 /**
+ * Los cinco grupos del menú (pedido del 31-dic-2026): arriba la cartera sola y después
+ * 1 datos y accesos, 2 información y asistente, 3 reportes del mes, 4 contabilidad y cálculo
+ * y 5 normatividad. Son padres sin ruta (como «Mi cuenta»): LeptonX los abre como desplegable.
+ * El orden dentro de cada grupo lo dan ORDEN_DEL_CLIENTE y ORDEN_DEL_EQUIPO.
+ */
+const GRUPO_DATOS = '::Menu:GrupoDatos';
+const GRUPO_INFORMACION = '::Menu:GrupoInformacion';
+const GRUPO_REPORTES = '::Menu:GrupoReportes';
+const GRUPO_CONTABILIDAD = '::Menu:GrupoContabilidad';
+const GRUPO_NORMATIVIDAD = '::Menu:GrupoNormatividad';
+const GRUPOS = [GRUPO_DATOS, GRUPO_INFORMACION, GRUPO_REPORTES, GRUPO_CONTABILIDAD, GRUPO_NORMATIVIDAD];
+
+/** A qué grupo va cada entrada. */
+export const GRUPO_DE: Record<string, string> = {
+  '::Menu:PerfilFiscal': GRUPO_DATOS,
+  '::Menu:MiNegocio': GRUPO_DATOS,
+  '::Menu:Credenciales': GRUPO_DATOS,
+  '::Menu:MiInformacion': GRUPO_INFORMACION,
+  '::Menu:Asistente': GRUPO_INFORMACION,
+  '::Menu:ConciliacionMensual': GRUPO_INFORMACION,
+  '::Menu:Impuestos': GRUPO_REPORTES,
+  '::Menu:EstadosFinancieros': GRUPO_REPORTES,
+  '::Menu:Carpeta': GRUPO_REPORTES,
+  '::Menu:Concentrado': GRUPO_REPORTES,
+  '::Menu:Mesa': GRUPO_CONTABILIDAD,
+  '::Menu:SistemaConciliado': GRUPO_CONTABILIDAD,
+  '::Menu:LibrosContables': GRUPO_CONTABILIDAD,
+  '::Menu:Conciliacion': GRUPO_CONTABILIDAD,
+  '::Menu:Nomina': GRUPO_CONTABILIDAD,
+  '::Menu:Leyes': GRUPO_NORMATIVIDAD,
+  '::Menu:DofDelDia': GRUPO_NORMATIVIDAD,
+  '::Menu:MisLeyes': GRUPO_NORMATIVIDAD,
+  '::Menu:LeyesPorActualizar': GRUPO_NORMATIVIDAD,
+  '::Menu:Sentencias': GRUPO_NORMATIVIDAD,
+  '::Menu:CoberturaMunicipal': GRUPO_NORMATIVIDAD,
+};
+
+/**
  * Cómo ve el menú el cliente, en este orden (lo demás que le toque va después). «Inicio» sigue arriba.
  * El del auxiliar y el despacho se define aparte.
  */
 export const ORDEN_DEL_CLIENTE = [
+  '::Menu:PerfilFiscal',
   '::Menu:MiNegocio',
-  '::Menu:Asistente',
+  '::Menu:Credenciales',
   '::Menu:MiInformacion',
+  '::Menu:Asistente',
   '::Menu:Impuestos',
   '::Menu:EstadosFinancieros',
-  '::Menu:Nomina',
   '::Menu:Carpeta',
   '::Menu:Concentrado',
-  '::Menu:PerfilFiscal',
-  '::Menu:Credenciales',
-  '::Menu:MisLeyes',
-  '::Menu:DofDelDia',
+  '::Menu:Nomina',
+  '::Menu:Conciliacion',
   '::Menu:Leyes',
+  '::Menu:DofDelDia',
+  '::Menu:MisLeyes',
   '::Menu:Sentencias',
   '::Menu:Ayuda',
-  // No está en la lista del usuario: va al final, en espera de que diga dónde
-  '::Menu:Conciliacion',
 ];
 
 /**
@@ -60,23 +97,25 @@ export const ORDEN_DEL_CLIENTE = [
  */
 export const ORDEN_DEL_EQUIPO = [
   '::Menu:Cartera',
-  '::Menu:Asistente',
-  '::Menu:Mesa',
-  '::Menu:ConciliacionMensual',
-  '::Menu:Conciliacion',
+  '::Menu:PerfilFiscal',
   '::Menu:MiNegocio',
+  '::Menu:Credenciales',
   '::Menu:MiInformacion',
+  '::Menu:Asistente',
+  '::Menu:ConciliacionMensual',
   '::Menu:Impuestos',
   '::Menu:EstadosFinancieros',
-  '::Menu:Nomina',
   '::Menu:Carpeta',
   '::Menu:Concentrado',
-  '::Menu:PerfilFiscal',
-  '::Menu:Credenciales',
-  '::Menu:MisLeyes',
-  '::Menu:DofDelDia',
-  '::Menu:LeyesPorActualizar',
+  '::Menu:Mesa',
+  '::Menu:SistemaConciliado',
+  '::Menu:LibrosContables',
+  '::Menu:Conciliacion',
+  '::Menu:Nomina',
   '::Menu:Leyes',
+  '::Menu:DofDelDia',
+  '::Menu:MisLeyes',
+  '::Menu:LeyesPorActualizar',
   '::Menu:Sentencias',
   '::Menu:CoberturaMunicipal',
   '::Menu:Ayuda',
@@ -155,6 +194,11 @@ function configureRoutes() {
       ORDEN_DEL_EQUIPO.forEach((nombre, i) => routes.patch(nombre, { order: 1 + (i + 1) / 100 }));
     }
 
+    // Los grupos, con sesión; la cartera sola hasta arriba y la ayuda después de los grupos.
+    GRUPOS.forEach(g => routes.patch(g, { invisible: anonimo }));
+    routes.patch('::Menu:Cartera', { order: 0.5 });
+    routes.patch('::Menu:Ayuda', { order: 3 });
+
     routes.patch('::Menu:MiOrganizacion', { invisible: true });
     if (!anonimo) {
       miOrganizacion.getList().subscribe({
@@ -178,6 +222,7 @@ function configureRoutes() {
     {
       path: '/concentrado',
       name: '::Menu:Concentrado',
+      parentName: GRUPO_DE['::Menu:Concentrado'],
       iconClass: 'bi bi-clipboard-data',
       order: 1.05,
       layout: eLayoutType.application,
@@ -187,6 +232,7 @@ function configureRoutes() {
     {
       path: '/mi-negocio',
       name: '::Menu:MiNegocio',
+      parentName: GRUPO_DE['::Menu:MiNegocio'],
       iconClass: 'bi bi-shop',
       order: 1.055,
       layout: eLayoutType.application,
@@ -197,6 +243,7 @@ function configureRoutes() {
     {
       path: '/impuestos',
       name: '::Menu:Impuestos',
+      parentName: GRUPO_DE['::Menu:Impuestos'],
       iconClass: 'bi bi-cash-coin',
       order: 1.04,
       layout: eLayoutType.application,
@@ -207,6 +254,7 @@ function configureRoutes() {
     {
       path: '/carpeta',
       name: '::Menu:Carpeta',
+      parentName: GRUPO_DE['::Menu:Carpeta'],
       iconClass: 'bi bi-folder2-open',
       order: 1.065,
       layout: eLayoutType.application,
@@ -217,6 +265,7 @@ function configureRoutes() {
     {
       path: '/estados-financieros',
       name: '::Menu:EstadosFinancieros',
+      parentName: GRUPO_DE['::Menu:EstadosFinancieros'],
       iconClass: 'bi bi-diagram-3',
       order: 1.06,
       layout: eLayoutType.application,
@@ -227,6 +276,7 @@ function configureRoutes() {
     {
       path: '/asistente',
       name: '::Menu:Asistente',
+      parentName: GRUPO_DE['::Menu:Asistente'],
       iconClass: 'bi bi-stars',
       order: 1.1,
       layout: eLayoutType.application,
@@ -237,6 +287,7 @@ function configureRoutes() {
     {
       path: '/mis-leyes',
       name: '::Menu:MisLeyes',
+      parentName: GRUPO_DE['::Menu:MisLeyes'],
       iconClass: 'bi bi-upload',
       order: 1.84,
       layout: eLayoutType.application,
@@ -245,6 +296,7 @@ function configureRoutes() {
     {
       path: '/dof',
       name: '::Menu:DofDelDia',
+      parentName: GRUPO_DE['::Menu:DofDelDia'],
       iconClass: 'bi bi-newspaper',
       order: 1.845,
       layout: eLayoutType.application,
@@ -254,6 +306,7 @@ function configureRoutes() {
     {
       path: '/leyes-por-actualizar',
       name: '::Menu:LeyesPorActualizar',
+      parentName: GRUPO_DE['::Menu:LeyesPorActualizar'],
       iconClass: 'bi bi-journal-arrow-up',
       order: 1.48,
       layout: eLayoutType.application,
@@ -263,6 +316,7 @@ function configureRoutes() {
     {
       path: '/leyes',
       name: '::Menu:Leyes',
+      parentName: GRUPO_DE['::Menu:Leyes'],
       iconClass: 'bi bi-journal-text',
       order: 1.85,
       layout: eLayoutType.application,
@@ -273,6 +327,7 @@ function configureRoutes() {
     {
       path: '/credenciales',
       name: '::Menu:Credenciales',
+      parentName: GRUPO_DE['::Menu:Credenciales'],
       iconClass: 'bi bi-shield-lock',
       order: 1.7,
       layout: eLayoutType.application,
@@ -283,6 +338,7 @@ function configureRoutes() {
     {
       path: '/sentencias',
       name: '::Menu:Sentencias',
+      parentName: GRUPO_DE['::Menu:Sentencias'],
       iconClass: 'bi bi-bank',
       order: 1.86,
       layout: eLayoutType.application,
@@ -303,6 +359,7 @@ function configureRoutes() {
     {
       path: '/cobertura-municipal',
       name: '::Menu:CoberturaMunicipal',
+      parentName: GRUPO_DE['::Menu:CoberturaMunicipal'],
       iconClass: 'bi bi-map',
       order: 1.45,
       layout: eLayoutType.application,
@@ -313,6 +370,7 @@ function configureRoutes() {
     {
       path: '/mesa',
       name: '::Menu:Mesa',
+      parentName: GRUPO_DE['::Menu:Mesa'],
       iconClass: 'bi bi-stars',
       order: 1.45,
       layout: eLayoutType.application,
@@ -323,6 +381,7 @@ function configureRoutes() {
     {
       path: '/sistema',
       name: '::Menu:SistemaConciliado',
+      parentName: GRUPO_DE['::Menu:SistemaConciliado'],
       iconClass: 'bi bi-funnel',
       order: 1.455,
       layout: eLayoutType.application,
@@ -331,6 +390,7 @@ function configureRoutes() {
     {
       path: '/contabilidad',
       name: '::Menu:LibrosContables',
+      parentName: GRUPO_DE['::Menu:LibrosContables'],
       iconClass: 'bi bi-journal-bookmark',
       order: 1.457,
       layout: eLayoutType.application,
@@ -341,6 +401,7 @@ function configureRoutes() {
     {
       path: '/nomina',
       name: '::Menu:Nomina',
+      parentName: GRUPO_DE['::Menu:Nomina'],
       iconClass: 'bi bi-person-badge',
       order: 1.46,
       layout: eLayoutType.application,
@@ -352,6 +413,7 @@ function configureRoutes() {
     {
       path: '/mi-informacion',
       name: '::Menu:MiInformacion',
+      parentName: GRUPO_DE['::Menu:MiInformacion'],
       iconClass: 'bi bi-folder2-open',
       order: 1.7,
       layout: eLayoutType.application,
@@ -363,6 +425,7 @@ function configureRoutes() {
     {
       path: '/conciliacion-mensual',
       name: '::Menu:ConciliacionMensual',
+      parentName: GRUPO_DE['::Menu:ConciliacionMensual'],
       iconClass: 'bi bi-calendar2-check',
       order: 1.75,
       layout: eLayoutType.application,
@@ -371,6 +434,7 @@ function configureRoutes() {
     {
       path: '/conciliacion',
       name: '::Menu:Conciliacion',
+      parentName: GRUPO_DE['::Menu:Conciliacion'],
       iconClass: 'bi bi-arrow-left-right',
       order: 1.8,
       layout: eLayoutType.application,
@@ -381,10 +445,21 @@ function configureRoutes() {
     {
       path: '/perfil-fiscal',
       name: '::Menu:PerfilFiscal',
+      parentName: GRUPO_DE['::Menu:PerfilFiscal'],
       iconClass: 'bi bi-person-lines-fill',
       order: 2,
       layout: eLayoutType.application,
     },
+
+    // --- Los cinco grupos (31-dic-2026). Invisibles hasta haber sesión (patch de arriba). ---
+    ...GRUPOS.map((name, i) => ({
+      path: undefined,
+      name,
+      iconClass: ['bi bi-person-badge', 'bi bi-chat-square-text', 'bi bi-bar-chart-line', 'bi bi-journal-bookmark', 'bi bi-bank'][i],
+      order: 2 + (i + 1) / 10,
+      layout: eLayoutType.application,
+      invisible: true,
+    })),
 
     // --- Mi cuenta -------------------------------------------------------------
     //
