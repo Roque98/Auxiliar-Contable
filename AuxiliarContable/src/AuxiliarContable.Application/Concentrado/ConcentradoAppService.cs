@@ -749,14 +749,29 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
         };
         if (u.Length > 0)
         {
-            var doc = await _documentos.FirstOrDefaultAsync(x => x.OrganizacionId == organizacionId && x.Uuid == u);
+            var docs = await _documentos.GetListAsync(x => x.OrganizacionId == organizacionId && x.Uuid == u);
+            var doc = docs.FirstOrDefault(x => x.Tipo == TipoDeDocumento.Cfdi && !x.TipoMime.Contains("pdf", StringComparison.OrdinalIgnoreCase))
+                      ?? docs.FirstOrDefault(x => !x.TipoMime.Contains("pdf", StringComparison.OrdinalIgnoreCase));
+            var pdf = docs.FirstOrDefault(x => x.TipoMime.Contains("pdf", StringComparison.OrdinalIgnoreCase));
             if (doc != null)
             {
                 dto.Origen = new OrigenDeFacturaDto
                 {
                     DocumentoId = doc.Id, Archivo = doc.NombreOriginal, EntroUtc = doc.CreationTime, EstatusSat = doc.EstatusSat,
-                    EstatusSatUtc = doc.EstatusSatUtc, Quien = await QuienAsync(doc.CreatorId),
+                    EstatusSatUtc = doc.EstatusSatUtc, Quien = await QuienAsync(doc.CreatorId), PdfId = pdf?.Id,
                 };
+            }
+
+            // Dónde quedó en la contabilidad: las pólizas del año con este UUID (número, fecha y cuentas). Solo el despacho.
+            if ((await _autorizador.QuienMiraAsync()).Equipo)
+            {
+                var polizas = await LazyServiceProvider.LazyGetRequiredService<IRepository<PolizasDelMes, Guid>>()
+                    .GetListAsync(p => p.OrganizacionId == organizacionId && p.Anio == anio);
+                dto.Polizas = polizas.OrderBy(p => p.Mes)
+                    .SelectMany(p => AuxiliarContable.Sistema.BitacoraFiscalAppService.Renglones(p.Mes, p.Resultado))
+                    .Where(r => string.Equals(r.Uuid, u, StringComparison.OrdinalIgnoreCase))
+                    .Take(200)
+                    .ToList();
             }
         }
 

@@ -1,6 +1,7 @@
 import { RestService } from '@abp/ng.core';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { RenglonContableDto } from '../sistema/bitacora-fiscal.service';
 
 export interface RenglonDelPapel {
   concepto: string;
@@ -161,7 +162,9 @@ export interface FacturaExplicadaDto {
   lado: 'ingreso' | 'deduccion';
   resumen: string;
   regimen?: string | null;
-  origen?: { documentoId: string; archivo: string; entroUtc: string; quien: string; estatusSat?: string | null; estatusSatUtc?: string | null } | null;
+  origen?: { documentoId: string; archivo: string; entroUtc: string; quien: string; estatusSat?: string | null; estatusSatUtc?: string | null; pdfId?: string | null } | null;
+  /** Cargos y abonos de las pólizas del año con este UUID (solo el despacho). */
+  polizas?: RenglonContableDto[];
 }
 
 export interface RegistrarPagoDto {
