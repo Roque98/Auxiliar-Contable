@@ -1,0 +1,139 @@
+<div class="si">
+  <header class="si-cabecera">
+    <div>
+      <h1>Sistema</h1>
+      <p class="si-nota">Aquí se ve todo lo que el sistema concilió, solo como información y con muchos filtros. Prende la luz fiscal para ver las facturas por cómo se pagaron y qué impuestos traen, o la contable para recorrer las cuentas.</p>
+    </div>
+    <div class="si-luces" role="radiogroup" aria-label="Luz">
+      <button type="button" role="radio" [class.si-luz-activa]="luz() === 'fiscal'" [attr.aria-checked]="luz() === 'fiscal'" (click)="ponerLuz('fiscal')">
+        <i class="bi bi-lightbulb" aria-hidden="true"></i> Luz fiscal</button>
+      <button type="button" role="radio" [class.si-luz-activa]="luz() === 'contable'" [attr.aria-checked]="luz() === 'contable'" (click)="ponerLuz('contable')">
+        <i class="bi bi-journal-text" aria-hidden="true"></i> Luz contable</button>
+    </div>
+  </header>
+
+  <div class="si-barra">
+    @if (clientes(); as lista) {
+      @if (lista.length > 1) {
+        <label class="si-campo"><span>Cliente</span>
+          <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
+            <option [ngValue]="null" disabled>Elige un cliente…</option>
+            @for (c of lista; track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+          </select>
+        </label>
+      }
+    }
+    <label class="si-campo"><span>Año</span>
+      <select class="ig-control" [(ngModel)]="anio" (ngModelChange)="cargar()">
+        @for (a of anios; track a) { <option [ngValue]="a">{{ a }}</option> }
+      </select>
+    </label>
+    <label class="si-campo"><span>Mes</span>
+      <select class="ig-control" [(ngModel)]="mes" (ngModelChange)="cargar()">
+        <option [ngValue]="0">Todo el año</option>
+        @for (m of meses; track $index) { <option [ngValue]="$index + 1">{{ m }}</option> }
+      </select>
+    </label>
+  </div>
+
+  @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
+
+  @if (luz() === 'contable') {
+    <section class="si-tarjeta">
+      <h2><i class="bi bi-journal-text" aria-hidden="true"></i> Luz contable</h2>
+      <p class="si-nota">Recorre el catálogo de cuentas cada vez más a fondo: rubro, cuenta, terceros, movimientos y la póliza con su soporte (factura, banco y control interno).</p>
+      <a class="btn btn-primary" routerLink="/concentrado" [queryParams]="{ cliente: clienteId(), anio: anio, mes: mes || null }">
+        <i class="bi bi-diagram-3" aria-hidden="true"></i> Abrir las cuentas contables</a>
+    </section>
+  } @else if (datos(); as d) {
+    <section class="si-tarjeta">
+      <div class="si-fechas">
+        <label class="si-campo"><span>Desde</span><input class="ig-control" type="date" [ngModel]="filtros().desde" (ngModelChange)="fecha('desde', $event)" /></label>
+        <label class="si-campo"><span>Hasta</span><input class="ig-control" type="date" [ngModel]="filtros().hasta" (ngModelChange)="fecha('hasta', $event)" /></label>
+        <button type="button" class="btn btn-outline-secondary btn-sm si-exportar" (click)="exportar()" [disabled]="!visibles().length">
+          <i class="bi bi-download" aria-hidden="true"></i> Descargar lo filtrado</button>
+      </div>
+      <app-barra-de-filtros [columnas]="columnas()" [texto]="filtros().texto" placeholder="Buscar por RFC, nombre, UUID, folio o concepto"
+        [visibles]="visibles().length" [total]="d.facturas.length" nombre="facturas"
+        (textoCambio)="buscar($event)" (seleccionCambio)="cambiarFiltro($event)" (limpiar)="limpiar()" />
+      @if (!d.rfcDelCliente) { <p class="si-nota"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> El cliente no tiene RFC en su perfil: todas se toman como recibidas.</p> }
+      @if (d.recortada) { <p class="si-nota">Son muchas facturas: se muestran las primeras 1,500. Elige un mes.</p> }
+      @if (d.sinLeer) { <p class="si-nota">{{ d.sinLeer }} archivo(s) de facturas no se pudieron leer como CFDI.</p> }
+    </section>
+
+    @if (visibles().length) {
+      <section class="si-totales" aria-label="Totales de lo filtrado">
+        <div><span>Facturas</span><strong>{{ suma().facturas | number }}</strong></div>
+        <div><span>Subtotal</span><strong>{{ suma().subTotal | currency: 'MXN' : 'symbol-narrow' }}</strong></div>
+        @for (t of tasasDeLaSuma(); track t[0]) { <div><span>{{ etiquetaIva(t[0]) }}</span><strong>{{ t[1] | currency: 'MXN' : 'symbol-narrow' }}</strong></div> }
+        @if (suma().baseExenta) { <div><span>Base exenta</span><strong>{{ suma().baseExenta | currency: 'MXN' : 'symbol-narrow' }}</strong></div> }
+        @if (suma().baseNoObjeto) { <div><span>Base no objeto</span><strong>{{ suma().baseNoObjeto | currency: 'MXN' : 'symbol-narrow' }}</strong></div> }
+        @if (suma().ivaRetenido) { <div><span>IVA retenido</span><strong>{{ suma().ivaRetenido | currency: 'MXN' : 'symbol-narrow' }}</strong></div> }
+        @if (suma().isrRetenido) { <div><span>ISR retenido</span><strong>{{ suma().isrRetenido | currency: 'MXN' : 'symbol-narrow' }}</strong></div> }
+        @if (suma().ieps) { <div><span>IEPS</span><strong>{{ suma().ieps | currency: 'MXN' : 'symbol-narrow' }}</strong></div> }
+        <div><span>Total</span><strong>{{ suma().total | currency: 'MXN' : 'symbol-narrow' }}</strong></div>
+      </section>
+    }
+
+    <div class="si-tabla-caja">
+      <table class="si-tabla">
+        <thead>
+          <tr>
+            <th scope="col">Fecha</th><th scope="col">Con quién</th><th scope="col">Tipo</th><th scope="col">Método</th>
+            <th scope="col">Forma de pago</th><th scope="col">IVA</th><th scope="col" class="si-num">Subtotal</th>
+            <th scope="col" class="si-num">IVA</th><th scope="col" class="si-num">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of visibles(); track f.documentoId) {
+            <tr class="si-fila" [class.si-fila-abierta]="abierta() === f.documentoId" (click)="alternar(f)" tabindex="0" (keydown.enter)="alternar(f)">
+              <td>{{ f.fecha }}</td>
+              <td>
+                <span class="si-sentido" [class.si-emitida]="f.sentido === 'emitida'">{{ f.sentido === 'emitida' ? 'Emitida' : 'Recibida' }}</span>
+                <strong>{{ f.contraparteNombre || f.contraparteRfc }}</strong>
+                <small>{{ f.contraparteRfc }}@if (f.primerConcepto) { · {{ f.primerConcepto }} }</small>
+              </td>
+              <td>{{ tipos[f.tipo] ?? f.tipo }}</td>
+              <td>{{ f.metodoPago ?? '—' }}</td>
+              <td>{{ f.formaPago ? (f.formaPago + ' ' + (formas[f.formaPago] ?? '')) : '—' }}</td>
+              <td>@for (t of f.tratamientos; track t) { <span class="si-chip">{{ etiquetaIva(t) }}</span> }</td>
+              <td class="si-num">{{ f.subTotal | number: '1.2-2' }}@if (f.moneda !== 'MXN') { <small>{{ f.moneda }}</small> }</td>
+              <td class="si-num">{{ ivaDe(f) | number: '1.2-2' }}</td>
+              <td class="si-num">{{ f.total | number: '1.2-2' }}</td>
+            </tr>
+            @if (abierta() === f.documentoId) {
+              <tr class="si-detalle">
+                <td colspan="9">
+                  <dl>
+                    <div><dt>UUID</dt><dd>{{ f.uuid }}</dd></div>
+                    @if (f.serieFolio) { <div><dt>Serie y folio</dt><dd>{{ f.serieFolio }}</dd></div> }
+                    <div><dt>Uso del CFDI</dt><dd>{{ f.usoCfdi ?? '—' }}</dd></div>
+                    <div><dt>Régimen del emisor</dt><dd>{{ f.regimenEmisor ?? '—' }}</dd></div>
+                    <div><dt>Moneda</dt><dd>{{ f.moneda }}@if (f.moneda !== 'MXN') { · T.C. {{ f.tipoDeCambio }} }</dd></div>
+                    @for (t of f.tasas; track t.tasa) { <div><dt>Base {{ etiquetaIva(t.tasa) }}</dt><dd>{{ t.base | number: '1.2-2' }} → IVA {{ t.iva | number: '1.2-2' }}</dd></div> }
+                    @if (f.baseExenta) { <div><dt>Base exenta</dt><dd>{{ f.baseExenta | number: '1.2-2' }}</dd></div> }
+                    @if (f.baseNoObjeto) { <div><dt>Base no objeto</dt><dd>{{ f.baseNoObjeto | number: '1.2-2' }}</dd></div> }
+                    @if (f.proporcion !== null) { <div><dt>Proporción gravada</dt><dd>{{ f.proporcion | number: '1.0-2' }} %</dd></div> }
+                    @if (f.descuento) { <div><dt>Descuento</dt><dd>{{ f.descuento | number: '1.2-2' }}</dd></div> }
+                    @if (f.ivaRetenido) { <div><dt>IVA retenido</dt><dd>{{ f.ivaRetenido | number: '1.2-2' }}</dd></div> }
+                    @if (f.isrRetenido) { <div><dt>ISR retenido</dt><dd>{{ f.isrRetenido | number: '1.2-2' }}</dd></div> }
+                    @if (f.ieps) { <div><dt>IEPS</dt><dd>{{ f.ieps | number: '1.2-2' }}</dd></div> }
+                    @if (f.documentosPagados) { <div><dt>Facturas que paga</dt><dd>{{ f.documentosPagados }}</dd></div> }
+                    <div><dt>Conceptos</dt><dd>{{ f.conceptos }}</dd></div>
+                  </dl>
+                  <a class="btn btn-link btn-sm" routerLink="/mesa" [queryParams]="{ cliente: clienteId() }">Corregir cómo se registra en la mesa</a>
+                </td>
+              </tr>
+            }
+          } @empty {
+            <tr><td colspan="9" class="si-nota">No hay facturas con esos filtros.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (cargando()) {
+    <p class="si-nota"><span class="ig-girando" aria-hidden="true"></span> Leyendo las facturas…</p>
+  } @else if (clientes()?.length) {
+    <p class="si-nota">Elige un cliente.</p>
+  }
+</div>
