@@ -1,0 +1,74 @@
+<div class="bf" role="search">
+  <div class="bf-barra">
+    <label class="bf-buscar">
+      <i class="bi bi-search" aria-hidden="true"></i>
+      <input type="search" [value]="texto()" (input)="textoCambio.emit($any($event.target).value)" [placeholder]="placeholder()"
+        [attr.aria-label]="placeholder()" />
+    </label>
+
+    <div class="bf-columnas">
+      @for (c of columnas(); track c.clave) {
+        @if (c.opciones.length > 0) {
+          <div class="bf-columna">
+            <button type="button" class="bf-boton" [class.bf-activo]="c.seleccion.length > 0" (click)="alternarMenu(c)"
+              [attr.aria-expanded]="abierta() === c.clave" aria-haspopup="true">
+              @if (c.icono) { <i class="bi {{ c.icono }}" aria-hidden="true"></i> }
+              <span>{{ c.titulo }}</span>
+              @if (c.seleccion.length > 0) { <span class="bf-insignia">{{ c.seleccion.length }}</span> }
+              <i class="bi bi-chevron-down bf-flecha" aria-hidden="true"></i>
+            </button>
+
+            @if (abierta() === c.clave) {
+              <div class="bf-menu" role="dialog" [attr.aria-label]="'Filtrar por ' + c.titulo">
+                @if (c.opciones.length > 6) {
+                  <label class="bf-buscar bf-buscar-menu">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" [value]="busquedaInterna()" (input)="busquedaInterna.set($any($event.target).value)"
+                      [attr.aria-label]="'Buscar en ' + c.titulo" placeholder="Buscar…" />
+                  </label>
+                }
+                <button type="button" class="bf-opcion bf-todas" (click)="todas(c)">
+                  <i class="bi" [class.bi-check-square-fill]="c.seleccion.length === 0" [class.bi-square]="c.seleccion.length > 0" aria-hidden="true"></i>
+                  <span class="bf-etiqueta">Todas</span>
+                </button>
+                <div class="bf-lista">
+                  @for (o of opciones(c); track o.clave) {
+                    <div class="bf-renglon">
+                      <button type="button" class="bf-opcion" role="menuitemcheckbox" [attr.aria-checked]="c.seleccion.includes(o.clave)"
+                        [class.bf-vacia]="o.cuantos === 0 && !c.seleccion.includes(o.clave)" (click)="marcar(c, o.clave)">
+                        <i class="bi" [class.bi-check-square-fill]="c.seleccion.includes(o.clave)" [class.bi-square]="!c.seleccion.includes(o.clave)" aria-hidden="true"></i>
+                        <span class="bf-etiqueta">{{ o.etiqueta }}</span>
+                        <span class="bf-cuantos">{{ o.cuantos }}</span>
+                      </button>
+                      <button type="button" class="bf-solo" (click)="solo(c, o.clave)" [attr.aria-label]="'Solo ' + o.etiqueta">solo</button>
+                    </div>
+                  } @empty {
+                    <p class="bf-nada">Nada coincide.</p>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    <span class="bf-conteo" aria-live="polite"><strong>{{ visibles() }}</strong> de {{ total() }} {{ nombre() }}</span>
+  </div>
+
+  @if (hayFiltros()) {
+    <div class="bf-fichas" aria-label="Filtros puestos">
+      @if (texto().trim()) {
+        <span class="bf-ficha"><span class="bf-ficha-col">Texto:</span> «{{ texto().trim() }}»
+          <button type="button" (click)="textoCambio.emit('')" aria-label="Quitar búsqueda"><i class="bi bi-x" aria-hidden="true"></i></button>
+        </span>
+      }
+      @for (f of fichas(); track f.columna + f.clave) {
+        <span class="bf-ficha"><span class="bf-ficha-col">{{ f.titulo }}:</span> {{ f.etiqueta }}
+          <button type="button" (click)="quitarFicha(f.columna, f.clave)" [attr.aria-label]="'Quitar ' + f.etiqueta"><i class="bi bi-x" aria-hidden="true"></i></button>
+        </span>
+      }
+      <button type="button" class="bf-limpiar" (click)="limpiar.emit()">Limpiar todo</button>
+    </div>
+  }
+</div>

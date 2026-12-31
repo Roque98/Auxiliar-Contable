@@ -25,27 +25,9 @@
     <p class="ig-alerta ig-alerta-aviso">{{ a }}</p>
   }
 
-  <section class="pt-filtros" aria-label="Filtros">
-    <input type="search" class="ig-control pt-buscar" placeholder="Buscar por nombre, CURP, RFC, NSS, puesto…"
-      [ngModel]="texto()" (ngModelChange)="texto.set($event)" aria-label="Buscar" />
-    @for (c of columnas(); track c.col) {
-      @if (c.opciones.length > 0) {
-        <fieldset class="pt-grupo">
-          <legend>{{ c.titulo }}</legend>
-          @for (o of c.opciones; track o.clave) {
-            <label class="pt-casilla" [class.pt-marcada]="marcado(c.col, o.clave)">
-              <input type="checkbox" [checked]="marcado(c.col, o.clave)" (change)="alternar(c.col, o.clave)" />
-              {{ o.etiqueta }} <span class="pt-cuantos">{{ cuantos(c.col, o.clave) }}</span>
-            </label>
-          }
-        </fieldset>
-      }
-    }
-    <p class="ig-ayuda pt-resumen">
-      {{ visibles().length }} de {{ d.personas.length }}
-      @if (hayFiltros()) { · <button type="button" class="ig-btn-enlace" (click)="limpiar()">Quitar filtros</button> }
-    </p>
-  </section>
+  <app-barra-de-filtros [columnas]="columnasDeFiltro()" [texto]="texto()" placeholder="Buscar por nombre, CURP, RFC, NSS o puesto"
+    [visibles]="visibles().length" [total]="d.personas.length" nombre="personas"
+    (textoCambio)="texto.set($event)" (seleccionCambio)="cambiarFiltro($event)" (limpiar)="limpiar()" />
 
   @if (d.personas.length === 0) {
     <p class="ig-ayuda">Todavía no hay personal. Los trabajadores se dan de alta en Nómina; aquí puedes anotar a quien podrías contratar.</p>

@@ -20,11 +20,11 @@ export const DE_LOS_ESTADOS: DefDePestana[] = [
 ];
 
 export const DEL_NEGOCIO: DefDePestana[] = [
-  { clave: 'platica', etiqueta: 'Platícame de tu negocio', icono: 'bi-chat-quote' },
   { clave: 'entes', etiqueta: 'Entes', icono: 'bi-diagram-2' },
   { clave: 'personal', etiqueta: 'Personal', icono: 'bi-person-badge' },
   { clave: 'contratos', etiqueta: 'Contratos', icono: 'bi-file-earmark-text' },
   { clave: 'establecimientos', etiqueta: 'Establecimientos', icono: 'bi-shop' },
+  { clave: 'platica', etiqueta: 'Platícame de tu negocio', icono: 'bi-chat-quote' },
   { clave: 'riesgos', etiqueta: 'Riesgos', icono: 'bi-shield-exclamation' },
   { clave: 'permisos', etiqueta: 'Permisos', icono: 'bi-patch-check' },
   { clave: 'proveedores', etiqueta: 'Proveedores', icono: 'bi-truck' },
@@ -41,9 +41,16 @@ export const DEL_NEGOCIO: DefDePestana[] = [
  * efectivo; una no lucrativa (NIF B-16), situación financiera, actividades y flujos de efectivo. Mientras no se sabe
  * cuál es, solo las que tienen las dos.
  */
+/**
+ * Ocultas por ahora a pedido del usuario (30-dic-2026: «Entes es lo importante ahora»). Siguen funcionando: desde un ente
+ * se abre la ficha de proveedor o de cliente, y la dirección con ?vista= las sigue abriendo. Para volver a mostrarlas,
+ * vaciar esta lista.
+ */
+export const OCULTAS_POR_AHORA: Pestana[] = ['riesgos', 'permisos', 'proveedores', 'clientes', 'precios', 'bancos', 'inventarios', 'rentas'];
+
 export function pestanasDe(modo: Modo, noLucrativa: boolean | null): DefDePestana[] {
   if (modo === 'negocio') {
-    return DEL_NEGOCIO;
+    return DEL_NEGOCIO.filter(p => !OCULTAS_POR_AHORA.includes(p.clave));
   }
   return DE_LOS_ESTADOS.filter(p =>
     p.clave === 'actividades' ? noLucrativa === true : p.clave === 'resultados' || p.clave === 'capital' ? noLucrativa === false : true);

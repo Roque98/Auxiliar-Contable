@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, OnChanges, computed, inject, input,
 import { FormsModule } from '@angular/forms';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { EnteDto, EntesDto, EntesService, GuardarEnteDto } from './entes.service';
+import { BarraDeFiltrosComponent } from '../shared/filtros/barra-de-filtros.component';
+import { CambioDeFiltro, ColumnaDeFiltro } from '../shared/filtros/barra-de-filtros';
 import { DATOS, FILTROS_VACIOS, Filtros, PAPELES, TIPOS, cuantosCon, filtrar } from './filtros';
 
 /**
@@ -13,7 +15,7 @@ import { DATOS, FILTROS_VACIOS, Filtros, PAPELES, TIPOS, cuantosCon, filtrar } f
 @Component({
   selector: 'app-entes',
   standalone: true,
-  imports: [FormsModule, CurrencyPipe, DecimalPipe, LowerCasePipe, NgTemplateOutlet],
+  imports: [FormsModule, CurrencyPipe, DecimalPipe, LowerCasePipe, NgTemplateOutlet, BarraDeFiltrosComponent],
   templateUrl: './entes.component.html',
   styleUrls: ['./entes.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +78,22 @@ export class EntesComponent implements OnChanges {
 
   buscar(texto: string): void {
     this.filtros.set({ ...this.filtros(), texto });
+  }
+
+  readonly columnasDeFiltro = computed<ColumnaDeFiltro[]>(() => {
+    const columna = (clave: 'papeles' | 'tipos' | 'datos', titulo: string, icono: string, opciones: { clave: string; etiqueta: string }[]): ColumnaDeFiltro => ({
+      clave, titulo, icono, seleccion: this.filtros()[clave],
+      opciones: opciones.map(o => ({ ...o, cuantos: this.cuantos(clave, o.clave) })),
+    });
+    return [
+      columna('papeles', 'Qué es', 'bi-diagram-2', this.papeles),
+      columna('tipos', 'A qué va lo que le compras', 'bi-pie-chart', this.tipos),
+      columna('datos', 'Datos', 'bi-card-checklist', this.datosFiltro),
+    ];
+  });
+
+  cambiarFiltro(c: CambioDeFiltro): void {
+    this.filtros.set({ ...this.filtros(), [c.columna]: c.seleccion });
   }
 
   limpiar(): void {

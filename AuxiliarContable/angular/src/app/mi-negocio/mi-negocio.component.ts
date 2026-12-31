@@ -63,7 +63,7 @@ export class MiNegocioComponent implements OnInit {
   mes = mesPorOmision(new Date()).mes;
 
   readonly modo: Modo = this.ruta.snapshot.data['modo'] === 'negocio' ? 'negocio' : 'estados';
-  readonly pestana = signal<Pestana>(this.modo === 'negocio' ? 'platica' : 'balance');
+  readonly pestana = signal<Pestana>(this.modo === 'negocio' ? 'entes' : 'balance');
   /** La pestaña de «Mi negocio» que tiene su propio «Platícame de…» (proveedores, clientes, inventarios, bancos, rentas). */
   readonly temaDeLaPestana = computed(() => (TEMAS_DE_PESTANA[this.pestana()] ? this.pestana() : null));
   /** Si es no lucrativa (decide qué estados se enseñan); null mientras se pregunta. */

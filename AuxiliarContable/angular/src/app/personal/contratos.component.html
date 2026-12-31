@@ -23,31 +23,9 @@
     <p class="ig-alerta ig-alerta-aviso">{{ a }}</p>
   }
 
-  <section class="pt-filtros" aria-label="Filtros">
-    <input type="search" class="ig-control pt-buscar" placeholder="Buscar por nombre, RFC, trabajador o notas"
-      [ngModel]="texto()" (ngModelChange)="texto.set($event)" aria-label="Buscar" />
-    @if (marcados()['rfc'].length > 0) {
-      <p class="ig-ayuda">Solo los de RFC {{ marcados()['rfc'].join(', ') }} ·
-        <button type="button" class="ig-btn-enlace" (click)="alternar('rfc', marcados()['rfc'][0])">ver todos</button></p>
-    }
-    @for (c of columnas(); track c.col) {
-      <fieldset class="pt-grupo">
-        <legend>{{ c.titulo }}</legend>
-        @for (o of c.opciones; track o.clave) {
-          @if (cuantos(c.col, o.clave) > 0 || marcado(c.col, o.clave)) {
-            <label class="pt-casilla" [class.pt-marcada]="marcado(c.col, o.clave)">
-              <input type="checkbox" [checked]="marcado(c.col, o.clave)" (change)="alternar(c.col, o.clave)" />
-              {{ o.etiqueta }} <span class="pt-cuantos">{{ cuantos(c.col, o.clave) }}</span>
-            </label>
-          }
-        }
-      </fieldset>
-    }
-    <p class="ig-ayuda pt-resumen">
-      {{ visibles().length }} de {{ d.contratos.length }}
-      @if (hayFiltros()) { · <button type="button" class="ig-btn-enlace" (click)="limpiar()">Quitar filtros</button> }
-    </p>
-  </section>
+  <app-barra-de-filtros [columnas]="columnasDeFiltro()" [texto]="texto()" placeholder="Buscar por nombre, RFC, trabajador o notas"
+    [visibles]="visibles().length" [total]="d.contratos.length" nombre="contratos"
+    (textoCambio)="texto.set($event)" (seleccionCambio)="cambiarFiltro($event)" (limpiar)="limpiar()" />
 
   @if (d.contratos.length === 0) {
     <p class="ig-ayuda">Todavía no hay contratos. Agrégalos con su archivo: renta, servicios, préstamos, laborales…</p>

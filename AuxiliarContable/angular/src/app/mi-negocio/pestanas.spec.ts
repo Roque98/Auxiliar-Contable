@@ -16,8 +16,8 @@ describe('pestañas de estados financieros y mi negocio', () => {
     expect(claves('estados', null)).toEqual(['balance', 'flujos', 'notas', 'paquete']);
   });
 
-  it('mi negocio: platícame y la operación, ningún estado financiero', () => {
-    expect(claves('negocio', null)).toEqual(['platica', 'entes', 'personal', 'contratos', 'establecimientos', 'riesgos', 'permisos', 'proveedores', 'clientes', 'precios', 'bancos', 'inventarios', 'rentas']);
+  it('mi negocio: Entes primero; riesgos, permisos, proveedores, clientes, precios, bancos, inventarios y rentas ocultos por ahora', () => {
+    expect(claves('negocio', null)).toEqual(['entes', 'personal', 'contratos', 'establecimientos', 'platica']);
   });
 
   it('el encabezado formal: situación financiera a una fecha, los demás por el periodo', () => {
