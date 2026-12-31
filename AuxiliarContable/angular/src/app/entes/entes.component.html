@@ -125,6 +125,22 @@
                 @if (e.gobierno) { <div><dt>Gobierno</dt><dd>{{ e.gobierno }}</dd></div> }
                 @if (e.notas) { <div class="en-ancho"><dt>Notas</dt><dd>{{ e.notas }}</dd></div> }
               </dl>
+              @if (e.mezcla.length > 0) {
+                <section class="en-trato" aria-label="Cuentas y trato fiscal de lo que le compras">
+                  <h3 class="en-subtitulo">Lo que le compras: cuentas y trato fiscal</h3>
+                  @for (m of e.mezcla; track m.tipo) {
+                    <div class="en-trato-parte">
+                      <p class="en-trato-titulo"><strong>{{ m.nombre }}</strong> · {{ m.porcentaje }} % · {{ m.importe | currency: 'MXN' : 'symbol-narrow' : '1.0-0' }}</p>
+                      @if (m.cuentas.length > 0) { <p class="ig-ayuda">Cuentas: {{ m.cuentas.join(', ') }}</p> }
+                      <p><span class="en-trato-imp">ISR</span> {{ m.isr }}</p>
+                      <p><span class="en-trato-imp">IVA</span> {{ m.iva }}</p>
+                      @if (m.fundamento) { <p class="ig-ayuda">Fundamento: {{ m.fundamento }}</p> }
+                    </div>
+                  }
+                </section>
+              } @else if (e.papeles.includes('proveedor')) {
+                <p class="ig-ayuda">Cuando sus compras estén en pólizas, aquí verás en qué cuentas quedaron y cómo se tratan en ISR e IVA.</p>
+              }
               @if (e.loQueSeLeVende.length > 0 && e.loQueSeLeCompra.length > 0) {
                 <p class="ig-ayuda">También le vendes: {{ e.loQueSeLeVende.join(', ') }}</p>
               }
