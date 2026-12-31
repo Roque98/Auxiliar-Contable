@@ -86,6 +86,15 @@ public class ParteDeLaMezclaDto
     public string Tipo { get; set; } = "";
     public string Nombre { get; set; } = "";
     public decimal Porcentaje { get; set; }
+    public decimal Importe { get; set; }
+
+    /// <summary>Las cuentas donde quedó («601.84 Otros gastos generales»…).</summary>
+    public List<string> Cuentas { get; set; } = [];
+
+    /// <summary>Cómo se trata en ISR y en IVA, y su fundamento.</summary>
+    public string Isr { get; set; } = "";
+    public string Iva { get; set; } = "";
+    public string Fundamento { get; set; } = "";
 }
 
 public class GuardarEnteDto

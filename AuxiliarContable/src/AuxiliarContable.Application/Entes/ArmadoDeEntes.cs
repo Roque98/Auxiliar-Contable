@@ -85,6 +85,14 @@ public static class ArmadoDeEntes
         foreach (var e in porRfc.Values)
         {
             e.Papeles = Papeles(e);
+            if (e.Nivel69B == "grave")
+            {
+                foreach (var m in e.Mezcla)
+                {
+                    var t = TratoFiscal.De(m.Tipo, e.Nivel69B);
+                    (m.Isr, m.Iva, m.Fundamento) = (t.Isr, t.Iva, t.Fundamento);
+                }
+            }
         }
 
         return porRfc.Values

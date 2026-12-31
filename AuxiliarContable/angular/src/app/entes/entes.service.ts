@@ -6,6 +6,12 @@ export interface ParteDeLaMezclaDto {
   tipo: string;
   nombre: string;
   porcentaje: number;
+  importe: number;
+  /** Cuentas donde quedó lo comprado. */
+  cuentas: string[];
+  isr: string;
+  iva: string;
+  fundamento: string;
 }
 
 export interface EnteDto {

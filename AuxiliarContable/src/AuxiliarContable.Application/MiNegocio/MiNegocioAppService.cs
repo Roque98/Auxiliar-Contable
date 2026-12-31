@@ -2336,7 +2336,7 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
         dto.Concentracion = total == 0 ? 0 : Math.Round(c.ComprasDelAnio / total * 100, 1);
         dto.Tipo = c.Tipo;
         dto.TipoNombre = AnalisisDeProveedores.Tipos[c.Tipo].Nombre;
-        dto.Mezcla = Mezcla(c.PorTipo);
+        dto.Mezcla = Mezcla(c.PorTipo, c.CuentasPorTipo);
         dto.DiasPromedioDePago = c.DiasPromedioDePago;
         dto.PorcentajeACredito = c.PorcentajeACredito;
         if (_lista.Buscar(c.Rfc) is { } r)
@@ -2349,15 +2349,25 @@ public class MiNegocioAppService : AuxiliarContableAppService, IMiNegocioAppServ
     }
 
     /// <summary>El reparto de lo comprado por tipo, en % (los tipos sin compra no salen).</summary>
-    internal static List<Entes.ParteDeLaMezclaDto> Mezcla(IReadOnlyDictionary<string, decimal> porTipo)
+    internal static List<Entes.ParteDeLaMezclaDto> Mezcla(IReadOnlyDictionary<string, decimal> porTipo,
+        IReadOnlyDictionary<string, HashSet<string>>? cuentasPorTipo = null)
     {
         var total = porTipo.Values.Where(v => v > 0).Sum();
         return total == 0 ? [] : porTipo.Where(x => x.Value > 0).OrderByDescending(x => x.Value)
-            .Select(x => new Entes.ParteDeLaMezclaDto
+            .Select(x =>
             {
-                Tipo = x.Key,
-                Nombre = AnalisisDeProveedores.Tipos.TryGetValue(x.Key, out var t) ? t.Nombre : x.Key,
-                Porcentaje = Math.Round(x.Value / total * 100, 1),
+                var trato = Entes.TratoFiscal.De(x.Key);
+                return new Entes.ParteDeLaMezclaDto
+                {
+                    Tipo = x.Key,
+                    Nombre = AnalisisDeProveedores.Tipos.TryGetValue(x.Key, out var t) ? t.Nombre : x.Key,
+                    Porcentaje = Math.Round(x.Value / total * 100, 1),
+                    Importe = Math.Round(x.Value, 2),
+                    Cuentas = cuentasPorTipo?.GetValueOrDefault(x.Key)?.OrderBy(c => c, StringComparer.Ordinal)
+                        .Select(c => $"{c} {HojaContable.DelCatalogo(c)?.Nombre ?? HojaContable.DelCatalogo(HojaContable.Rubro(c))?.Nombre}".Trim())
+                        .ToList() ?? [],
+                    Isr = trato.Isr, Iva = trato.Iva, Fundamento = trato.Fundamento,
+                };
             }).ToList();
     }
 
