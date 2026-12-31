@@ -332,6 +332,35 @@
       </table>
     </div>
     <p class="im-nota">Los conceptos con <i class="bi bi-chevron-right" aria-hidden="true"></i> se abren hasta la factura (del mes elegido).</p>
+    @if (vista() === 'iva' && porTasa(); as pt) {
+      <h3 class="im-subtitulo-chico">Por tasa de IVA en {{ nombreDelMes(mes) }}</h3>
+      <p class="im-nota">Lo cobrado y lo pagado en el mes (sin IVA), repartido según el desglose de cada XML. Toca una tasa para ver sus facturas en la bitácora.</p>
+      <div class="im-tasas">
+        @for (lado of [{ t: 'Ingresos cobrados', s: 'emitida', r: pt.cobrado }, { t: 'Gastos pagados', s: 'recibida', r: pt.pagado }]; track lado.s) {
+          <div class="im-papel-caja">
+            <table class="im-papel">
+              <caption>{{ lado.t }}</caption>
+              <thead><tr><th>Tasa</th><th class="im-num">Base</th><th class="im-num">IVA</th><th class="im-num">Facturas</th></tr></thead>
+              <tbody>
+                @for (r of lado.r; track r.tasa) {
+                  <tr>
+                    <td>@if (r.tasa !== 'sin_xml') {
+                      <a routerLink="/sistema" [queryParams]="{ cliente: clienteId(), anio: anio, mes: mes, sentido: lado.s, iva: r.tasa }">{{ r.titulo }}</a>
+                    } @else { {{ r.titulo }} }</td>
+                    <td class="im-num">{{ r.base | number: '1.2-2' }}</td><td class="im-num">{{ r.iva | number: '1.2-2' }}</td><td class="im-num">{{ r.facturas }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="ig-vacio">Nada en el mes.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+      <p class="im-nota"><strong>Proporción de actos gravados:</strong>
+        @if (pt.proporcion !== null) { {{ pt.proporcion | number: '1.2-4' }} %. } @else { no aplica. }
+        {{ pt.explicacion }}</p>
+    }
   } @else if (papel(); as pp) {
     <p class="ig-vacio">@if (pp.actualizando || !pp.calculado) { Recalculando con lo último que subiste… } @else { Este impuesto no tiene cálculo en este mes. }</p>
   } @else {

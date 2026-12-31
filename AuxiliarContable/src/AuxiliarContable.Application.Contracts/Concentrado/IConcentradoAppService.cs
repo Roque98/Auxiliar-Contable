@@ -20,6 +20,9 @@ public interface IConcentradoAppService : IApplicationService
     /// <summary>El papel de trabajo del ISR, IVA e IEPS con un renglón por concepto y una columna por mes (enero al mes pedido).</summary>
     Task<PapelDelAnioDto> GetPapelDelAnioAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>Lo cobrado y lo pagado del mes por tasa de IVA (16, 8, 0, exento, no objeto) y la proporción del art. 5-V LIVA.</summary>
+    Task<IvaPorTasaDelMesDto> GetIvaPorTasaAsync(Guid organizacionId, int anio, int mes);
+
     /// <summary>
     /// Las facturas detrás de un renglón del cálculo: <paramref name="detalle"/> = ingresos, deducciones, iva_cobrado,
     /// iva_acreditable o retenciones. <paramref name="soloDelMes"/>: solo lo que movió el mes (si no, de enero al mes).
@@ -509,5 +512,33 @@ public class FilaDelPapelDto
 
     /// <summary>Un importe por mes, de enero (índice 0) al mes pedido; null si ese mes no trae el renglón.</summary>
     public List<decimal?> Importes { get; set; } = [];
+}
+
+public class IvaPorTasaDelMesDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool Calculado { get; set; }
+
+    /// <summary>Ingresos cobrados en el mes, repartidos por tasa según su XML.</summary>
+    public List<RenglonPorTasaDto> Cobrado { get; set; } = [];
+
+    /// <summary>Gastos pagados en el mes, repartidos por tasa según su XML.</summary>
+    public List<RenglonPorTasaDto> Pagado { get; set; } = [];
+
+    /// <summary>Actos gravados (16, 8, 7 y 0 %) entre gravados más exentos, en %; null si no hay actos.</summary>
+    public decimal? Proporcion { get; set; }
+
+    public string Explicacion { get; set; } = "";
+}
+
+public class RenglonPorTasaDto
+{
+    /// <summary>16, 8, 7, 0, exento, no_objeto o sin_xml.</summary>
+    public string Tasa { get; set; } = "";
+    public string Titulo { get; set; } = "";
+    public decimal Base { get; set; }
+    public decimal Iva { get; set; }
+    public int Facturas { get; set; }
 }
 

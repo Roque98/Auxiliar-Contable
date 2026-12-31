@@ -5,7 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { mesPorOmision } from '../concentrado/concentrado';
 import {
   ConcentradoService, DeudasFiscalesDto, DetalleDeRenglonDto, FacturaExplicadaDto, GrupoDeFacturasDto, ObligacionFiscalDto,
-  PapelDelAnioDto, PataDelSoporteDto, RenglonDelPapel, SoporteDePolizaDto,
+  IvaPorTasaDelMesDto, PapelDelAnioDto, PataDelSoporteDto, RenglonDelPapel, SoporteDePolizaDto,
 } from '../concentrado/concentrado.service';
 import { DocumentosService, MESES, abrirDocumento } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
@@ -67,6 +67,7 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
   readonly vista = signal<VistaDeImpuestos>('resumen');
   readonly vistas = computed(() => vistasQueAplican((this.deudas()?.obligaciones ?? []).map(o => o.clave)));
   readonly papel = signal<PapelDelAnioDto | null>(null);
+  readonly porTasa = signal<IvaPorTasaDelMesDto | null>(null);
   /** El papel del impuesto de la pestaña, con sus columnas: de enero al mes si acumula, o solo el mes si es definitivo. */
   readonly papelVisto = computed(() => {
     const p = this.papel()?.impuestos.find(i => i.clave === this.vista());
@@ -143,10 +144,12 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
       this.niveles.set([]);
       this.deudas.set(null);
       this.papel.set(null);
+      this.porTasa.set(null);
     }
     this.cargando.set(true);
     this.error.set(null);
     this.api.papelDelAnio(id, this.anio, this.mes).subscribe({ next: p => this.papel.set(p), error: () => this.papel.set(null) });
+    this.api.ivaPorTasa(id, this.anio, this.mes).subscribe({ next: p => this.porTasa.set(p), error: () => this.porTasa.set(null) });
     this.api.deudasFiscales(id, this.anio, this.mes).subscribe({
       next: d => {
         this.deudas.set(d);
