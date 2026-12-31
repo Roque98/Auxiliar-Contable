@@ -44,6 +44,30 @@ export interface BitacoraFiscalDto {
   recortada: boolean;
 }
 
+export interface RenglonContableDto {
+  mes: number;
+  tipo: string;
+  numero: number;
+  fecha: string;
+  concepto: string;
+  uuid: string | null;
+  categoria: string | null;
+  rfc: string | null;
+  forma: string | null;
+  cuenta: string;
+  nombre: string;
+  debe: number;
+  haber: number;
+  texto: string;
+}
+
+export interface BitacoraContableDto {
+  anio: number;
+  mes: number;
+  mesesSinPolizas: number[];
+  renglones: RenglonContableDto[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class BitacoraFiscalService {
   private readonly rest = inject(RestService);
@@ -52,5 +76,11 @@ export class BitacoraFiscalService {
   facturas(organizacionId: string, anio: number, mes: number): Observable<BitacoraFiscalDto> {
     return this.rest.request<void, BitacoraFiscalDto>(
       { method: 'GET', url: `/api/app/bitacora-fiscal/facturas/${organizacionId}`, params: { anio, mes } }, { apiName: 'Default' });
+  }
+
+  /** Los cargos y abonos de las pólizas ya generadas (mes 0 = todo el año): /polizas/{organizacionId}?anio&mes. */
+  polizas(organizacionId: string, anio: number, mes: number): Observable<BitacoraContableDto> {
+    return this.rest.request<void, BitacoraContableDto>(
+      { method: 'GET', url: `/api/app/bitacora-fiscal/polizas/${organizacionId}`, params: { anio, mes } }, { apiName: 'Default' });
   }
 }

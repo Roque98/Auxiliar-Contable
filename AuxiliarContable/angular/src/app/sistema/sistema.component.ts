@@ -6,7 +6,8 @@ import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { BarraDeFiltrosComponent } from '../shared/filtros/barra-de-filtros.component';
 import { CambioDeFiltro } from '../shared/filtros/barra-de-filtros';
-import { BitacoraFiscalDto, BitacoraFiscalService, FacturaFiscalDto } from './bitacora-fiscal.service';
+import { BitacoraContableDto, BitacoraFiscalDto, BitacoraFiscalService, FacturaFiscalDto, RenglonContableDto } from './bitacora-fiscal.service';
+import { columnasContables, filtrarContable, polizaDe, porCuenta, sumaContable } from './filtros-contables';
 import { FORMAS_DE_PAGO, FiltrosFiscales, SIN_FILTROS, TIPOS, TRATAMIENTOS, columnasFiscales, filtrar, totales } from './filtros-fiscales';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -49,6 +50,15 @@ export class SistemaComponent implements OnInit {
   readonly visibles = computed(() => { const d = this.datos(); return d ? filtrar(d.facturas, this.filtros()) : []; });
   readonly columnas = computed(() => { const d = this.datos(); return d ? columnasFiscales(d.facturas, this.filtros()) : []; });
   readonly suma = computed(() => totales(this.visibles()));
+  readonly contable = signal<BitacoraContableDto | null>(null);
+  readonly filtrosC = signal<FiltrosFiscales>(SIN_FILTROS);
+  readonly polizaAbierta = signal<string | null>(null);
+  readonly visiblesC = computed(() => { const d = this.contable(); return d ? filtrarContable(d.renglones, this.filtrosC()) : []; });
+  readonly columnasC = computed(() => { const d = this.contable(); return d ? columnasContables(d.renglones, this.filtrosC()) : []; });
+  readonly cuentasC = computed(() => porCuenta(this.visiblesC()));
+  readonly sumaC = computed(() => sumaContable(this.visiblesC()));
+  readonly mesesSinPolizas = computed(() => (this.contable()?.mesesSinPolizas ?? []).map(m => MESES[m - 1]).join(', '));
+
   readonly tasasDeLaSuma = computed(() => Object.entries(this.suma().iva).sort((a, b) => Number(b[0]) - Number(a[0])));
 
   ngOnInit(): void {
@@ -73,6 +83,7 @@ export class SistemaComponent implements OnInit {
   ponerLuz(luz: 'fiscal' | 'contable'): void {
     this.luz.set(luz);
     void this.router.navigate([], { queryParams: { luz }, queryParamsHandling: 'merge', replaceUrl: true });
+    this.cargar();
   }
 
   cargar(): void {
@@ -80,6 +91,13 @@ export class SistemaComponent implements OnInit {
     if (!id) return;
     this.cargando.set(true);
     this.error.set(null);
+    if (this.luz() === 'contable') {
+      this.api.polizas(id, this.anio, this.mes).subscribe({
+        next: d => { this.contable.set(d); this.cargando.set(false); },
+        error: e => { this.error.set(mensajeDeError(e, 'No se pudieron leer las pólizas.')); this.cargando.set(false); },
+      });
+      return;
+    }
     this.api.facturas(id, this.anio, this.mes).subscribe({
       next: d => { this.datos.set(d); this.cargando.set(false); },
       error: e => { this.error.set(mensajeDeError(e, 'No se pudieron leer las facturas.')); this.cargando.set(false); },
@@ -91,6 +109,35 @@ export class SistemaComponent implements OnInit {
   cambiarFiltro(c: CambioDeFiltro): void { this.filtros.set({ ...this.filtros(), [c.columna]: c.seleccion }); }
   limpiar(): void { this.filtros.set(SIN_FILTROS); }
   alternar(f: FacturaFiscalDto): void { this.abierta.set(this.abierta() === f.documentoId ? null : f.documentoId); }
+
+  buscarC(texto: string): void { this.filtrosC.set({ ...this.filtrosC(), texto }); }
+  fechaC(campo: 'desde' | 'hasta', valor: string): void { this.filtrosC.set({ ...this.filtrosC(), [campo]: valor ?? '' }); }
+  cambiarFiltroC(c: CambioDeFiltro): void { this.filtrosC.set({ ...this.filtrosC(), [c.columna]: c.seleccion }); }
+  limpiarC(): void { this.filtrosC.set(SIN_FILTROS); }
+
+  /** Ir más a fondo: de la línea del resumen a solo los movimientos de esa cuenta. */
+  aFondo(cuenta: string): void { this.filtrosC.set({ ...this.filtrosC(), cuenta: [cuenta] }); }
+
+  clavePoliza(r: RenglonContableDto): string { return polizaDe(r); }
+  alternarPoliza(r: RenglonContableDto): void { const k = polizaDe(r); this.polizaAbierta.set(this.polizaAbierta() === k ? null : k); }
+
+  /** La póliza completa (todos sus cargos y abonos, aunque el filtro deje ver solo uno). */
+  polizaCompleta(r: RenglonContableDto): RenglonContableDto[] {
+    const k = polizaDe(r);
+    return this.contable()?.renglones.filter(x => polizaDe(x) === k) ?? [];
+  }
+
+  /** Primer renglón visible de cada póliza: ahí se abre el detalle para no repetirlo. */
+  esPrimero(i: number): boolean {
+    const v = this.visiblesC();
+    return i === v.findIndex(x => polizaDe(x) === polizaDe(v[i]));
+  }
+
+  exportarC(): void {
+    const enc = ['Mes', 'Póliza', 'Fecha', 'Cuenta', 'Nombre', 'Concepto', 'Detalle', 'Debe', 'Haber', 'UUID', 'RFC', 'Categoría'];
+    const filas = this.visiblesC().map(r => [r.mes, `${r.tipo} ${r.numero}`, r.fecha, r.cuenta, r.nombre, r.concepto, r.texto, r.debe, r.haber, r.uuid, r.rfc, r.categoria]);
+    this.descargar([enc, ...filas], `bitacora-contable-${this.anio}-${this.mes || 'anual'}.csv`);
+  }
 
   ivaDe(f: FacturaFiscalDto): number { return f.tasas.reduce((s, x) => s + x.iva, 0); }
 
@@ -104,11 +151,15 @@ export class SistemaComponent implements OnInit {
     const filas = this.visibles().map(f => [f.fecha, f.sentido, f.tipo, f.serieFolio, f.uuid, f.contraparteRfc, f.contraparteNombre, f.usoCfdi, f.metodoPago,
       f.formaPago, f.moneda, f.tipoDeCambio, f.subTotal, f.descuento, tasa(f, '16', 'iva'), tasa(f, '8', 'iva'), tasa(f, '7', 'iva'), tasa(f, '0', 'base'),
       f.baseExenta, f.baseNoObjeto, f.ivaRetenido, f.isrRetenido, f.ieps, f.total, f.proporcion, f.primerConcepto]);
-    const csv = [enc, ...filas].map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    this.descargar([enc, ...filas], `bitacora-fiscal-${this.anio}-${this.mes || 'anual'}.csv`);
+  }
+
+  private descargar(tabla: unknown[][], nombre: string): void {
+    const csv = tabla.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `bitacora-fiscal-${this.anio}-${this.mes || 'anual'}.csv`;
+    a.download = nombre;
     a.click();
     URL.revokeObjectURL(url);
   }

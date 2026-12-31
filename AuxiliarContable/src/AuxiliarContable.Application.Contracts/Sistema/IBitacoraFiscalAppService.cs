@@ -13,6 +13,9 @@ public interface IBitacoraFiscalAppService : IApplicationService
 {
     /// <summary>mes 1-12, o 0 para todo el año.</summary>
     Task<BitacoraFiscalDto> GetFacturasAsync(Guid organizacionId, int anio, int mes);
+
+    /// <summary>Los movimientos de las pólizas ya generadas del mes (mes 0 = todo el año), renglón por renglón, para filtrarlos por cuenta.</summary>
+    Task<BitacoraContableDto> GetPolizasAsync(Guid organizacionId, int anio, int mes);
 }
 
 public class BitacoraFiscalDto
@@ -66,4 +69,33 @@ public class IvaPorTasaDto
     public string Tasa { get; set; } = "";
     public decimal Base { get; set; }
     public decimal Iva { get; set; }
+}
+
+public class BitacoraContableDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    /// <summary>Meses del periodo que todavía no tienen pólizas generadas.</summary>
+    public List<int> MesesSinPolizas { get; set; } = [];
+    public List<RenglonContableDto> Renglones { get; set; } = [];
+}
+
+/// <summary>Un cargo o abono de una póliza, con los datos de la póliza repetidos para poder filtrar.</summary>
+public class RenglonContableDto
+{
+    public int Mes { get; set; }
+    /// <summary>Ingresos, Egresos o Diario.</summary>
+    public string Tipo { get; set; } = "";
+    public int Numero { get; set; }
+    public string Fecha { get; set; } = "";
+    public string Concepto { get; set; } = "";
+    public string? Uuid { get; set; }
+    public string? Categoria { get; set; }
+    public string? Rfc { get; set; }
+    public string? Forma { get; set; }
+    public string Cuenta { get; set; } = "";
+    public string Nombre { get; set; } = "";
+    public decimal Debe { get; set; }
+    public decimal Haber { get; set; }
+    public string Texto { get; set; } = "";
 }
