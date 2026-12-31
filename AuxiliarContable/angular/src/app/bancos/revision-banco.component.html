@@ -1,0 +1,216 @@
+<div class="rb">
+  <a class="rb-regresar" routerLink="/mi-informacion/dinero" [queryParams]="{ cliente: clienteId() }"><i class="bi bi-arrow-left" aria-hidden="true"></i> Bancos</a>
+
+  <p class="rb-consejo"><i class="bi bi-lightbulb" aria-hidden="true"></i> Si subes tu información día con día, tu contabilidad y tus impuestos serán más exactos.</p>
+
+  @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
+
+  @if (cargando()) {
+    <p class="rb-nota"><span class="ig-girando" aria-hidden="true"></span> Leyendo tu archivo… (un estado de cuenta largo puede tardar un poco)</p>
+  } @else if (datos(); as d) {
+    <h1 class="rb-titulo">{{ d.nombre }}</h1>
+
+    @switch (paso()) {
+      @case ('clase') {
+        <section class="rb-tarjeta" aria-labelledby="rb-pregunta">
+          <h2 id="rb-pregunta">Esto parece un <strong>{{ titulo(d.claseDetectada).toLowerCase() }}</strong>. ¿Es correcto?</h2>
+          <div class="rb-botones">
+            <button type="button" class="btn btn-primary" (click)="esCorrecto()" [disabled]="ocupado() || !d.puedeEditar">Sí, es correcto</button>
+            <button type="button" class="btn btn-outline-secondary" (click)="paso.set('elegir')" [disabled]="!d.puedeEditar">No, es otra cosa</button>
+          </div>
+        </section>
+      }
+      @case ('elegir') {
+        <section class="rb-tarjeta" aria-labelledby="rb-elegir">
+          <h2 id="rb-elegir">¿Qué es entonces?</h2>
+          <div class="rb-opciones">
+            @for (c of clases; track c.clave) {
+              <button type="button" class="rb-opcion" (click)="elegirClase(c.clave)" [disabled]="ocupado()">
+                <i [class]="'bi ' + c.icono" aria-hidden="true"></i>
+                <strong>{{ c.titulo }}</strong>
+                <small>{{ c.ayuda }}</small>
+              </button>
+            }
+          </div>
+        </section>
+      }
+      @case ('listo') {
+        <section class="rb-tarjeta rb-listo" aria-labelledby="rb-listo">
+          <h2 id="rb-listo"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> ¡Listo! Quedó confirmado.</h2>
+          <p>Con esto lo amarramos con tus facturas, tu control interno y tu nómina.</p>
+          <p><strong>¿Subirás algo más aquí o en otra de las opciones?</strong></p>
+          <div class="rb-botones">
+            <a class="btn btn-primary" routerLink="/mi-informacion/dinero" [queryParams]="{ cliente: clienteId() }"><i class="bi bi-bank" aria-hidden="true"></i> Otro de bancos</a>
+            <a class="btn btn-outline-primary" routerLink="/mi-informacion/facturas" [queryParams]="{ cliente: clienteId() }"><i class="bi bi-file-earmark-code" aria-hidden="true"></i> Facturas</a>
+            <a class="btn btn-outline-primary" routerLink="/mi-informacion/control" [queryParams]="{ cliente: clienteId() }"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Control interno o nómina</a>
+            <a class="btn btn-outline-secondary" routerLink="/mi-informacion/todo" [queryParams]="{ cliente: clienteId() }">No, por hoy es todo</a>
+          </div>
+          @if (d.puedeEditar) {
+            <button type="button" class="btn btn-link rb-volver" (click)="volverARevisar()">Volver a ver lo que leí</button>
+          }
+        </section>
+      }
+      @default {
+        @if (cuenta(); as c) {
+          <section class="rb-tarjeta" aria-labelledby="rb-lei">
+            <div class="rb-cabecera">
+              <h2 id="rb-lei">Esta es la información que leí</h2>
+              <span class="rb-chip">{{ titulo(c.clase) }}</span>
+              @if (d.puedeEditar) {
+                <button type="button" class="btn btn-link rb-cambiar" (click)="paso.set('elegir')">No es {{ titulo(c.clase).toLowerCase() }}</button>
+              }
+            </div>
+            @if (d.avisoDeLectura) { <div class="ig-alerta ig-alerta-aviso" role="status">{{ d.avisoDeLectura }}</div> }
+
+            @if (!editandoCuenta()) {
+              <dl class="rb-datos">
+                <div><dt>Banco</dt><dd>{{ c.banco || 'sin leer' }}</dd></div>
+                <div><dt>Terminación</dt><dd>{{ c.terminacion ? '•••• ' + c.terminacion : 'sin leer' }}</dd></div>
+                <div><dt>Cuenta</dt><dd>{{ tipoDeCuenta(c.tipoDeCuenta) }}</dd></div>
+                @if (!esTransferencia()) {
+                  <div><dt>Periodo</dt><dd>{{ c.periodoInicial || '¿?' }} al {{ c.periodoFinal || '¿?' }}</dd></div>
+                  <div><dt>Saldo inicial</dt><dd>{{ c.saldoInicial != null ? (c.saldoInicial | currency: 'MXN' : 'symbol-narrow') : 'sin leer' }}</dd></div>
+                  <div><dt>Saldo final (banco)</dt><dd>{{ c.saldoFinal != null ? (c.saldoFinal | currency: 'MXN' : 'symbol-narrow') : 'sin leer' }}</dd></div>
+                }
+                @if (c.tipoDeCuenta === 'credito') {
+                  <div><dt>Intereses</dt><dd>{{ c.intereses != null ? (c.intereses | currency: 'MXN' : 'symbol-narrow') : 'sin decir' }}</dd></div>
+                  <div><dt>Pago para no generar intereses</dt><dd>{{ c.pagoParaNoGenerarIntereses != null ? (c.pagoParaNoGenerarIntereses | currency: 'MXN' : 'symbol-narrow') : 'sin decir' }}</dd></div>
+                }
+              </dl>
+              @if (d.puedeEditar) {
+                <button type="button" class="btn btn-outline-secondary rb-chico" (click)="editarCuenta()"><i class="bi bi-pencil" aria-hidden="true"></i> Corregir estos datos</button>
+              }
+            } @else {
+              <form class="rb-form" (ngSubmit)="pedirConfirmacionDeCuenta()">
+                <label><span>Banco</span><input class="ig-control" name="banco" maxlength="80" [(ngModel)]="borradorCuenta.banco" /></label>
+                <label><span>Terminación (4 dígitos)</span><input class="ig-control" name="term" maxlength="4" inputmode="numeric" pattern="[0-9]{0,4}" [(ngModel)]="borradorCuenta.terminacion" /></label>
+                <label><span>Tipo de cuenta</span>
+                  <select class="ig-control" name="tipo" [(ngModel)]="borradorCuenta.tipoDeCuenta">
+                    <option [ngValue]="null">Sin decir</option>
+                    @for (t of tiposDeCuenta; track t.clave) { <option [ngValue]="t.clave">{{ t.titulo }}</option> }
+                  </select>
+                </label>
+                @if (!esTransferencia()) {
+                  <label><span>Del</span><input class="ig-control" type="date" name="pi" [(ngModel)]="borradorCuenta.periodoInicial" /></label>
+                  <label><span>Al</span><input class="ig-control" type="date" name="pf" [(ngModel)]="borradorCuenta.periodoFinal" /></label>
+                  <label><span>Saldo inicial</span><input class="ig-control" type="number" step="0.01" name="si" [(ngModel)]="borradorCuenta.saldoInicial" /></label>
+                  <label><span>Saldo final</span><input class="ig-control" type="number" step="0.01" name="sf" [(ngModel)]="borradorCuenta.saldoFinal" /></label>
+                }
+                @if (borradorCuenta.tipoDeCuenta === 'credito') {
+                  <label><span>Intereses cobrados</span><input class="ig-control" type="number" step="0.01" min="0" name="int" [(ngModel)]="borradorCuenta.intereses" /></label>
+                  <label><span>Pago para no generar intereses</span><input class="ig-control" type="number" step="0.01" min="0" name="png" [(ngModel)]="borradorCuenta.pagoParaNoGenerarIntereses" /></label>
+                }
+                <div class="rb-botones rb-ancho">
+                  <button type="submit" class="btn btn-primary rb-chico">Guardar</button>
+                  <button type="button" class="btn btn-outline-secondary rb-chico" (click)="editandoCuenta.set(false); noEstoySeguro()">Cancelar</button>
+                </div>
+              </form>
+            }
+          </section>
+
+          @if (confirmacion(); as cf) {
+            <div class="rb-seguro" role="alertdialog" aria-labelledby="rb-seguro">
+              <p id="rb-seguro"><i class="bi bi-question-circle-fill" aria-hidden="true"></i> <strong>¿Está seguro?</strong></p>
+              <ul>@for (x of cf.cambios; track x) { <li>{{ x }}</li> }</ul>
+              <div class="rb-botones">
+                <button type="button" class="btn btn-primary rb-chico" (click)="siEstoySeguro()" [disabled]="ocupado()">Sí, estoy seguro</button>
+                <button type="button" class="btn btn-outline-secondary rb-chico" (click)="noEstoySeguro()">No, déjalo como estaba</button>
+              </div>
+            </div>
+          }
+
+          @if (esTransferencia()) {
+            <section class="rb-tarjeta">
+              <p class="rb-nota">Las transferencias se guardan y se amarran solas con tus facturas, tu control interno y tu nómina; al cerrar el mes se confirman con el estado de cuenta.</p>
+            </section>
+          } @else {
+            <section class="rb-tarjeta" aria-labelledby="rb-movs">
+              <div class="rb-cabecera">
+                <h2 id="rb-movs">Movimientos <small>en el orden del banco</small></h2>
+                @if (corregidos()) { <span class="rb-chip rb-chip-editado">{{ corregidos() }} corregido{{ corregidos() === 1 ? '' : 's' }}</span> }
+              </div>
+              <div class="rb-tabla-caja">
+                <table class="rb-tabla">
+                  <thead><tr><th>#</th><th>Fecha</th><th>Concepto</th><th class="rb-num">Entra</th><th class="rb-num">Sale</th>@if (d.puedeEditar) {<th><span class="visually-hidden">Corregir</span></th>}</tr></thead>
+                  <tbody>
+                    @for (m of movimientos(); track $index; let i = $index) {
+                      @if (editando() === i) {
+                        <tr class="rb-editando"><td colspan="6">
+                          <ng-container *ngTemplateOutlet="formulario" />
+                        </td></tr>
+                      } @else {
+                        <tr [class.rb-editado]="m.editado">
+                          <td class="rb-n">{{ i + 1 }}</td>
+                          <td class="rb-fecha">{{ m.fecha }}</td>
+                          <td>{{ m.concepto }} @if (m.editado) { <i class="bi bi-pencil-fill rb-marca" [title]="'Corregido. Antes: ' + (m.antes ?? '')" aria-label="Corregido"></i> }</td>
+                          <td class="rb-num rb-entra">@if (m.naturaleza === 'abono') { {{ m.importe | currency: 'MXN' : 'symbol-narrow' }} }</td>
+                          <td class="rb-num">@if (m.naturaleza === 'cargo') { {{ m.importe | currency: 'MXN' : 'symbol-narrow' }} }</td>
+                          @if (d.puedeEditar) {
+                            <td class="rb-acciones">
+                              <button type="button" class="btn btn-link rb-icono" (click)="editar(i)" title="Corregir" aria-label="Corregir"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+                              <button type="button" class="btn btn-link rb-icono" (click)="pedirBorrar(i)" title="Quitar" aria-label="Quitar"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                            </td>
+                          }
+                        </tr>
+                      }
+                    } @empty {
+                      <tr><td colspan="6" class="rb-nota">No hay movimientos. Puedes agregarlos tú.</td></tr>
+                    }
+                    @if (editando() === -1) {
+                      <tr class="rb-editando"><td colspan="6"><ng-container *ngTemplateOutlet="formulario" /></td></tr>
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr><th colspan="3">Suma</th><th class="rb-num rb-entra">{{ cuadre().entradas | currency: 'MXN' : 'symbol-narrow' }}</th><th class="rb-num">{{ cuadre().salidas | currency: 'MXN' : 'symbol-narrow' }}</th>@if (d.puedeEditar) {<th></th>}</tr>
+                  </tfoot>
+                </table>
+              </div>
+              @if (d.puedeEditar && editando() === null) {
+                <button type="button" class="btn btn-outline-secondary rb-chico" (click)="agregar()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar un movimiento que no leí</button>
+              }
+
+              <div class="rb-cuadre" [class.rb-cuadre-ok]="cuadre().cuadra === true" [class.rb-cuadre-mal]="cuadre().cuadra === false">
+                @if (cuadre().saldoFinalCalculado == null) {
+                  Sin saldo inicial no puedo comprobar las sumas. Si lo tienes, agrégalo en los datos de la cuenta.
+                } @else {
+                  Saldo inicial {{ cuenta()?.saldoInicial | currency: 'MXN' : 'symbol-narrow' }}
+                  {{ c.tipoDeCuenta === 'credito' ? '+ cargos − pagos' : '+ entradas − salidas' }} =
+                  <strong>{{ cuadre().saldoFinalCalculado | currency: 'MXN' : 'symbol-narrow' }}</strong>.
+                  @if (cuadre().cuadra === true) { <span><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Coincide con el saldo final del banco.</span> }
+                  @else if (cuadre().cuadra === false) { <span><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> El banco dice {{ cuenta()?.saldoFinal | currency: 'MXN' : 'symbol-narrow' }}: hay una diferencia de {{ cuadre().diferencia | currency: 'MXN' : 'symbol-narrow' }}. Revisa los importes.</span> }
+                }
+              </div>
+            </section>
+          }
+
+          @if (d.puedeEditar) {
+            <div class="rb-final">
+              <button type="button" class="btn btn-primary rb-grande" (click)="yaEstaCorrecta()" [disabled]="ocupado() || editando() !== null || editandoCuenta() || !!confirmacion()">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i> Esta información ya está correcta
+              </button>
+              @if (cuadre().cuadra === false) { <small>Todavía hay diferencia con el saldo del banco; si así viene, puedes confirmarlo y el despacho lo revisa.</small> }
+            </div>
+          }
+        }
+      }
+    }
+  }
+</div>
+
+<ng-template #formulario>
+  <form class="rb-form" (ngSubmit)="pedirConfirmacion()">
+    <label><span>Fecha</span><input class="ig-control" type="date" name="f" [(ngModel)]="borrador.fecha" /></label>
+    <label class="rb-ancho"><span>Concepto</span><input class="ig-control" name="c" maxlength="300" [(ngModel)]="borrador.concepto" required /></label>
+    <label><span>Es</span>
+      <select class="ig-control" name="n" [(ngModel)]="borrador.naturaleza">
+        <option value="abono">Entrada (abono)</option>
+        <option value="cargo">Salida (cargo)</option>
+      </select>
+    </label>
+    <label><span>Importe</span><input class="ig-control" type="number" step="0.01" min="0" name="i" [(ngModel)]="borrador.importe" required /></label>
+    <div class="rb-botones rb-ancho">
+      <button type="submit" class="btn btn-primary rb-chico" [disabled]="!borrador.concepto.trim()">Guardar cambio</button>
+      <button type="button" class="btn btn-outline-secondary rb-chico" (click)="cancelarEdicion()">Cancelar</button>
+    </div>
+  </form>
+</ng-template>

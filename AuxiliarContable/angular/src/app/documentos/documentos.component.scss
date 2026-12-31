@@ -253,3 +253,25 @@ h2 {
   border-radius: var(--ig-radio);
   padding: var(--ig-esp-3);
 }
+
+.dc-consejo {
+  margin: 0; padding: var(--ig-esp-2) var(--ig-esp-3); border-radius: var(--ig-radio-md);
+  background: var(--ig-acento-suave); color: var(--ig-acento-texto); font-size: var(--ig-texto-sm);
+}
+.dc-guiado { align-self: flex-start; font-size: var(--ig-texto-sm); }
+.dc-subida-revisar { font-size: var(--ig-texto-sm); font-weight: var(--ig-peso-medio); white-space: nowrap; }
+.dc-bancos {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+  li { display: flex; align-items: center; justify-content: space-between; gap: var(--ig-esp-3); padding: var(--ig-esp-2) 0; border-top: 1px solid var(--ig-gris-claro); }
+  li:first-child { border-top: 0; }
+  a { display: flex; flex-direction: column; text-decoration: none; color: var(--ig-tinta); min-width: 0; }
+  a small { color: var(--ig-texto-secundario); font-size: var(--ig-texto-xs); }
+}
+.dc-bancos-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-estado {
+  font-size: var(--ig-texto-xs); padding: .15rem .6rem; border-radius: var(--ig-radio-pastilla); white-space: nowrap;
+  background: var(--ig-gris-fondo); color: var(--ig-tinta-suave);
+}
+.dc-estado-ok { background: var(--ig-exito-suave); color: var(--ig-exito-texto); }
+.dc-estado-medio { background: var(--ig-alerta-suave); color: var(--ig-alerta-texto); }
+.dc-estado-pendiente { background: var(--ig-error-suave); color: var(--ig-error-texto); }
