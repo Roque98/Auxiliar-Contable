@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AuxiliarContable.Concentrado;
@@ -1348,6 +1348,9 @@ public class ProveedorResumenDto
     public string Tipo { get; set; } = "";
 
     public string TipoNombre { get; set; } = "";
+
+    /// <summary>A qué va lo comprado, en % por tipo (insumo, gasto, activo_fijo…), de mayor a menor.</summary>
+    public List<Entes.ParteDeLaMezclaDto> Mezcla { get; set; } = [];
 
     /// <summary>Días que en promedio pasan de la factura a crédito al pago (ponderado por importe); null sin compras a crédito pagadas.</summary>
     public int? DiasPromedioDePago { get; set; }
