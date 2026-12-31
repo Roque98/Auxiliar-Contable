@@ -184,6 +184,33 @@
               <app-renglones titulo="Estado de resultados" [renglones]="resultado()" />
               @for (a of ef.advertencias; track a) { <p class="cf-nota">{{ a }}</p> }
             </section>
+            <section class="cf-hoja cf-notas">
+              <h2>Notas a los estados financieros</h2>
+              <p class="cf-nota">Borrador armado con las cifras del mes. Para escribir lo que falta y descargar el paquete en PDF o Word:
+                <a routerLink="/estados-financieros" [queryParams]="{ cliente: clienteId(), vista: 'notas', anio: anio(), mes: mes() }">abrir las notas completas</a>.</p>
+              @for (n of ef.notas ?? []; track $index) {
+                <article class="cf-nota-ef">
+                  <h3>{{ $index + 1 }}. {{ n.titulo }}</h3>
+                  <p>{{ n.texto }}</p>
+                </article>
+              } @empty {
+                <p class="cf-nota">El motor todavía no arma notas para este mes.</p>
+              }
+            </section>
+            @if (ef.revelaciones?.length) {
+              <section class="cf-hoja">
+                <h2>Revelaciones que piden las NIF</h2>
+                <p class="cf-nota">Lista de verificación: lo que debe decir el paquete según las normas que aplican.</p>
+                <table class="cf-tabla">
+                  <thead><tr><th>Norma</th><th>Párrafo</th><th>Qué revelar</th></tr></thead>
+                  <tbody>
+                    @for (r of ef.revelaciones; track $index) {
+                      <tr><td>{{ r.norma }}</td><td>{{ r.parrafo }}</td><td><strong>{{ r.titulo }}</strong> {{ r.texto }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </section>
+            }
           } @else {
             <p class="cf-nota">El motor no pudo armar los estados de este mes. @for (a of e.resultado.avisos; track a) { {{ a }} }</p>
           }
