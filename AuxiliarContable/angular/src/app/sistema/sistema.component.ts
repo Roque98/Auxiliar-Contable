@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
+import { OperacionDto, OperacionesService } from '../mi-informacion/operaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { BarraDeFiltrosComponent } from '../shared/filtros/barra-de-filtros.component';
 import { CambioDeFiltro } from '../shared/filtros/barra-de-filtros';
@@ -27,6 +28,7 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 export class SistemaComponent implements OnInit {
   private readonly api = inject(BitacoraFiscalService);
   private readonly perfiles = inject(PerfilFiscalService);
+  private readonly operaciones = inject(OperacionesService);
   private readonly ruta = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -53,6 +55,11 @@ export class SistemaComponent implements OnInit {
   readonly contable = signal<BitacoraContableDto | null>(null);
   readonly filtrosC = signal<FiltrosFiscales>(SIN_FILTROS);
   readonly polizaAbierta = signal<string | null>(null);
+  /** La operación detrás de la póliza abierta, para corregirla aquí mismo. */
+  readonly editando = signal<OperacionDto | null>(null);
+  readonly guardando = signal(false);
+  readonly aviso = signal<string | null>(null);
+  edicion = { fecha: '', descripcion: '', contraparte: '', importe: null as number | null };
   readonly visiblesC = computed(() => { const d = this.contable(); return d ? filtrarContable(d.renglones, this.filtrosC()) : []; });
   readonly columnasC = computed(() => { const d = this.contable(); return d ? columnasContables(d.renglones, this.filtrosC()) : []; });
   readonly cuentasC = computed(() => porCuenta(this.visiblesC()));
@@ -119,7 +126,51 @@ export class SistemaComponent implements OnInit {
   aFondo(cuenta: string): void { this.filtrosC.set({ ...this.filtrosC(), cuenta: [cuenta] }); }
 
   clavePoliza(r: RenglonContableDto): string { return polizaDe(r); }
-  alternarPoliza(r: RenglonContableDto): void { const k = polizaDe(r); this.polizaAbierta.set(this.polizaAbierta() === k ? null : k); }
+  alternarPoliza(r: RenglonContableDto): void {
+    const k = polizaDe(r);
+    this.polizaAbierta.set(this.polizaAbierta() === k ? null : k);
+    this.editando.set(null);
+  }
+
+  /** Solo las pólizas que vienen de una operación (las de cierre no) se corrigen desde aquí. */
+  editable(r: RenglonContableDto): boolean { return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(r.operacion ?? ''); }
+
+  editar(r: RenglonContableDto): void {
+    const id = this.clienteId();
+    if (!id) return;
+    this.aviso.set(null);
+    this.operaciones.delMes(id, this.anio, r.mes).subscribe({
+      next: d => {
+        const o = d.operaciones.find(x => x.id === r.operacion);
+        if (!o) { this.error.set('No encontré la operación de esta póliza; quizá se juntó con otra. Ábrela en la mesa.'); return; }
+        this.edicion = { fecha: o.fecha.slice(0, 10), descripcion: o.descripcion, contraparte: o.contraparte ?? '', importe: o.importe };
+        this.editando.set(o);
+      },
+      error: e => this.error.set(mensajeDeError(e, 'No se pudo leer la operación.')),
+    });
+  }
+
+  /**
+   * Guarda la corrección en la operación misma: de ahí sale todo lo demás. El sistema marca ese mes y rehace solo su
+   * contabilidad y sus impuestos (las facturas, el banco y el control interno ligados no se tocan).
+   */
+  guardarEdicion(): void {
+    const id = this.clienteId();
+    const o = this.editando();
+    if (!id || !o || !this.edicion.descripcion.trim()) return;
+    this.guardando.set(true);
+    this.operaciones.actualizar(id, o.id, {
+      fecha: this.edicion.fecha, sentido: o.sentido, importe: this.edicion.importe || null,
+      descripcion: this.edicion.descripcion.trim(), contraparte: this.edicion.contraparte.trim() || null,
+    }).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.editando.set(null);
+        this.aviso.set('Guardado en la operación. La contabilidad y los impuestos de ese mes se rehacen solos en unos minutos; vuelve a cargar para ver las pólizas nuevas.');
+      },
+      error: e => { this.guardando.set(false); this.error.set(mensajeDeError(e, 'No se pudo guardar el cambio.')); },
+    });
+  }
 
   /** La póliza completa (todos sus cargos y abonos, aunque el filtro deje ver solo uno). */
   polizaCompleta(r: RenglonContableDto): RenglonContableDto[] {

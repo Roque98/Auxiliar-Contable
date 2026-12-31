@@ -62,3 +62,21 @@
   dt { font-size: var(--ig-texto-xs); color: var(--ig-texto-secundario); font-weight: normal; }
   dd { margin: 0; word-break: break-all; }
 }
+
+.si-edicion {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: var(--ig-borde);
+  border-radius: 0.5rem;
+
+  .si-nota { grid-column: 1 / -1; margin: 0; }
+}
+
+.si-edicion-botones {
+  display: flex;
+  gap: 0.5rem;
+  align-items: end;
+}

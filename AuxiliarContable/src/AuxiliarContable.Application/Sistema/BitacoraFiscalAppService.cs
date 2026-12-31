@@ -155,7 +155,7 @@ public class BitacoraFiscalAppService : AuxiliarContableAppService, IBitacoraFis
             {
                 yield return new RenglonContableDto
                 {
-                    Mes = mes, Tipo = p.Tipo, Numero = p.Numero, Fecha = p.Fecha, Concepto = p.Concepto, Uuid = p.Uuid,
+                    Mes = mes, Operacion = p.Operacion, Tipo = p.Tipo, Numero = p.Numero, Fecha = p.Fecha, Concepto = p.Concepto, Uuid = p.Uuid,
                     Categoria = p.Categoria, Rfc = p.Rfc, Forma = p.Forma, Cuenta = m.Cuenta, Nombre = m.Nombre,
                     Debe = m.Debe, Haber = m.Haber, Texto = m.Texto
                 };

@@ -37,6 +37,7 @@
   </div>
 
   @if (error(); as e) { <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div> }
+  @if (aviso(); as a) { <div class="ig-alerta ig-alerta-exito" role="status">{{ a }}</div> }
 
   @if (luz() === 'contable') {
     @if (contable(); as c) {
@@ -119,7 +120,25 @@
                         }
                       </tbody>
                     </table>
-                    <a class="btn btn-link btn-sm" routerLink="/mesa" [queryParams]="{ cliente: clienteId() }">Corregir cómo se registra en la mesa</a>
+                    @if (editando(); as o) {
+                      <form class="si-edicion" (ngSubmit)="guardarEdicion()">
+                        <p class="si-nota">Corrige la operación de esta póliza. El cambio se guarda en la operación y desde ahí se rehacen la contabilidad y los impuestos del mes.</p>
+                        <label class="si-campo"><span>Fecha</span><input class="ig-control" type="date" name="fecha" [(ngModel)]="edicion.fecha" required /></label>
+                        <label class="si-campo"><span>Descripción</span><input class="ig-control" name="descripcion" [(ngModel)]="edicion.descripcion" required maxlength="500" /></label>
+                        <label class="si-campo"><span>Con quién</span><input class="ig-control" name="contraparte" [(ngModel)]="edicion.contraparte" maxlength="200" /></label>
+                        <label class="si-campo"><span>Importe</span><input class="ig-control" type="number" min="0.01" step="0.01" name="importe" [(ngModel)]="edicion.importe" /></label>
+                        <div class="si-edicion-botones">
+                          <button type="submit" class="btn btn-primary btn-sm" [disabled]="guardando() || !edicion.descripcion.trim()">
+                            <i class="bi bi-check2" aria-hidden="true"></i> Guardar y recalcular</button>
+                          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="editando.set(null)">Cancelar</button>
+                        </div>
+                      </form>
+                    } @else {
+                      @if (editable(r)) {
+                        <button type="button" class="btn btn-outline-primary btn-sm" (click)="editar(r)"><i class="bi bi-pencil" aria-hidden="true"></i> Editar la operación</button>
+                      }
+                      <a class="btn btn-link btn-sm" routerLink="/mesa" [queryParams]="{ cliente: clienteId() }">Corregir cómo se registra en la mesa</a>
+                    }
                   </td>
                 </tr>
               }
