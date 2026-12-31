@@ -11,11 +11,13 @@ namespace AuxiliarContable.HealthChecks;
 /// <summary>
 /// Cada 5 minutos avanza las solicitudes de Descarga Masiva en proceso (cada una se pregunta cada 15 minutos) y baja los
 /// paquetes listos. Una vez al día, desde las 6:00 (hora de México) y a partir del día 3, pide sola la descarga del mes
-/// anterior de los clientes que no mandaron nada (<see cref="DescargadorMasivo"/>).
+/// anterior de los clientes que no mandaron nada (<see cref="DescargadorMasivo"/>). Y cada 8 horas, el mes en curso de
+/// cada cliente con e.firma.
 /// </summary>
 public class DescargaMasivaWorker : AsyncPeriodicBackgroundWorkerBase
 {
     private DateOnly? _ultimoCierre;
+    private DateTime _ultimoMesEnCurso = DateTime.MinValue;
 
     public DescargaMasivaWorker(AbpAsyncTimer timer, IServiceScopeFactory serviceScopeFactory)
         : base(timer, serviceScopeFactory)
@@ -48,6 +50,17 @@ public class DescargaMasivaWorker : AsyncPeriodicBackgroundWorkerBase
             if (deLosPagos > 0)
             {
                 log.LogInformation("Descarga masiva: se pidieron las facturas que pagan los complementos de {Clientes} clientes.", deLosPagos);
+            }
+        }
+
+        // El mes en curso, cada 8 horas por cliente (se revisa cada media hora quién ya le toca).
+        if (DateTime.UtcNow - _ultimoMesEnCurso > TimeSpan.FromMinutes(30))
+        {
+            _ultimoMesEnCurso = DateTime.UtcNow;
+            var enCurso = await descargador.PedirMesEnCursoAsync(hoy);
+            if (enCurso > 0)
+            {
+                log.LogInformation("Descarga masiva: se pidió el mes en curso de {Clientes} clientes.", enCurso);
             }
         }
 

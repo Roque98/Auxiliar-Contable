@@ -275,3 +275,14 @@ h2 {
 .dc-estado-ok { background: var(--ig-exito-suave); color: var(--ig-exito-texto); }
 .dc-estado-medio { background: var(--ig-alerta-suave); color: var(--ig-alerta-texto); }
 .dc-estado-pendiente { background: var(--ig-error-suave); color: var(--ig-error-texto); }
+
+.dc-sat {
+  display: flex; gap: var(--ig-esp-2); align-items: flex-start; padding: var(--ig-esp-2) var(--ig-esp-3);
+  border-radius: var(--ig-radio-md); background: var(--ig-gris-fondo); font-size: var(--ig-texto-sm);
+  > i { font-size: 1.1rem; margin-top: .1rem; }
+  div { display: flex; flex-direction: column; gap: .1rem; }
+  small { color: var(--ig-texto-secundario); }
+}
+.dc-sat-ok { background: var(--ig-exito-suave); > i { color: var(--ig-exito); } }
+.dc-sat-fallo { background: var(--ig-error-suave); color: var(--ig-error-texto); > i { color: var(--ig-error); } }
+.dc-dia { margin-left: auto; }
