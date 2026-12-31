@@ -37,7 +37,7 @@ describe('pólizas de una factura', () => {
 
 describe('pestañas y columnas del papel', () => {
   it('solo salen las pestañas de los impuestos que le aplican', () => {
-    expect(vistasQueAplican(['isr', 'iva', 'ret_iva']).map(v => v.clave)).toEqual(['resumen', 'papel', 'isr', 'iva']);
+    expect(vistasQueAplican(['isr', 'iva', 'ret_iva']).map(v => v.clave)).toEqual(['resumen', 'papel', 'informativo', 'isr', 'iva']);
   });
 
   it('acumulativo ve de enero al mes; definitivo solo el mes', () => {

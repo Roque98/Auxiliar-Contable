@@ -279,6 +279,61 @@
   }
  </div>
  }
+} @else if (vista() === 'informativo') {
+  <header class="im-encabezado-formal" aria-label="Encabezado">
+    <p class="im-entidad">{{ nombreDelCliente() }}</p>
+    <h2 class="im-titulo-estado">Complementos de pago de {{ nombreDelMes(mes) }} {{ anio }}</h2>
+    <p class="im-moneda">(Informativo: no cambia el cálculo)</p>
+  </header>
+  @if (complementos(); as cm) {
+    <p class="im-nota">Cada complemento con las facturas que paga (parcialidad, saldo anterior, lo pagado y lo que queda), con su XML y PDF.</p>
+    <div class="im-archivos">
+      <span><strong>Cobrado con complemento:</strong> {{ totalesDeComplementos().cobrado | currency: 'MXN' : 'symbol-narrow' }}</span>
+      <span><strong>Pagado con complemento:</strong> {{ totalesDeComplementos().pagado | currency: 'MXN' : 'symbol-narrow' }}</span>
+      @if (cm.complementos.length) {
+        <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="descargarComplementos()" [disabled]="bajandoZip()">
+          <i class="bi bi-file-earmark-zip" aria-hidden="true"></i> {{ bajandoZip() ? 'Armando el .zip…' : 'Descargar complementos con sus PDF (.zip)' }}</button>
+      }
+    </div>
+    @if (cm.recortada) { <p class="im-nota">Son muchos CFDI en el mes: se revisaron los primeros.</p> }
+    @for (c of cm.complementos; track c.documentoId) {
+      <section class="im-poliza">
+        <p class="im-poliza-cabeza">
+          <span class="ig-etiqueta">{{ c.sentido === 'emitido' ? 'Cobro a cliente' : 'Pago a proveedor' }}</span>
+          <strong>{{ c.contraparteNombre || c.contraparteRfc }}</strong> · {{ c.contraparteRfc }} · {{ c.fecha }}
+          <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="verDocumento(c.documentoId, 'application/xml')"><i class="bi bi-file-earmark-code" aria-hidden="true"></i> XML</button>
+          @if (c.pdfId) { <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="verDocumento(c.pdfId, 'application/pdf')"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF</button> }
+          @else { <small class="im-nota">sin PDF</small> }
+        </p>
+        @for (p of c.pagos; track $index) {
+          <p class="im-nota">Pago del {{ p.fecha?.slice(0, 10) }} · forma {{ p.forma }} · {{ p.monto | currency: (p.moneda || 'MXN') : 'symbol-narrow' }}</p>
+          <table class="im-poliza-tabla">
+            <thead><tr><th>Factura pagada</th><th class="im-num">Parcialidad</th><th class="im-num">Saldo anterior</th><th class="im-num">Pagado</th><th class="im-num">Saldo insoluto</th><th>Archivos</th></tr></thead>
+            <tbody>
+              @for (f of p.facturas; track f.uuid) {
+                <tr>
+                  <td>{{ f.serieFolio || f.uuid.slice(0, 8) }}<small>{{ f.uuid }}</small></td>
+                  <td class="im-num">{{ f.parcialidad }}</td>
+                  <td class="im-num">{{ f.saldoAnterior | number: '1.2-2' }}</td>
+                  <td class="im-num">{{ f.pagado | number: '1.2-2' }}</td>
+                  <td class="im-num">{{ f.saldoInsoluto | number: '1.2-2' }}</td>
+                  <td>
+                    @if (f.documentoId) { <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="verDocumento(f.documentoId, 'application/xml')">XML</button> }
+                    @if (f.pdfId) { <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="verDocumento(f.pdfId, 'application/pdf')">PDF</button> }
+                    @if (!f.documentoId) { <small class="im-nota">no está en la bóveda</small> }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+    } @empty {
+      <p class="ig-vacio">No hay complementos de pago con fecha de este mes.</p>
+    }
+  } @else {
+    <div class="ig-esqueleto im-esqueleto" aria-hidden="true"></div>
+  }
 } @else if (vista() === 'papel') {
   <header class="im-encabezado-formal" aria-label="Encabezado">
     <p class="im-entidad">{{ nombreDelCliente() }}</p>

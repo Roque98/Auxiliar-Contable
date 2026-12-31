@@ -71,6 +71,43 @@ export interface BitacoraContableDto {
   renglones: RenglonContableDto[];
 }
 
+export interface FacturaPagadaDto {
+  uuid: string;
+  serieFolio: string | null;
+  parcialidad: number | null;
+  saldoAnterior: number;
+  pagado: number;
+  saldoInsoluto: number;
+  documentoId: string | null;
+  pdfId: string | null;
+}
+
+export interface PagoDelComplementoDto {
+  fecha: string | null;
+  forma: string | null;
+  moneda: string | null;
+  monto: number;
+  facturas: FacturaPagadaDto[];
+}
+
+export interface ComplementoDto {
+  documentoId: string;
+  pdfId: string | null;
+  uuid: string | null;
+  fecha: string | null;
+  sentido: 'emitido' | 'recibido';
+  contraparteRfc: string;
+  contraparteNombre: string | null;
+  pagos: PagoDelComplementoDto[];
+}
+
+export interface ComplementosDelMesDto {
+  anio: number;
+  mes: number;
+  complementos: ComplementoDto[];
+  recortada: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class BitacoraFiscalService {
   private readonly rest = inject(RestService);
@@ -79,6 +116,18 @@ export class BitacoraFiscalService {
   facturas(organizacionId: string, anio: number, mes: number): Observable<BitacoraFiscalDto> {
     return this.rest.request<void, BitacoraFiscalDto>(
       { method: 'GET', url: `/api/app/bitacora-fiscal/facturas/${organizacionId}`, params: { anio, mes } }, { apiName: 'Default' });
+  }
+
+  /** Lo informativo: los complementos de pago del mes con las facturas que pagan. */
+  complementos(organizacionId: string, anio: number, mes: number): Observable<ComplementosDelMesDto> {
+    return this.rest.request<void, ComplementosDelMesDto>(
+      { method: 'GET', url: `/api/app/bitacora-fiscal/complementos/${organizacionId}`, params: { anio, mes } }, { apiName: 'Default' });
+  }
+
+  /** Los complementos del mes con sus XML y PDF (y los de las facturas que pagan) en un .zip. */
+  complementosZip(organizacionId: string, anio: number, mes: number): Observable<Blob> {
+    return this.rest.request<void, Blob>(
+      { method: 'GET', url: `/api/app/bitacora-fiscal/complementos-zip/${organizacionId}`, params: { anio, mes }, responseType: 'blob' }, { apiName: 'Default' });
   }
 
   /** Los cargos y abonos de las pólizas ya generadas (mes 0 = todo el año): /polizas/{organizacionId}?anio&mes. */
