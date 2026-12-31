@@ -61,6 +61,7 @@ public class NormativaAppService : AuxiliarContableAppService, INormativaAppServ
         ("activo_fijo", "Compra de activo fijo"),
         ("regularizacion", "Declaraciones atrasadas, multas o recargos"),
         ("medios_defensa", "Recursos, juicios o acuerdos conclusivos"),
+        ("seguros", "Contrata, paga o cobra seguros o fianzas"),
     ];
 
     private readonly IRepository<AnalisisNormativo, Guid> _analisis;
