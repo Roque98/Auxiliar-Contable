@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { MisLeyesComponent } from './mis-leyes.component';
@@ -13,12 +13,13 @@ import { MisLeyesComponent } from './mis-leyes.component';
 @Component({
   selector: 'app-pagina-mis-leyes',
   standalone: true,
-  imports: [FormsModule, MisLeyesComponent],
+  imports: [FormsModule, RouterLink, MisLeyesComponent],
   template: `
     <header class="pl-cabecera">
       <h1>Subir ley municipal</h1>
       <p class="pl-nota">¿Tu municipio o tu estado tiene un reglamento o ley que el asistente no conoce? Súbelo aquí en PDF y lo leemos para
         que el asistente lo use en sus respuestas. También se lo puedes mandar al asistente por el chat (con el clip) y él lo guarda aquí.</p>
+      <a class="btn btn-link btn-sm pl-dof" routerLink="/dof"><i class="bi bi-newspaper" aria-hidden="true"></i> Ver lo que publicó el DOF (reformas y leyes nuevas)</a>
       @if (clientes(); as lista) {
         @if (lista.length > 1) {
           <label class="pl-campo">
@@ -45,6 +46,7 @@ import { MisLeyesComponent } from './mis-leyes.component';
   styles: [`
     .pl-cabecera { display: flex; flex-direction: column; gap: var(--ig-esp-2); margin-bottom: var(--ig-esp-4); }
     h1 { font-size: var(--ig-titulo-2); font-weight: var(--ig-peso-semi); margin: 0; }
+    .pl-dof { align-self: flex-start; padding-left: 0; }
     .pl-nota { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); max-width: 70ch; }
     .pl-campo { display: flex; flex-direction: column; gap: var(--ig-esp-1); font-size: var(--ig-texto-sm); max-width: 28rem; }
   `],

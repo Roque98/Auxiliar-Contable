@@ -140,6 +140,11 @@ export const APP_ROUTES: Routes = [
   },
   {
     // «Subir ley municipal»: «Mis leyes» del cliente en su propio apartado. El servidor decide qué clientes ve cada quien.
+    path: 'dof',
+    loadComponent: () => import('./dof/dof.component').then(c => c.DofComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: 'mis-leyes',
     loadComponent: () => import('./mis-leyes/pagina-mis-leyes.component').then(c => c.PaginaMisLeyesComponent),
     canActivate: [authGuard],
