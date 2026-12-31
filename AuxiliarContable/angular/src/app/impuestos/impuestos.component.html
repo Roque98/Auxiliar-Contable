@@ -214,10 +214,10 @@
         <div class="im-archivos">
           @if (n.f.origen; as o) {
             <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="verDocumento(o.documentoId, 'application/xml')">
-              <i class="bi bi-filetype-xml" aria-hidden="true"></i> Ver XML</button>
+              <i class="bi bi-file-earmark-code" aria-hidden="true"></i> Ver XML</button>
             @if (o.pdfId) {
               <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="verDocumento(o.pdfId, 'application/pdf')">
-                <i class="bi bi-filetype-pdf" aria-hidden="true"></i> Ver PDF</button>
+                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Ver PDF</button>
             } @else { <span class="im-nota">No se ha subido su PDF.</span> }
           }
           @if (n.f.polizas?.length) {
