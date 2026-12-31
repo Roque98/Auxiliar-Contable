@@ -461,6 +461,67 @@ public class DescargadorMasivo : ITransientDependency
     /// Al cerrar el mes: pide sola la descarga del mes anterior de cada cliente con e.firma que no mandó nada (lo marcó o
     /// no hay ni una factura de ese mes) y al que todavía no se le pidió.
     /// </summary>
+    /// <summary>Cada cuánto se piden solas las facturas del mes en curso (Excel «Para claudio»: «descarga cada 8 horas»).</summary>
+    public static readonly TimeSpan CadaCuantoElMesEnCurso = TimeSpan.FromHours(8);
+
+    /// <summary>
+    /// Pide solas las emitidas y recibidas del mes en curso (del día 1 a este momento) de los clientes con e.firma vigente
+    /// y su consentimiento, si su última solicitud de ese mes tiene más de 8 horas. Así «Mis facturas» se llena sola
+    /// aunque el cliente no suba nada. Un cliente que falle no detiene a los demás.
+    /// </summary>
+    public async Task<int> PedirMesEnCursoAsync(DateTime hoyEnMexico)
+    {
+        if (!_sat.EstaConfigurado)
+        {
+            return 0;
+        }
+
+        var (anio, mes) = (hoyEnMexico.Year, hoyEnMexico.Month);
+        var ahoraUtc = _reloj.Now.ToUniversalTime();
+        var limite = ahoraUtc - CadaCuantoElMesEnCurso;
+        List<Guid> clientes;
+        using (var uow = _unidades.Begin(requiresNew: true))
+        {
+            var conEfirma = (await _credenciales.GetListAsync(c => c.CerCifrado != null && c.ConsentimientoUtc != null
+                                                                   && (c.VigenteHastaUtc == null || c.VigenteHastaUtc > ahoraUtc)))
+                .Select(c => c.OrganizacionId).ToList();
+            var recientes = (await _solicitudes.GetListAsync(s => s.Anio == anio && s.Mes == mes && conEfirma.Contains(s.OrganizacionId)
+                                                                  && (s.SolicitadaUtc > limite || s.Estado == EstadoDeDescargaMasiva.EnProceso)))
+                .Select(s => s.OrganizacionId).ToHashSet();
+            clientes = conEfirma.Where(o => !recientes.Contains(o)).ToList();
+            await uow.CompleteAsync();
+        }
+
+        var pedidos = 0;
+        foreach (var org in clientes)
+        {
+            try
+            {
+                using var uow = _unidades.Begin(requiresNew: true);
+                if (await ProblemaConLaEfirmaAsync(org) != null)
+                {
+                    await uow.CompleteAsync();
+                    continue;
+                }
+
+                await PedirAsync(org, anio, mes, emitidas: true, recibidas: true, automatica: true);
+                await uow.CompleteAsync();
+                pedidos++;
+            }
+            catch (DescargaMasivaNoDisponibleException ex)
+            {
+                Logger.LogInformation("La descarga masiva del SAT no respondió al pedir el mes en curso: {Mensaje}", ex.Message);
+                break;
+            }
+            catch (Exception ex) when (ex is UserFriendlyException or CryptographicException or AbpException)
+            {
+                Logger.LogWarning("No se pudo pedir la descarga del mes en curso del cliente {Organizacion}: {Mensaje}", org, ex.Message);
+            }
+        }
+
+        return pedidos;
+    }
+
     public async Task<int> PedirCierreDeMesAsync(DateTime hoyEnMexico)
     {
         if (hoyEnMexico.Day < DiaDelCierre || !_sat.EstaConfigurado)

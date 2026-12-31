@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -6,6 +7,8 @@ import { ClienteVisibleDto, EstadoDeDocumento, PerfilFiscalService } from '../pe
 import { chatEncendido } from '../shared/chat';
 import { OperacionDto, OperacionesService } from '../mi-informacion/operaciones.service';
 import { PatasComponent } from '../mi-informacion/patas.component';
+import { ActualizacionDelSatDto, ActualizacionSatService } from './actualizacion-sat.service';
+import { diaDe } from './dia';
 import { ArchivoDeBancoDto, RevisionBancoService, tituloDeClase } from '../bancos/revision-banco.service';
 import {
   DocumentoDeBovedaDto,
@@ -45,7 +48,7 @@ const POR_PAGINA = 20;
 @Component({
   selector: 'app-documentos',
   standalone: true,
-  imports: [FormsModule, RouterLink, PatasComponent],
+  imports: [FormsModule, RouterLink, PatasComponent, DatePipe],
   templateUrl: './documentos.component.html',
   styleUrls: ['./documentos.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -104,6 +107,13 @@ export class DocumentosComponent implements OnInit {
   readonly clasificadas = signal<FacturasClasificadasDto | null>(null);
   readonly clasificando = signal(false);
   readonly lado = signal<'recibida' | 'emitida'>('recibida');
+  /** Filtro por día dentro del mes (null = todo el mes). */
+  readonly dia = signal<number | null>(null);
+  readonly diasConFacturas = computed(() => [...new Set((this.clasificadas()?.facturas ?? [])
+    .filter(f => f.lado === this.lado()).map(f => diaDe(f.fecha)).filter((d): d is number => d !== null))].sort((a, b) => a - b));
+  /** Facturas: la última descarga del SAT (cada 8 horas) y si falló. */
+  private readonly sat = inject(ActualizacionSatService);
+  readonly actualizacion = signal<ActualizacionDelSatDto | null>(null);
   readonly abierta = signal<string | null>(null);
   readonly grupos = computed(() => {
     const c = this.clasificadas();
@@ -111,7 +121,8 @@ export class DocumentosComponent implements OnInit {
       return [];
     }
     const porCategoria = new Map<string, FacturaClasificadaDto[]>();
-    for (const f of c.facturas.filter(x => x.lado === this.lado())) {
+    const dia = this.dia();
+    for (const f of c.facturas.filter(x => x.lado === this.lado() && (dia === null || diaDe(x.fecha) === dia))) {
       porCategoria.set(f.categoria, [...(porCategoria.get(f.categoria) ?? []), f]);
     }
     return [...porCategoria.entries()]
@@ -185,7 +196,14 @@ export class DocumentosComponent implements OnInit {
     if (id) {
       this.recargar();
       this.cargarBancos();
+      this.cargarActualizacion();
     }
+  }
+
+  cargarActualizacion(): void {
+    const id = this.clienteId();
+    if (this.zona !== 'facturas' || !id) return;
+    this.sat.obtener(id).subscribe({ next: a => this.actualizacion.set(a), error: () => this.actualizacion.set(null) });
   }
 
   cargarBancos(): void {
@@ -462,3 +480,4 @@ const CATEGORIAS: Record<string, { nombre: string; clase: string; orden: number 
   nomina: { nombre: 'Nómina', clase: 'ig-etiqueta-tinta', orden: 13 },
   traslado: { nombre: 'Traslado', clase: 'ig-etiqueta-tinta', orden: 14 },
 };
+

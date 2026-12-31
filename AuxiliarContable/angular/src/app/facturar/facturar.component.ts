@@ -7,6 +7,7 @@ import { forkJoin, of } from 'rxjs';
 import { DocumentosService, TipoDeDocumento } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
+import { EnteDto, EntesService } from '../entes/entes.service';
 import {
   AlertaDeConceptoDto,
   BusquedaDeClaveDto,
@@ -58,6 +59,13 @@ export class FacturarComponent implements OnInit {
   private readonly ruta = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly operaciones = inject(OperacionesService);
+  private readonly entesApi = inject(EntesService);
+  /** Los entes del cliente (Mi negocio): para precargar al receptor y para ofrecer darlo de alta si es nuevo. */
+  readonly entes = signal<EnteDto[]>([]);
+  /** Receptor recién pedido que no está entre los entes: «¿lo damos de alta?». */
+  readonly paraDarDeAlta = signal<ReceptorDto | null>(null);
+  /** Código postal del domicilio fiscal del cliente (público en general lo lleva como lugar de expedición). */
+  private cpDelCliente: string | null = null;
   /** La solicitud recién enviada, como operación: se pregunta cómo se cobra y su control interno. */
   readonly porAmarrar = signal<OperacionDto | null>(null);
   /** El despacho (ve a todos los clientes): solo él ve la cola y atiende. */
@@ -127,6 +135,7 @@ export class FacturarComponent implements OnInit {
     this.atendiendo.set(null);
     if (id) {
       void this.router.navigate([], { queryParams: { cliente: id }, replaceUrl: true });
+      this.cargarEntes(id);
       this.api.delCliente(id).subscribe({
         next: d => {
           if (id === this.clienteId()) {
@@ -160,6 +169,59 @@ export class FacturarComponent implements OnInit {
     this.error.set(null);
     this.aviso.set(null);
     this.pidiendo.set(true);
+  }
+
+  private cargarEntes(id: string): void {
+    const hoy = new Date();
+    this.entesApi.lista(id, hoy.getFullYear(), hoy.getMonth() + 1).subscribe({
+      next: e => this.entes.set([...e.entes].sort((a, b) => Number(b.papeles.includes('cliente')) - Number(a.papeles.includes('cliente'))
+        || a.nombre.localeCompare(b.nombre))),
+      error: () => this.entes.set([]),
+    });
+    this.perfiles.obtener(id).subscribe({
+      next: p => { this.cpDelCliente = p.campos.find(c => c.clave === 'codigo_postal')?.valor?.trim() || null; },
+      error: () => { this.cpDelCliente = null; },
+    });
+  }
+
+  /** Precarga al receptor desde un ente (Mi negocio). */
+  usarEnte(rfc: string): void {
+    const e = this.entes().find(x => x.rfc === rfc);
+    if (!e) return;
+    this.receptor = { rfc: e.rfc, nombre: e.nombre, codigoPostal: e.codigoPostal ?? '', regimen: e.regimen ?? '' };
+    this.aviso.set(e.codigoPostal && e.regimen ? 'Se llenó con los datos del ente: revísalos.'
+      : 'Se llenó con lo que hay del ente; falta su código postal o régimen: pídele su constancia.');
+  }
+
+  /**
+   * Venta a quien no da sus datos (Anexo 20, guía de llenado del CFDI 4.0): RFC genérico XAXX010101000, régimen 616 «Sin
+   * obligaciones fiscales», uso S01 «Sin efectos fiscales» y el código postal del lugar de expedición (el del cliente).
+   */
+  publicoEnGeneral(): void {
+    this.receptor = { rfc: 'XAXX010101000', nombre: 'PUBLICO EN GENERAL', codigoPostal: this.cpDelCliente ?? '', regimen: '616' };
+    this.usoCfdi = 'S01';
+    this.aviso.set('Público en general: RFC XAXX010101000, régimen 616 y uso S01. El despacho decide al timbrar si va como factura global del periodo.'
+      + (this.cpDelCliente ? '' : ' Escribe el código postal de tu domicilio fiscal.'));
+  }
+
+  /** Da de alta como ente al receptor nuevo (con lo que se capturó o leyó de su constancia). */
+  darDeAlta(): void {
+    const r = this.paraDarDeAlta();
+    const id = this.clienteId();
+    if (!r || !id) return;
+    this.ocupado.set(true);
+    this.entesApi.guardar(id, { rfc: r.rfc, nombre: r.nombre, regimen: r.regimen || null, codigoPostal: r.codigoPostal || null }).subscribe({
+      next: e => {
+        this.entes.update(l => [...l.filter(x => x.rfc !== e.rfc), e]);
+        this.paraDarDeAlta.set(null);
+        this.ocupado.set(false);
+        this.aviso.set(`${e.nombre} quedó en tus entes (Mi negocio).`);
+      },
+      error: err => {
+        this.error.set(mensajeDeError(err, 'No se pudo dar de alta.'));
+        this.ocupado.set(false);
+      },
+    });
   }
 
   usarReceptor(rfc: string): void {
@@ -318,6 +380,8 @@ export class FacturarComponent implements OnInit {
       next: creada => {
         this.ocupado.set(false);
         this.operaciones.deSolicitud(id, creada.id).subscribe({ next: o => this.porAmarrar.set(o), error: () => undefined });
+        const rfc = s.receptor.rfc;
+        this.paraDarDeAlta.set(rfc !== 'XAXX010101000' && rfc !== 'XEXX010101000' && !this.entes().some(e => e.rfc === rfc) ? s.receptor : null);
         this.pidiendo.set(false);
         this.alertas.set(null);
         this.aviso.set('Solicitud enviada: el despacho la timbrará y aquí verás el XML y el PDF.');

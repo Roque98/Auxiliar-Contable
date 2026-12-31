@@ -41,6 +41,25 @@
         @if (!zona || zona === 'facturas') {
         <div class="dc-zona" data-testid="zona-facturas">
           <h3><i class="bi bi-file-earmark-code" aria-hidden="true"></i> Facturas</h3>
+          @if (zona === 'facturas' && actualizacion(); as a) {
+            <div class="dc-sat" [class.dc-sat-fallo]="a.estado === 'fallo'" [class.dc-sat-ok]="a.estado === 'al_dia' || a.estado === 'sin_facturas'" role="status" data-testid="estado-sat">
+              <i [class]="'bi ' + (a.estado === 'fallo' ? 'bi-exclamation-triangle-fill' : a.estado === 'en_proceso' ? 'bi-arrow-repeat' : a.estado === 'nunca' ? 'bi-cloud-slash' : 'bi-cloud-check')" aria-hidden="true"></i>
+              <div>
+                @switch (a.estado) {
+                  @case ('nunca') { <strong>Todavía no se han bajado tus facturas del SAT.</strong> }
+                  @case ('en_proceso') { <strong>Bajando tus facturas del SAT…</strong> }
+                  @case ('fallo') { <strong>La última descarga del SAT falló.</strong> }
+                  @case ('sin_facturas') { <strong>Al día con el SAT:</strong> no había facturas nuevas. }
+                  @default { <strong>Al día con el SAT:</strong> {{ a.nuevas ? a.nuevas + ' factura' + (a.nuevas === 1 ? '' : 's') + ' nueva' + (a.nuevas === 1 ? '' : 's') + '.' : 'sin facturas nuevas.' }} }
+                }
+                @if (a.ultimaUtc) { <small>Última actualización: {{ a.ultimaUtc | date: 'd MMM, h:mm a' }}.</small> }
+                @if (a.proximaUtc) { <small>La siguiente: {{ a.proximaUtc | date: 'd MMM, h:mm a' }} (cada 8 horas).</small> }
+                @if (a.detalle) { <small>{{ a.detalle }}</small> }
+                @if (a.estado === 'fallo') { <small>Se vuelve a intentar sola; si sigue fallando, el despacho la revisa.</small> }
+                @if (!a.automatica && a.porQueNo) { <small>{{ a.porQueNo }}</small> }
+              </div>
+            </div>
+          }
           <p class="dc-nota">El <strong>XML</strong> de tus facturas emitidas y recibidas (y su PDF si lo tienes). Se acomodan solas en el mes de su fecha.</p>
           <label class="btn btn-primary dc-boton-subir">
             <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i> Subir facturas
@@ -228,6 +247,13 @@
         <div class="dc-lados" role="tablist">
           <button type="button" role="tab" class="dc-chip" [class.dc-chip-activo]="lado() === 'recibida'" [attr.aria-selected]="lado() === 'recibida'" (click)="lado.set('recibida')">Recibidas (compras y gastos)</button>
           <button type="button" role="tab" class="dc-chip" [class.dc-chip-activo]="lado() === 'emitida'" [attr.aria-selected]="lado() === 'emitida'" (click)="lado.set('emitida')">Emitidas (ventas)</button>
+          <label class="dc-campo dc-dia">
+            <span>Día</span>
+            <select class="ig-control" [ngModel]="dia()" (ngModelChange)="dia.set($event)" data-testid="filtro-dia">
+              <option [ngValue]="null">Todo el mes</option>
+              @for (x of diasConFacturas(); track x) { <option [ngValue]="x">{{ x }}</option> }
+            </select>
+          </label>
         </div>
         @for (g of grupos(); track g.categoria) {
           <div class="dc-grupo">
@@ -269,7 +295,7 @@
             </ul>
           </div>
         } @empty {
-          <p class="dc-vacio">No hay facturas {{ lado() === 'recibida' ? 'recibidas' : 'emitidas' }} en el mes.</p>
+          <p class="dc-vacio">No hay facturas {{ lado() === 'recibida' ? 'recibidas' : 'emitidas' }} {{ dia() ? 'el día ' + dia() : 'en el mes' }}.</p>
         }
       } @else if (!clasificando()) {
         <p class="dc-nota">Emitidas y recibidas, por tipo, las PPD por definir, las inversiones, y qué es cada compra para tu giro.</p>

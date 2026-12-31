@@ -25,6 +25,13 @@
 @if (aviso(); as a) {
   <div class="ig-alerta ig-alerta-exito" role="status">{{ a }}</div>
 }
+@if (paraDarDeAlta(); as r) {
+  <div class="ig-alerta ig-alerta-aviso fc-alta" role="status">
+    <span><strong>{{ r.nombre }}</strong> ({{ r.rfc }}) no está en tus entes. ¿Lo damos de alta?</span>
+    <button type="button" class="btn btn-primary btn-sm" (click)="darDeAlta()" [disabled]="ocupado()">Sí, darlo de alta</button>
+    <button type="button" class="btn btn-link btn-sm" (click)="paraDarDeAlta.set(null)">No</button>
+  </div>
+}
 @if (porAmarrar(); as o) {
   <section class="fc-amarrar" aria-labelledby="fc-amarrar" data-testid="por-amarrar">
     <h2 id="fc-amarrar">¿Cómo te la pagan y tienes nota?</h2>
@@ -58,6 +65,16 @@
     <form class="fc-tarjeta fc-forma" (ngSubmit)="pedir()" data-testid="forma">
       <h2>¿A quién se le factura?</h2>
       <div class="fc-renglon">
+        @if (entes().length) {
+          <label class="fc-campo"><span>De mis entes</span>
+            <select class="ig-control" (change)="usarEnte($any($event.target).value)">
+              <option value="">Elegir…</option>
+              @for (e of entes(); track e.rfc) {
+                <option [value]="e.rfc">{{ e.nombre }} ({{ e.rfc }})</option>
+              }
+            </select>
+          </label>
+        }
         @if (d.receptores.length) {
           <label class="fc-campo"><span>Uno de antes</span>
             <select class="ig-control" (change)="usarReceptor($any($event.target).value)">
@@ -70,7 +87,11 @@
         }
         <label class="fc-campo"><span>O sube su constancia (PDF del SAT)</span>
           <input class="ig-control" type="file" accept=".pdf" (change)="leerConstancia($event)" /></label>
+        <div class="fc-campo"><span>¿No te dio sus datos?</span>
+          <button type="button" class="btn btn-outline-secondary" (click)="publicoEnGeneral()"><i class="bi bi-people" aria-hidden="true"></i> Público en general</button>
+        </div>
       </div>
+      <p class="fc-nota">O escríbelos a mano abajo: si es alguien nuevo, al final te pregunto si lo damos de alta en tus entes.</p>
       <div class="fc-renglon">
         <label class="fc-campo"><span>RFC</span>
           <input class="ig-control" name="rfc" [(ngModel)]="receptor.rfc" maxlength="13" required autocomplete="off" /></label>
