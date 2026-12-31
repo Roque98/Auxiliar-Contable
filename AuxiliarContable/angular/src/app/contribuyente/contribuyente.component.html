@@ -1,0 +1,96 @@
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+<div class="ct-encabezado">
+  <div>
+    <h2 class="ct-titulo"><i class="bi bi-person-lines-fill" aria-hidden="true"></i> Datos del contribuyente</h2>
+    <p class="ig-ayuda">Lo de tu constancia de situación fiscal y el estado de tu e.firma, CIEC y sellos, en un solo lugar.</p>
+  </div>
+</div>
+
+@if (perfil(); as p) {
+  <section class="ct-tarjeta" aria-labelledby="ct-csf">
+    <header class="ct-cabeza">
+      <h3 id="ct-csf">Constancia de situación fiscal</h3>
+      <a class="ig-btn ig-btn-secundario" routerLink="/perfil-fiscal" [queryParams]="{ cliente: organizacionId() }">
+        <i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{ p.csf ? 'Actualizar' : 'Subir constancia' }}
+      </a>
+    </header>
+    @if (p.csf) {
+      <p class="ig-ayuda">Leída de «{{ p.csf.nombre }}», subida el {{ p.csf.subidaUtc | date: 'd MMM y' }}.
+        @if (porConfirmar() > 0) { {{ porConfirmar() }} dato(s) por confirmar en Perfil fiscal. }
+      </p>
+    } @else {
+      <p class="ig-ayuda">Todavía no hay constancia: súbela y los datos se llenan solos.</p>
+    }
+    <dl class="ct-datos">
+      @for (d of datos(); track d.clave) {
+        <div [class.ct-ancho]="esLista(d.clave) || d.clave === 'domicilio_fiscal' || d.clave === 'nombre'">
+          <dt>{{ d.etiqueta }} @if (d.valor && !d.confirmado) { <span class="ct-pendiente" title="Sin confirmar">sin confirmar</span> }</dt>
+          @if (esLista(d.clave) && d.valor) {
+            <dd><ul class="ct-lista">@for (x of lista(d.valor); track $index) { <li>{{ x }}</li> }</ul></dd>
+          } @else {
+            <dd>{{ d.valor || '—' }}</dd>
+          }
+        </div>
+      }
+    </dl>
+    @if (p.clasesScian.length > 0) {
+      <p class="ig-ayuda">Giro según INEGI (SCIAN): {{ p.clasesScian[0].clase }} {{ p.clasesScian[0].titulo }}</p>
+    }
+  </section>
+
+  <section class="ct-tarjeta" aria-labelledby="ct-llaves">
+    <header class="ct-cabeza">
+      <h3 id="ct-llaves">e.firma, CIEC y sellos</h3>
+      <a class="ig-btn ig-btn-secundario" routerLink="/credenciales" [queryParams]="{ cliente: organizacionId() }">
+        <i class="bi bi-key" aria-hidden="true"></i> Ver credenciales
+      </a>
+    </header>
+    @if (llaves(); as c) {
+      <ul class="ct-llaves">
+        <li>
+          <span class="ct-nombre"><i class="bi bi-shield-lock" aria-hidden="true"></i> e.firma</span>
+          @if (c.efirma; as f) {
+            <span class="ct-estado" [attr.data-estado]="estado(f.diasParaVencer, f.porVencer)">
+              {{ estado(f.diasParaVencer, f.porVencer) === 'vencida' ? 'Vencida' : 'Vigente' }} hasta {{ f.vigenteHastaUtc | date: 'd MMM y' }}
+            </span>
+          } @else { <span class="ct-estado" data-estado="falta">No está guardada</span> }
+        </li>
+        <li>
+          <span class="ct-nombre"><i class="bi bi-key" aria-hidden="true"></i> CIEC (contraseña del SAT)</span>
+          @if (c.ciec) { <span class="ct-estado" data-estado="vigente">Guardada</span> } @else { <span class="ct-estado" data-estado="falta">No está guardada</span> }
+        </li>
+        @for (s of c.sellos; track s.id) {
+          <li>
+            <span class="ct-nombre"><i class="bi bi-patch-check" aria-hidden="true"></i> Sello {{ s.numeroDeCertificado || s.nombre }}</span>
+            <span class="ct-estado" [attr.data-estado]="estado(s.diasParaVencer, s.porVencer)">
+              {{ estado(s.diasParaVencer, s.porVencer) === 'vencida' ? 'Vencido' : 'Vigente' }} hasta {{ s.vigenteHastaUtc | date: 'd MMM y' }}
+            </span>
+          </li>
+        } @empty {
+          <li>
+            <span class="ct-nombre"><i class="bi bi-patch-check" aria-hidden="true"></i> Sellos para facturar</span>
+            <span class="ct-estado" data-estado="falta">No hay</span>
+          </li>
+        }
+      </ul>
+    } @else if (sinAccesoALlaves()) {
+      <p class="ig-ayuda">No tienes acceso a las credenciales de este negocio.</p>
+    }
+  </section>
+
+  @if (operacion().length > 0) {
+    <section class="ct-tarjeta" aria-labelledby="ct-operacion">
+      <header class="ct-cabeza"><h3 id="ct-operacion">Cómo opera</h3></header>
+      <dl class="ct-datos">
+        @for (d of operacion(); track d.clave) {
+          <div><dt>{{ d.etiqueta }}</dt><dd>{{ d.opciones?.length ? (d.opciones!.find(o => o.valor === d.valor)?.etiqueta ?? d.valor) : d.valor }}</dd></div>
+        }
+      </dl>
+    </section>
+  }
+} @else if (!error()) {
+  <div class="ig-esqueleto ct-esqueleto" aria-hidden="true"></div>
+}

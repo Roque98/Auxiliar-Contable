@@ -805,6 +805,8 @@
     <app-personal [organizacionId]="clienteId()!" [rfc]="rfcDeContratos()" />
   } @else if (pestana() === 'contratos') {
     <app-contratos [organizacionId]="clienteId()!" [rfc]="rfcDeContratos()" />
+  } @else if (pestana() === 'contribuyente') {
+    <app-contribuyente [organizacionId]="clienteId()!" />
   } @else if (pestana() === 'establecimientos') {
     <app-establecimientos [organizacionId]="clienteId()!" />
   } @else if (pestana() === 'platica') {

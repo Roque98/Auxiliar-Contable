@@ -37,6 +37,7 @@ export const CONTRAPARTES: Opcion[] = [
   { clave: 'banco', etiqueta: 'Banco' },
   { clave: 'personal', etiqueta: 'Personal' },
   { clave: 'socio', etiqueta: 'Socio' },
+  { clave: 'interna', etiqueta: 'Interna (política de la empresa)' },
   { clave: 'otro', etiqueta: 'Otro' },
 ];
 
@@ -52,6 +53,8 @@ export const CLASES: Opcion[] = [
   { clave: 'confidencialidad', etiqueta: 'Confidencialidad' },
   { clave: 'sociedad_o_asociacion', etiqueta: 'Sociedad o asociación' },
   { clave: 'comodato', etiqueta: 'Comodato' },
+  { clave: 'reglamento_interior', etiqueta: 'Reglamento interior de trabajo' },
+  { clave: 'politica_interna', etiqueta: 'Política interna' },
   { clave: 'otro', etiqueta: 'Otro' },
 ];
 

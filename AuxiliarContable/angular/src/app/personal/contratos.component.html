@@ -4,11 +4,12 @@
 
 <div class="pt-encabezado">
   <div>
-    <h2 class="pt-titulo"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Contratos</h2>
-    <p class="ig-ayuda">Los contratos del negocio por con quién y de qué son, con su vigencia y su archivo. Los de subcontratación (REPSE) siguen en Nómina.</p>
+    <h2 class="pt-titulo"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Contratos y políticas</h2>
+    <p class="ig-ayuda">Los contratos del negocio por con quién y de qué son, y las políticas de la empresa (reglamento interior, viáticos, crédito a clientes, caja chica…), con su vigencia y su archivo. Los de subcontratación (REPSE) siguen en Nómina.</p>
   </div>
   @if (datos()?.puedeEditar) {
     <div class="pt-acciones">
+      <button type="button" class="ig-btn ig-btn-secundario" (click)="nuevaPolitica()"><i class="bi bi-journal-check" aria-hidden="true"></i> Agregar política</button>
       <button type="button" class="ig-btn ig-btn-secundario" (click)="nuevo()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar contrato</button>
     </div>
   }
@@ -37,7 +38,7 @@
         <button type="button" class="pt-fila" (click)="abrir(c)" [attr.aria-expanded]="abierto() === c.id">
           <span class="pt-quien">
             <strong>{{ c.titulo }}</strong>
-            <span class="pt-sub">{{ c.nombreDelTrabajador || c.nombreDeLaContraparte || c.rfc || 'Sin contraparte' }}</span>
+            <span class="pt-sub">{{ c.contraparte === 'interna' ? 'Política de la empresa' : c.nombreDelTrabajador || c.nombreDeLaContraparte || c.rfc || 'Sin contraparte' }}</span>
           </span>
           <span class="pt-etiquetas">
             <span class="pt-etiqueta">{{ etiqueta('contraparte', c.contraparte) }}</span>
@@ -83,7 +84,7 @@
 <ng-template #formulario>
   @if (borrador(); as b) {
     <form class="pt-formulario" (ngSubmit)="guardar()">
-      <label class="pt-ancho">Nombre del contrato
+      <label class="pt-ancho">{{ b.contraparte === 'interna' ? 'Nombre de la política' : 'Nombre del contrato' }}
         <input class="ig-control" name="titulo" maxlength="200" required placeholder="Renta del local centro" [(ngModel)]="b.titulo" />
       </label>
       <label>Con quién
@@ -96,7 +97,9 @@
           @for (o of clases; track o.clave) { <option [value]="o.clave">{{ o.etiqueta }}</option> }
         </select>
       </label>
-      @if (b.contraparte === 'personal') {
+      @if (b.contraparte === 'interna') {
+        <p class="ig-ayuda pt-ancho">Es una regla de la empresa: no lleva contraparte. Adjunta el documento firmado o publicado.</p>
+      } @else if (b.contraparte === 'personal') {
         <label class="pt-ancho">Trabajador
           <select class="ig-control" name="trabajador" [(ngModel)]="b.trabajadorId">
             <option [ngValue]="null">—</option>
