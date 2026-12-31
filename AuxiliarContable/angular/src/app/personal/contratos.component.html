@@ -1,0 +1,158 @@
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+<div class="pt-encabezado">
+  <div>
+    <h2 class="pt-titulo"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> Contratos</h2>
+    <p class="ig-ayuda">Los contratos del negocio por con quién y de qué son, con su vigencia y su archivo. Los de subcontratación (REPSE) siguen en Nómina.</p>
+  </div>
+  @if (datos()?.puedeEditar) {
+    <div class="pt-acciones">
+      <button type="button" class="ig-btn ig-btn-secundario" (click)="nuevo()"><i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar contrato</button>
+    </div>
+  }
+</div>
+
+@if (borrador() && !abierto()) {
+  <ng-container *ngTemplateOutlet="formulario" />
+}
+
+@if (datos(); as d) {
+  @for (a of d.avisos; track a) {
+    <p class="ig-alerta ig-alerta-aviso">{{ a }}</p>
+  }
+
+  <section class="pt-filtros" aria-label="Filtros">
+    <input type="search" class="ig-control pt-buscar" placeholder="Buscar por nombre, RFC, trabajador o notas"
+      [ngModel]="texto()" (ngModelChange)="texto.set($event)" aria-label="Buscar" />
+    @if (marcados()['rfc'].length > 0) {
+      <p class="ig-ayuda">Solo los de RFC {{ marcados()['rfc'].join(', ') }} ·
+        <button type="button" class="ig-btn-enlace" (click)="alternar('rfc', marcados()['rfc'][0])">ver todos</button></p>
+    }
+    @for (c of columnas(); track c.col) {
+      <fieldset class="pt-grupo">
+        <legend>{{ c.titulo }}</legend>
+        @for (o of c.opciones; track o.clave) {
+          @if (cuantos(c.col, o.clave) > 0 || marcado(c.col, o.clave)) {
+            <label class="pt-casilla" [class.pt-marcada]="marcado(c.col, o.clave)">
+              <input type="checkbox" [checked]="marcado(c.col, o.clave)" (change)="alternar(c.col, o.clave)" />
+              {{ o.etiqueta }} <span class="pt-cuantos">{{ cuantos(c.col, o.clave) }}</span>
+            </label>
+          }
+        }
+      </fieldset>
+    }
+    <p class="ig-ayuda pt-resumen">
+      {{ visibles().length }} de {{ d.contratos.length }}
+      @if (hayFiltros()) { · <button type="button" class="ig-btn-enlace" (click)="limpiar()">Quitar filtros</button> }
+    </p>
+  </section>
+
+  @if (d.contratos.length === 0) {
+    <p class="ig-ayuda">Todavía no hay contratos. Agrégalos con su archivo: renta, servicios, préstamos, laborales…</p>
+  }
+
+  <ul class="pt-lista">
+    @for (c of visibles(); track c.id) {
+      <li class="pt-renglon" [class.pt-abierto]="abierto() === c.id">
+        <button type="button" class="pt-fila" (click)="abrir(c)" [attr.aria-expanded]="abierto() === c.id">
+          <span class="pt-quien">
+            <strong>{{ c.titulo }}</strong>
+            <span class="pt-sub">{{ c.nombreDelTrabajador || c.nombreDeLaContraparte || c.rfc || 'Sin contraparte' }}</span>
+          </span>
+          <span class="pt-etiquetas">
+            <span class="pt-etiqueta">{{ etiqueta('contraparte', c.contraparte) }}</span>
+            <span class="pt-etiqueta">{{ etiqueta('clase', c.clase) }}</span>
+            <span class="pt-etiqueta" [class.pt-alerta]="c.vigencia === 'por_vencer' || c.vigencia === 'vencido'">{{ etiqueta('vigencia', c.vigencia) }}</span>
+          </span>
+          <span class="pt-sub">
+            @if (c.inicio) { {{ c.inicio | date: 'd MMM y' }} } @if (c.fin) { → {{ c.fin | date: 'd MMM y' }} }
+            @if (c.monto) { · {{ c.monto | currency: 'MXN' : 'symbol-narrow' : '1.0-2' }} {{ c.periodicidad || '' }} }
+          </span>
+        </button>
+
+        @if (abierto() === c.id) {
+          <div class="pt-detalle">
+            @if (borrador()) {
+              <ng-container *ngTemplateOutlet="formulario" />
+            } @else {
+              <dl class="pt-datos">
+                <div><dt>RFC</dt><dd>{{ c.rfc || '—' }}</dd></div>
+                <div><dt>Archivo</dt><dd>
+                  @if (c.documentoId) { <button type="button" class="ig-btn-enlace" (click)="verArchivo(c)">{{ c.nombreDelDocumento || 'Abrir' }}</button> } @else { Sin archivo }
+                </dd></div>
+                @if (c.notas) { <div class="pt-ancho"><dt>Notas</dt><dd>{{ c.notas }}</dd></div> }
+              </dl>
+              @if (d.puedeEditar) {
+                <div class="pt-acciones">
+                  <button type="button" class="ig-btn ig-btn-secundario" (click)="quitar(c)"><i class="bi bi-trash" aria-hidden="true"></i> Quitar</button>
+                  <button type="button" class="ig-btn ig-btn-principal" (click)="editar(c)"><i class="bi bi-pencil" aria-hidden="true"></i> Cambiar</button>
+                </div>
+              }
+            }
+          </div>
+        }
+      </li>
+    } @empty {
+      @if (d.contratos.length > 0) { <li class="ig-ayuda">Ninguno cumple esos filtros.</li> }
+    }
+  </ul>
+} @else if (!error()) {
+  <div class="ig-esqueleto pt-esqueleto" aria-hidden="true"></div>
+}
+
+<ng-template #formulario>
+  @if (borrador(); as b) {
+    <form class="pt-formulario" (ngSubmit)="guardar()">
+      <label class="pt-ancho">Nombre del contrato
+        <input class="ig-control" name="titulo" maxlength="200" required placeholder="Renta del local centro" [(ngModel)]="b.titulo" />
+      </label>
+      <label>Con quién
+        <select class="ig-control" name="contraparte" [(ngModel)]="b.contraparte">
+          @for (o of contrapartes; track o.clave) { <option [value]="o.clave">{{ o.etiqueta }}</option> }
+        </select>
+      </label>
+      <label>De qué es
+        <select class="ig-control" name="clase" [(ngModel)]="b.clase">
+          @for (o of clases; track o.clave) { <option [value]="o.clave">{{ o.etiqueta }}</option> }
+        </select>
+      </label>
+      @if (b.contraparte === 'personal') {
+        <label class="pt-ancho">Trabajador
+          <select class="ig-control" name="trabajador" [(ngModel)]="b.trabajadorId">
+            <option [ngValue]="null">—</option>
+            @for (t of datos()?.trabajadores ?? []; track t.id) { <option [ngValue]="t.id">{{ t.nombre }}</option> }
+          </select>
+        </label>
+      } @else {
+        <label>RFC <input class="ig-control" name="rfc" maxlength="13" [(ngModel)]="b.rfc" /></label>
+        <label>Nombre <input class="ig-control" name="nombreContraparte" maxlength="254" [(ngModel)]="b.nombreDeLaContraparte" /></label>
+      }
+      <label>Inicio <input class="ig-control" type="date" name="inicio" [(ngModel)]="b.inicio" /></label>
+      <label>Fin <input class="ig-control" type="date" name="fin" [(ngModel)]="b.fin" /></label>
+      <label>Monto <input class="ig-control" type="number" min="0" step="0.01" name="monto" [(ngModel)]="b.monto" /></label>
+      <label>Cada cuándo
+        <select class="ig-control" name="periodicidad" [(ngModel)]="b.periodicidad">
+          <option [ngValue]="null">—</option>
+          <option value="unico">Una sola vez</option>
+          <option value="mensual">Mensual</option>
+          <option value="bimestral">Bimestral</option>
+          <option value="trimestral">Trimestral</option>
+          <option value="anual">Anual</option>
+          <option value="otro">Otro</option>
+        </select>
+      </label>
+      <label class="pt-ancho">Notas <textarea class="ig-control" name="notas" rows="2" maxlength="2000" [(ngModel)]="b.notas"></textarea></label>
+      <div class="pt-acciones pt-ancho">
+        <label class="ig-btn ig-btn-secundario">
+          <i class="bi bi-paperclip" aria-hidden="true"></i> {{ subiendo() ? 'Subiendo…' : b.documentoId ? 'Cambiar archivo' : 'Adjuntar archivo' }}
+          <input type="file" accept="application/pdf,image/*,.doc,.docx" hidden [disabled]="subiendo()" (change)="subirArchivo($event)" />
+        </label>
+        @if (b.documentoId) { <span class="ig-ayuda"><i class="bi bi-check2" aria-hidden="true"></i> Archivo listo</span> }
+        <button type="button" class="ig-btn ig-btn-secundario" (click)="borrador.set(null)">Cancelar</button>
+        <button type="submit" class="ig-btn ig-btn-principal" [disabled]="guardando() || subiendo() || !b.titulo">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+      </div>
+    </form>
+  }
+</ng-template>

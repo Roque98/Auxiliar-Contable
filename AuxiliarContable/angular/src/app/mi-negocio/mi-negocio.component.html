@@ -800,7 +800,11 @@
       </div>
     }
   } @else if (pestana() === 'entes') {
-    <app-entes [organizacionId]="clienteId()!" [anio]="anio" [mes]="mes" (verProveedor)="abrirProveedor($event)" (verCliente)="abrirCliente($event)" />
+    <app-entes [organizacionId]="clienteId()!" [anio]="anio" [mes]="mes" (verProveedor)="abrirProveedor($event)" (verCliente)="abrirCliente($event)" (verContratos)="verContratosDe($event)" />
+  } @else if (pestana() === 'personal') {
+    <app-personal [organizacionId]="clienteId()!" />
+  } @else if (pestana() === 'contratos') {
+    <app-contratos [organizacionId]="clienteId()!" [rfc]="rfcDeContratos()" />
   } @else if (pestana() === 'platica') {
     <app-acerca-del-negocio [organizacionId]="clienteId()!" />
     <app-lo-que-cuenta [organizacionId]="clienteId()!" />

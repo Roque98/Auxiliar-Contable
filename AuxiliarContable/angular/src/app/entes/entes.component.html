@@ -139,6 +139,9 @@
                     <i class="bi bi-people" aria-hidden="true"></i> Lo que le vendes
                   </button>
                 }
+                <button type="button" class="ig-btn ig-btn-secundario" (click)="verContratos.emit(e.rfc)">
+                  <i class="bi bi-file-earmark-text" aria-hidden="true"></i> Contratos
+                </button>
                 @if (e.ligaDeFacturacion) {
                   <a class="ig-btn ig-btn-secundario" [href]="e.ligaDeFacturacion" target="_blank" rel="noopener noreferrer">
                     <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Sacar factura aquí
