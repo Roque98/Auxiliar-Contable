@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
+import { ModoContador } from '../shared/modo-contador';
 
 interface Pestana {
   ruta: string;
@@ -26,6 +27,7 @@ interface Pestana {
 })
 export class MiInformacionComponent {
   private readonly router = inject(Router);
+  readonly modo = inject(ModoContador);
 
   readonly pestanas: Pestana[] = [
     {
@@ -53,6 +55,11 @@ export class MiInformacionComponent {
     { ruta: 'todo', nombre: 'Todo', icono: 'bi-diagram-3', formas: [] },
     { ruta: 'periodo', nombre: 'Subir varios días', icono: 'bi-calendar-week', formas: [] },
   ];
+
+  /** En modo contador la subida de golpe se llama «Carga del contador». */
+  nombreDe(p: Pestana): string {
+    return p.ruta === 'periodo' && this.modo.activo() ? 'Carga del contador' : p.nombre;
+  }
 
   /** La pestaña en la que se está (primer tramo después de /mi-informacion). */
   private readonly seccion = toSignal(

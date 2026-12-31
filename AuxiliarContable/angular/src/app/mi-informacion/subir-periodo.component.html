@@ -1,8 +1,18 @@
-<section class="sp-aviso" role="note">
-  <i class="bi bi-lightbulb" aria-hidden="true"></i>
-  <p><strong>Subir por semana, quincena o mes funciona, pero es menos efectivo que el día a día.</strong>
-    Lo de cada día se revisa y se corrige al momento; lo que llega junto se revisa después. Úsalo solo si hace falta.</p>
-</section>
+@if (modo.activo()) {
+  <section class="sp-aviso sp-aviso-contador" role="note">
+    <i class="bi bi-lamp" aria-hidden="true"></i>
+    <p><strong>Carga del contador.</strong> Sube lo que el cliente te mandó (del día, de la semana o del mes; archivos sueltos o
+      una carpeta entera). Lo revuelto se acomoda solo en facturas, banco, control interno o nómina y al terminar se relaciona sin preguntar.
+      Para bajar facturas del SAT por días, por mes, emitidas o recibidas, usa el
+      <a routerLink="/mesa" [queryParams]="{ cliente: clienteId() }">Descargador SAT de la mesa</a>.</p>
+  </section>
+} @else {
+  <section class="sp-aviso" role="note">
+    <i class="bi bi-lightbulb" aria-hidden="true"></i>
+    <p><strong>Subir por semana, quincena o mes funciona, pero es menos efectivo que el día a día.</strong>
+      Lo de cada día se revisa y se corrige al momento; lo que llega junto se revisa después. Úsalo solo si hace falta.</p>
+  </section>
+}
 
 <div class="sp-barra">
   @if (clientes(); as lista) {
@@ -21,6 +31,7 @@
   <label class="sp-campo">
     <span>Qué subes</span>
     <select class="ig-control" [ngModel]="periodo()" (ngModelChange)="periodo.set($event)">
+      <option value="dia">Un día</option>
       <option value="semana">Una semana</option>
       <option value="quincena">Una quincena</option>
       <option value="mes">Un mes</option>
@@ -38,15 +49,19 @@
 
 @if (clienteId()) {
   <p class="sp-nota">Subes {{ texto() }}. Lo que no trae fecha (tickets, capturas) se acomoda en ese mes; las facturas y los estados de cuenta, en el de su fecha.
-    Hasta {{ maximo }} archivos por casilla en cada subida.</p>
+    Hasta {{ maximo() }} archivos por casilla en cada subida.</p>
   <div class="sp-zonas">
-    @for (z of zonas; track z.clave) {
-      <div class="ig-panel sp-zona">
+    @for (z of zonas(); track z.clave) {
+      <div class="ig-panel sp-zona" [class.sp-zona-auto]="z.clave === 'auto'">
         <h3><i [class]="'bi ' + z.icono" aria-hidden="true"></i> {{ z.titulo }}</h3>
         <p class="sp-nota">{{ z.ayuda }}</p>
         <label class="ig-btn ig-btn-secundario sp-boton">
-          <i class="bi bi-upload" aria-hidden="true"></i> Subir {{ z.titulo.toLowerCase() }}
+          <i class="bi bi-upload" aria-hidden="true"></i> {{ z.clave === 'auto' ? 'Subir todo revuelto' : 'Subir ' + z.titulo.toLowerCase() }}
           <input type="file" multiple [accept]="z.acepta" (change)="subir($event, z.clave)" hidden />
+        </label>
+        <label class="ig-btn ig-btn-texto sp-boton">
+          <i class="bi bi-folder2-open" aria-hidden="true"></i> O una carpeta
+          <input type="file" webkitdirectory multiple (change)="subir($event, z.clave)" hidden />
         </label>
         @if (avances()[z.clave]; as a) {
           <p class="sp-avance" role="status">
@@ -59,6 +74,10 @@
               @if (a.errores.length) { · {{ a.errores.length }} con problema }
             }
           </p>
+          @if (a.repartidos; as r) {
+            <p class="sp-nota">Se acomodaron: @for (k of ['facturas', 'banco', 'control', 'nomina']; track k) { @if (r[k]) { <span class="sp-chip">{{ titulos[k] }} {{ r[k] }}</span> } }</p>
+          }
+          @if (a.relacion) { <p class="sp-avance" role="status"><i class="bi bi-link-45deg" aria-hidden="true"></i> {{ a.relacion }}</p> }
           @if (a.errores.length) {
             <ul class="sp-errores">
               @for (e of a.errores; track $index) {

@@ -18,3 +18,31 @@ describe('subir varios días', () => {
     expect(textoDelPeriodo('mes', '2026-12-02')).toBe('diciembre de 2026');
   });
 });
+
+describe('carga del contador', () => {
+  const a = (name: string, type = '') => ({ name, type });
+
+  it('acomoda solo lo revuelto en las cuatro casillas', async () => {
+    const { detectarZona } = await import('./periodo');
+    expect(detectarZona(a('ABC123.xml', 'text/xml'))).toBe('facturas');
+    expect(detectarZona(a('facturas noviembre.zip'))).toBe('facturas');
+    expect(detectarZona(a('Estado de cuenta BBVA nov.pdf'))).toBe('banco');
+    expect(detectarZona(a('SPEI 1234.jpg', 'image/jpeg'))).toBe('banco');
+    expect(detectarZona(a('Lista de raya sem 48.xlsx'))).toBe('nomina');
+    expect(detectarZona(a('cédula SUA bim 6.pdf'))).toBe('nomina');
+    expect(detectarZona(a('IMG_2031.jpg', 'image/jpeg'))).toBe('control');
+  });
+
+  it('lo revuelto se sube con el tipo de su casilla', async () => {
+    const { destinoDe } = await import('./periodo');
+    expect(destinoDe('auto', a('acuse IDSE.pdf'))).toEqual([TipoDeDocumento.Nomina, true]);
+    expect(destinoDe('auto', a('ticket oxxo.jpg', 'image/jpeg'))).toEqual([TipoDeDocumento.ControlInterno, true]);
+  });
+
+  it('no sube la basura de las carpetas', async () => {
+    const { esBasura } = await import('./periodo');
+    expect(esBasura('.DS_Store')).toBe(true);
+    expect(esBasura('Thumbs.db')).toBe(true);
+    expect(esBasura('ticket.jpg')).toBe(false);
+  });
+});

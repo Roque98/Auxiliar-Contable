@@ -9,6 +9,7 @@ import { OperacionDto, OperacionesService } from '../mi-informacion/operaciones.
 import { PatasComponent } from '../mi-informacion/patas.component';
 import { ActualizacionDelSatDto, ActualizacionSatService } from './actualizacion-sat.service';
 import { diaDe } from './dia';
+import { ModoContador } from '../shared/modo-contador';
 import { ClasificarControlComponent } from '../control/clasificar-control.component';
 import { ArchivoDeBancoDto, RevisionBancoService, tituloDeClase } from '../bancos/revision-banco.service';
 import {
@@ -79,6 +80,8 @@ export class DocumentosComponent implements OnInit {
   readonly chat = chatEncendido();
   readonly clienteId = signal<string | null>(null);
   private readonly bancos = inject(RevisionBancoService);
+  /** Modo contador: se relaciona sin preguntar (no se enseñan las preguntas de cada operación). */
+  private readonly modo = inject(ModoContador);
   /** Bancos: los archivos subidos y si ya se revisaron (Excel «Para claudio»). */
   readonly archivosDeBancos = signal<ArchivoDeBancoDto[]>([]);
   readonly tituloDeClase = tituloDeClase;
@@ -330,7 +333,7 @@ export class DocumentosComponent implements OnInit {
     }
     // Un solo estado de cuenta: directo a «esto parece un estado de cuenta, ¿es correcto?».
     const subidas = this.subidas();
-    if (zona === 'dinero' && subidas.length === 1 && subidas[0].revisar) {
+    if (zona === 'dinero' && subidas.length === 1 && subidas[0].revisar && !this.modo.activo()) {
       this.router.navigate(['/mi-informacion/dinero/revisar', subidas[0].revisar], { queryParams: { cliente: id } });
       return;
     }
@@ -347,7 +350,11 @@ export class DocumentosComponent implements OnInit {
       return;
     }
     this.operaciones.deDocumento(organizacionId, documentoId).subscribe({
-      next: o => this.porAmarrar.update(l => (l.some(x => x.id === o.id) ? l : [...l, o])),
+      next: o => {
+        if (!this.modo.activo()) {
+          this.porAmarrar.update(l => (l.some(x => x.id === o.id) ? l : [...l, o]));
+        }
+      },
       // Si no se pudo, el documento ya está subido: se amarra después en «Todo».
       error: () => undefined,
     });
