@@ -17,6 +17,9 @@ public interface IConcentradoAppService : IApplicationService
 {
     Task<DeudasFiscalesDto> GetDeudasFiscalesAsync(Guid organizacionId, int anio, int mes);
 
+    /// <summary>El papel de trabajo del ISR, IVA e IEPS con un renglón por concepto y una columna por mes (enero al mes pedido).</summary>
+    Task<PapelDelAnioDto> GetPapelDelAnioAsync(Guid organizacionId, int anio, int mes);
+
     /// <summary>
     /// Las facturas detrás de un renglón del cálculo: <paramref name="detalle"/> = ingresos, deducciones, iva_cobrado,
     /// iva_acreditable o retenciones. <paramref name="soloDelMes"/>: solo lo que movió el mes (si no, de enero al mes).
@@ -473,3 +476,38 @@ public class FacturaDelSoporteDto
     public string? MetodoPago { get; set; }
     public List<string> Conceptos { get; set; } = [];
 }
+
+public class PapelDelAnioDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public bool Calculado { get; set; }
+    public bool Actualizando { get; set; }
+    public string? Regimen { get; set; }
+    public List<PapelDeImpuestoDto> Impuestos { get; set; } = [];
+}
+
+public class PapelDeImpuestoDto
+{
+    /// <summary>isr, iva o ieps.</summary>
+    public string Clave { get; set; } = "";
+    public string Nombre { get; set; } = "";
+
+    /// <summary>Pago provisional que acumula desde enero (se ven todos los meses) o mensual definitivo (solo el mes).</summary>
+    public bool Acumulativo { get; set; }
+
+    public string Explicacion { get; set; } = "";
+    public List<FilaDelPapelDto> Filas { get; set; } = [];
+}
+
+public class FilaDelPapelDto
+{
+    public string Concepto { get; set; } = "";
+    public string Fundamento { get; set; } = "";
+    public string Tipo { get; set; } = "renglon";
+    public string? Detalle { get; set; }
+
+    /// <summary>Un importe por mes, de enero (índice 0) al mes pedido; null si ese mes no trae el renglón.</summary>
+    public List<decimal?> Importes { get; set; } = [];
+}
+

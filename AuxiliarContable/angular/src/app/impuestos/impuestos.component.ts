@@ -5,12 +5,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { mesPorOmision } from '../concentrado/concentrado';
 import {
   ConcentradoService, DeudasFiscalesDto, DetalleDeRenglonDto, FacturaExplicadaDto, GrupoDeFacturasDto, ObligacionFiscalDto,
-  PataDelSoporteDto, RenglonDelPapel, SoporteDePolizaDto,
+  PapelDelAnioDto, PataDelSoporteDto, RenglonDelPapel, SoporteDePolizaDto,
 } from '../concentrado/concentrado.service';
 import { DocumentosService, MESES, abrirDocumento } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
-import { ESTADOS, agrupar, polizasDeLaFactura } from './grupos';
+import { MESES_CORTOS } from '../contabilidad/libros';
+import { ESTADOS, VistaDeImpuestos, agrupar, columnasDelPapel, polizasDeLaFactura, vistasQueAplican } from './grupos';
 
 /** Un paso de la bajada: la contribución, el renglón de su cálculo, un grupo de facturas, una clase y la factura. */
 type Nivel =
@@ -41,6 +42,8 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
 
   readonly meses = MESES;
+  readonly mesesCortos = MESES_CORTOS;
+  private readonly hoy = new Date();
   readonly anios = Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - i);
   readonly estados = ESTADOS;
   readonly clientes = signal<ClienteVisibleDto[] | null>(null);
@@ -60,6 +63,17 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
       aFavor: suma(o => o.aFavor),
     };
   });
+  /** Pestaña de arriba: el resumen o el cálculo de un impuesto (ISR, IVA, IEPS, ISN). */
+  readonly vista = signal<VistaDeImpuestos>('resumen');
+  readonly vistas = computed(() => vistasQueAplican((this.deudas()?.obligaciones ?? []).map(o => o.clave)));
+  readonly papel = signal<PapelDelAnioDto | null>(null);
+  /** El papel del impuesto de la pestaña, con sus columnas: de enero al mes si acumula, o solo el mes si es definitivo. */
+  readonly papelVisto = computed(() => {
+    const p = this.papel()?.impuestos.find(i => i.clave === this.vista());
+    return p ? { ...p, columnas: columnasDelPapel(p.acumulativo, this.papel()!.mes) } : null;
+  });
+  /** El ISN no está en el papel del motor: sale de su obligación del mes. */
+  readonly isn = computed(() => this.deudas()?.obligaciones.find(o => o.clave === 'isn') ?? null);
   readonly nombreDelCliente = computed(() => this.clientes()?.find(c => c.id === this.clienteId())?.nombre ?? '');
   readonly niveles = signal<Nivel[]>([]);
   readonly nivel = computed(() => this.niveles().at(-1) ?? null);
@@ -82,6 +96,10 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
     if (anio > 2000 && mes >= 1 && mes <= 12) {
       this.anio = anio;
       this.mes = mes;
+    }
+    const vista = q.get('vista');
+    if (vista && ['resumen', 'isr', 'iva', 'ieps', 'isn'].includes(vista)) {
+      this.vista.set(vista as VistaDeImpuestos);
     }
     this.perfiles.clientes().subscribe({
       next: lista => {
@@ -124,9 +142,11 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
     if (intento === 0) {
       this.niveles.set([]);
       this.deudas.set(null);
+      this.papel.set(null);
     }
     this.cargando.set(true);
     this.error.set(null);
+    this.api.papelDelAnio(id, this.anio, this.mes).subscribe({ next: p => this.papel.set(p), error: () => this.papel.set(null) });
     this.api.deudasFiscales(id, this.anio, this.mes).subscribe({
       next: d => {
         this.deudas.set(d);
@@ -141,6 +161,24 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
         this.cargando.set(false);
       },
     });
+  }
+
+  ver(v: VistaDeImpuestos): void {
+    this.vista.set(v);
+    this.niveles.set([]);
+    void this.router.navigate([], { queryParams: { vista: v === 'resumen' ? null : v }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** Pestañas de abajo: año y mes. */
+  periodo(anio: number, mes: number): void {
+    this.anio = anio;
+    this.mes = Math.min(mes, this.ultimoMes(anio));
+    this.cambiarMes();
+  }
+
+  /** Hasta qué mes se puede ver de ese año (el actual, hasta el mes en curso). */
+  ultimoMes(anio: number): number {
+    return anio < this.hoy.getFullYear() ? 12 : this.hoy.getMonth() + 1;
   }
 
   nombreDelMes(m: number): string {

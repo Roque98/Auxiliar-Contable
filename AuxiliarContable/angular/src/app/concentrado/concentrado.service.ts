@@ -157,6 +157,33 @@ export interface FacturaDelCalculo {
   concepto: string;
 }
 
+export interface FilaDelPapelDto {
+  concepto: string;
+  fundamento: string;
+  tipo: string;
+  detalle?: string | null;
+  /** Enero en el índice 0; null si ese mes no trae el renglón. */
+  importes: (number | null)[];
+}
+
+export interface PapelDeImpuestoDto {
+  clave: string;
+  nombre: string;
+  /** Provisional que acumula desde enero (todos los meses) o mensual definitivo (solo el mes). */
+  acumulativo: boolean;
+  explicacion: string;
+  filas: FilaDelPapelDto[];
+}
+
+export interface PapelDelAnioDto {
+  anio: number;
+  mes: number;
+  calculado: boolean;
+  actualizando: boolean;
+  regimen?: string | null;
+  impuestos: PapelDeImpuestoDto[];
+}
+
 export interface FacturaExplicadaDto {
   factura: FacturaDelCalculo;
   lado: 'ingreso' | 'deduccion';
@@ -290,6 +317,11 @@ export class ConcentradoService {
   private readonly rest = inject(RestService);
   private readonly base = '/api/app/concentrado';
   private readonly api = { apiName: 'Default' };
+
+  /** El papel de trabajo del ISR, IVA e IEPS: un renglón por concepto y una columna por mes (enero al mes pedido). */
+  papelDelAnio(organizacionId: string, anio: number, mes: number): Observable<PapelDelAnioDto> {
+    return this.rest.request<void, PapelDelAnioDto>({ method: 'GET', url: `${this.base}/papel-del-anio/${organizacionId}`, params: { anio, mes } }, this.api);
+  }
 
   deudasFiscales(organizacionId: string, anio: number, mes: number): Observable<DeudasFiscalesDto> {
     return this.rest.request<void, DeudasFiscalesDto>({ method: 'GET', url: `${this.base}/deudas-fiscales/${organizacionId}`, params: { anio, mes } }, this.api);

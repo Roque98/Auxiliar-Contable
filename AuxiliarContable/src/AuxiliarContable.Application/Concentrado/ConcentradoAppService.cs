@@ -533,6 +533,84 @@ public class ConcentradoAppService : AuxiliarContableAppService, IConcentradoApp
 
     // ------------------------------------------------------------------------------------------- detalle
 
+    public async Task<PapelDelAnioDto> GetPapelDelAnioAsync(Guid organizacionId, int anio, int mes)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);
+        Validar(anio, mes);
+        var (fila, resultado) = await CalculoAsync(organizacionId, anio, mes);
+        var dto = new PapelDelAnioDto
+        {
+            Anio = anio, Mes = mes, Calculado = resultado != null, Actualizando = fila.PorActualizar,
+            Regimen = resultado?.Regimen.Nombre is { Length: > 0 } n ? $"{resultado.Regimen.Principal} {n}" : resultado?.Regimen.Principal,
+        };
+        if (resultado == null)
+        {
+            return dto;
+        }
+
+        dto.Impuestos.AddRange(PapelDelAnio(resultado.Meses, anio, mes));
+        return dto;
+    }
+
+    /// <summary>
+    /// Junta los renglones de cada mes en una tabla: un renglón por concepto (en el orden en que aparecen) y una columna
+    /// por mes. El ISR de los arts. 14 y 106 es provisional y acumula desde enero; el de RESICO (113-E), plataformas
+    /// (113-A) y el IVA y el IEPS son mensuales definitivos.
+    /// </summary>
+    public static List<PapelDeImpuestoDto> PapelDelAnio(IReadOnlyList<MesDeImpuestos> meses, int anio, int mes)
+    {
+        var delMes = meses.FirstOrDefault(m => m.Periodo == Periodo(anio, mes));
+        var metodo = delMes?.Metodo ?? meses.LastOrDefault(m => m.Metodo != null)?.Metodo ?? "";
+        var isrDefinitivo = metodo.Contains("113-E") || metodo.Contains("113-A");
+        var r = new List<PapelDeImpuestoDto>
+        {
+            Papel("isr", "ISR propio", !isrDefinitivo, isrDefinitivo
+                ? "Pago mensual (" + metodo + " LISR): cada mes se calcula solo con lo de ese mes."
+                : "Pago provisional acumulado desde enero" + (metodo.Length > 0 ? " (" + metodo + " LISR)" : "") + ": por eso se ven todos los meses.",
+                meses, anio, mes, m => m.RenglonesIsr),
+            Papel("iva", "IVA", false, "Pago mensual definitivo (art. 5o-D LIVA): cada mes con lo de ese mes.", meses, anio, mes, m => m.RenglonesIva),
+        };
+        if (meses.Any(m => m.RenglonesIeps.Count > 0))
+        {
+            r.Add(Papel("ieps", "IEPS", false, "Pago mensual definitivo (art. 5o LIEPS).", meses, anio, mes, m => m.RenglonesIeps));
+        }
+
+        return r;
+    }
+
+    private static PapelDeImpuestoDto Papel(string clave, string nombre, bool acumulativo, string explicacion,
+        IReadOnlyList<MesDeImpuestos> meses, int anio, int mes, Func<MesDeImpuestos, List<RenglonDelPapel>> renglones)
+    {
+        var papel = new PapelDeImpuestoDto { Clave = clave, Nombre = nombre, Acumulativo = acumulativo, Explicacion = explicacion };
+        var porConcepto = new Dictionary<string, FilaDelPapelDto>();
+        for (var k = 1; k <= mes; k++)
+        {
+            var m = meses.FirstOrDefault(x => x.Periodo == Periodo(anio, k));
+            if (m == null)
+            {
+                continue;
+            }
+
+            foreach (var x in renglones(m))
+            {
+                if (!porConcepto.TryGetValue(x.Concepto, out var f))
+                {
+                    f = new FilaDelPapelDto
+                    {
+                        Concepto = x.Concepto, Fundamento = x.Fundamento, Tipo = x.Tipo, Detalle = x.Detalle,
+                        Importes = Enumerable.Repeat<decimal?>(null, mes).ToList(),
+                    };
+                    porConcepto[x.Concepto] = f;
+                    papel.Filas.Add(f);
+                }
+
+                f.Importes[k - 1] = x.Importe;
+            }
+        }
+
+        return papel;
+    }
+
     public async Task<DetalleDeRenglonDto> GetDetalleAsync(Guid organizacionId, int anio, int mes, string detalle, bool soloDelMes)
     {
         await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Ver);

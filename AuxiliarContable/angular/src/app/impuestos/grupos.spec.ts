@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ObligacionFiscalDto } from '../concentrado/concentrado.service';
-import { agrupar, polizasDeLaFactura } from './grupos';
+import { agrupar, columnasDelPapel, polizasDeLaFactura, vistasQueAplican } from './grupos';
 import { RenglonContableDto } from '../sistema/bitacora-fiscal.service';
 
 const o = (clave: string, nivel: 'federal' | 'estatal' = 'federal') => ({ clave, nivel } as ObligacionFiscalDto);
@@ -32,5 +32,16 @@ describe('pólizas de una factura', () => {
     expect(p[0]).toMatchObject({ tipo: 'Ingresos', numero: 1001, debe: 116, haber: 116 });
     expect(p[0].renglones.length).toBe(3);
     expect(p[1].clave).toBe('4-Diario-1002');
+  });
+});
+
+describe('pestañas y columnas del papel', () => {
+  it('solo salen las pestañas de los impuestos que le aplican', () => {
+    expect(vistasQueAplican(['isr', 'iva', 'ret_iva']).map(v => v.clave)).toEqual(['resumen', 'isr', 'iva']);
+  });
+
+  it('acumulativo ve de enero al mes; definitivo solo el mes', () => {
+    expect(columnasDelPapel(true, 3)).toEqual([0, 1, 2]);
+    expect(columnasDelPapel(false, 3)).toEqual([2]);
   });
 });

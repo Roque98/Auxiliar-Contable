@@ -19,23 +19,15 @@
       <p class="ig-ayuda">Todavía no perteneces a ningún cliente. Pide al despacho que te invite.</p>
     }
   }
-  <label class="im-campo">
-    <span>Mes</span>
-    <select class="ig-control" [(ngModel)]="mes" (ngModelChange)="cambiarMes()">
-      @for (m of meses; track m; let i = $index) {
-        <option [ngValue]="i + 1">{{ m }}</option>
-      }
-    </select>
-  </label>
-  <label class="im-campo">
-    <span>Año</span>
-    <select class="ig-control" [(ngModel)]="anio" (ngModelChange)="cambiarMes()">
-      @for (a of anios; track a) {
-        <option [ngValue]="a">{{ a }}</option>
-      }
-    </select>
-  </label>
 </div>
+
+@if (clienteId()) {
+  <nav class="im-vistas" role="tablist" aria-label="Cálculo">
+    @for (v of vistas(); track v.clave) {
+      <button type="button" role="tab" [attr.aria-selected]="vista() === v.clave" [class.im-activa]="vista() === v.clave" (click)="ver(v.clave)">{{ v.titulo }}</button>
+    }
+  </nav>
+}
 
 @if (error(); as e) {
   <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
@@ -287,6 +279,64 @@
   }
  </div>
  }
+} @else if (vista() !== 'resumen') {
+  <header class="im-encabezado-formal" aria-label="Encabezado">
+    <p class="im-entidad">{{ nombreDelCliente() }}</p>
+    <h2 class="im-titulo-estado">Cálculo del {{ vista() === 'isn' ? 'ISN' : (papelVisto()?.nombre ?? vista().toUpperCase()) }} · {{ nombreDelMes(mes) }} {{ anio }}</h2>
+    @if (papel()?.regimen; as r) { <p class="im-periodo">{{ r }}</p> }
+    <p class="im-moneda">(Cifras en pesos mexicanos)</p>
+  </header>
+  @if (vista() === 'isn') {
+    @if (isn(); as o) {
+      <p class="im-nota">Pago mensual definitivo del estado: solo se ve el mes. {{ o.fundamento }}</p>
+      <div class="im-papel-caja">
+        <table class="im-papel">
+          <thead><tr><th>Concepto</th><th class="im-num">{{ mesesCortos[mes - 1] }}</th></tr></thead>
+          <tbody>
+            @for (r of o.renglones; track $index) {
+              <tr [class.im-resultado]="r.tipo === 'resultado'" [class.im-subtotal]="r.tipo === 'subtotal'">
+                <td>{{ r.concepto }}@if (r.fundamento) { <small>{{ r.fundamento }}</small> }</td>
+                <td class="im-num">@if (r.importe !== null && r.importe !== undefined) {
+                  @if (r.tipo === 'tasa') { {{ r.importe | number: '1.0-4' }} % } @else { {{ r.importe | number: '1.2-2' }} } }</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="ig-vacio">No te toca impuesto sobre nómina en este mes.</p>
+    }
+  } @else if (papelVisto(); as p) {
+    <p class="im-nota"><span class="ig-etiqueta">{{ p.acumulativo ? 'Acumulativo' : 'Definitivo' }}</span> {{ p.explicacion }}</p>
+    <div class="im-papel-caja">
+      <table class="im-papel">
+        <thead><tr><th>Concepto</th>@for (c of p.columnas; track c) { <th class="im-num" [class.im-mes-actual]="c === mes - 1">{{ mesesCortos[c] }}</th> }</tr></thead>
+        <tbody>
+          @for (f of p.filas; track $index) {
+            <tr [class.im-resultado]="f.tipo === 'resultado'" [class.im-subtotal]="f.tipo === 'subtotal'" [class.im-nota-renglon]="f.tipo === 'nota'">
+              <td>
+                @if (f.detalle) {
+                  <button type="button" class="ig-btn ig-btn-texto im-concepto-abre" (click)="abrirRenglon($any(f))">{{ f.concepto }} <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+                } @else { {{ f.concepto }} }
+                @if (f.fundamento) { <small>{{ f.fundamento }}</small> }
+              </td>
+              @for (c of p.columnas; track c) {
+                <td class="im-num" [class.im-mes-actual]="c === mes - 1">@if (f.importes[c] !== null && f.importes[c] !== undefined) {
+                  @if (f.tipo === 'tasa') { {{ f.importes[c] | number: '1.0-4' }} % } @else if (f.tipo === 'factor') { {{ f.importes[c] | number: '1.0-6' }} } @else { {{ f.importes[c] | number: '1.2-2' }} } }</td>
+              }
+            </tr>
+          } @empty {
+            <tr><td [attr.colspan]="p.columnas.length + 1" class="ig-vacio">Sin renglones calculados.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="im-nota">Los conceptos con <i class="bi bi-chevron-right" aria-hidden="true"></i> se abren hasta la factura (del mes elegido).</p>
+  } @else if (papel(); as pp) {
+    <p class="ig-vacio">@if (pp.actualizando || !pp.calculado) { Recalculando con lo último que subiste… } @else { Este impuesto no tiene cálculo en este mes. }</p>
+  } @else {
+    <div class="ig-esqueleto im-esqueleto" aria-hidden="true"></div>
+  }
 } @else if (deudas(); as d) {
   <header class="im-encabezado-formal" aria-label="Encabezado">
     <p class="im-entidad">{{ nombreDelCliente() }}</p>
@@ -345,4 +395,20 @@
   </div>
 } @else if (clienteId() && !error()) {
   <div class="ig-esqueleto im-esqueleto" aria-hidden="true"></div>
+}
+
+@if (clienteId()) {
+  <footer class="im-periodos" aria-label="Periodo">
+    <div class="im-tiras" role="tablist" aria-label="Año">
+      @for (a of anios; track a) {
+        <button type="button" role="tab" [attr.aria-selected]="anio === a" [class.im-activa]="anio === a" (click)="periodo(a, mes)">{{ a }}</button>
+      }
+    </div>
+    <div class="im-tiras" role="tablist" aria-label="Mes">
+      @for (m of mesesCortos; track $index) {
+        <button type="button" role="tab" [attr.aria-selected]="mes === $index + 1" [class.im-activa]="mes === $index + 1"
+          [disabled]="$index + 1 > ultimoMes(anio)" (click)="periodo(anio, $index + 1)">{{ m }}</button>
+      }
+    </div>
+  </footer>
 }
