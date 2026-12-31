@@ -11,6 +11,7 @@ import { DocumentosService, MESES, abrirDocumento } from '../documentos/document
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { MESES_CORTOS } from '../contabilidad/libros';
+import { BitacoraFiscalService, ComplementosDelMesDto } from '../sistema/bitacora-fiscal.service';
 import { ESTADOS, VistaDeImpuestos, agrupar, columnasDelPapel, filasDelPapel, polizasDeLaFactura, vistasQueAplican } from './grupos';
 
 /** Un paso de la bajada: la contribución, el renglón de su cálculo, un grupo de facturas, una clase y la factura. */
@@ -37,6 +38,7 @@ type Nivel =
 export class ImpuestosComponent implements OnInit, OnDestroy {
   private readonly api = inject(ConcentradoService);
   private readonly documentos = inject(DocumentosService);
+  private readonly bitacora = inject(BitacoraFiscalService);
   private readonly perfiles = inject(PerfilFiscalService);
   private readonly ruta = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -69,6 +71,14 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
   readonly papel = signal<PapelDelAnioDto | null>(null);
   readonly porTasa = signal<IvaPorTasaDelMesDto | null>(null);
   readonly papelDelMes = signal<PapelDelMesDto | null>(null);
+  /** Lo informativo (complementos de pago): se lee solo al abrir su pestaña, porque abre cada XML. */
+  readonly complementos = signal<ComplementosDelMesDto | null>(null);
+  readonly bajandoZip = signal(false);
+  readonly totalesDeComplementos = computed(() => {
+    const cs = this.complementos()?.complementos ?? [];
+    const suma = (s: string) => cs.filter(c => c.sentido === s).reduce((a, c) => a + c.pagos.reduce((b, p) => b + p.monto, 0), 0);
+    return { cobrado: suma('emitido'), pagado: suma('recibido') };
+  });
   /** El papel del impuesto de la pestaña, con sus columnas: de enero al mes si acumula, o solo el mes si es definitivo. */
   readonly papelVisto = computed(() => {
     const p = this.papel()?.impuestos.find(i => i.clave === this.vista());
@@ -100,7 +110,7 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
       this.mes = mes;
     }
     const vista = q.get('vista');
-    if (vista && ['resumen', 'papel', 'isr', 'iva', 'ieps', 'isn'].includes(vista)) {
+    if (vista && ['resumen', 'papel', 'informativo', 'isr', 'iva', 'ieps', 'isn'].includes(vista)) {
       this.vista.set(vista as VistaDeImpuestos);
     }
     this.perfiles.clientes().subscribe({
@@ -147,12 +157,16 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
       this.papel.set(null);
       this.porTasa.set(null);
       this.papelDelMes.set(null);
+      this.complementos.set(null);
     }
     this.cargando.set(true);
     this.error.set(null);
     this.api.papelDelAnio(id, this.anio, this.mes).subscribe({ next: p => this.papel.set(p), error: () => this.papel.set(null) });
     this.api.ivaPorTasa(id, this.anio, this.mes).subscribe({ next: p => this.porTasa.set(p), error: () => this.porTasa.set(null) });
     this.api.papelDelMes(id, this.anio, this.mes).subscribe({ next: p => this.papelDelMes.set(p), error: () => this.papelDelMes.set(null) });
+    if (this.vista() === 'informativo' && intento === 0) {
+      this.cargarComplementos();
+    }
     this.api.deudasFiscales(id, this.anio, this.mes).subscribe({
       next: d => {
         this.deudas.set(d);
@@ -171,8 +185,44 @@ export class ImpuestosComponent implements OnInit, OnDestroy {
 
   ver(v: VistaDeImpuestos): void {
     this.vista.set(v);
+    if (v === 'informativo' && !this.complementos()) {
+      this.cargarComplementos();
+    }
     this.niveles.set([]);
     void this.router.navigate([], { queryParams: { vista: v === 'resumen' ? null : v }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  private cargarComplementos(): void {
+    const id = this.clienteId();
+    if (!id) {
+      return;
+    }
+    this.bitacora.complementos(id, this.anio, this.mes).subscribe({
+      next: c => this.complementos.set(c),
+      error: e => this.fallo(e, 'No se pudieron leer los complementos de pago.'),
+    });
+  }
+
+  descargarComplementos(): void {
+    const id = this.clienteId();
+    if (!id) {
+      return;
+    }
+    this.bajandoZip.set(true);
+    this.bitacora.complementosZip(id, this.anio, this.mes).subscribe({
+      next: blob => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `complementos-de-pago-${this.anio}-${String(this.mes).padStart(2, '0')}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+        this.bajandoZip.set(false);
+      },
+      error: e => {
+        this.bajandoZip.set(false);
+        this.fallo(e, 'No se pudo armar el .zip.');
+      },
+    });
   }
 
   /** Descarga el papel del mes (ingresos y egresos con sus facturas) para abrirlo en Excel. */

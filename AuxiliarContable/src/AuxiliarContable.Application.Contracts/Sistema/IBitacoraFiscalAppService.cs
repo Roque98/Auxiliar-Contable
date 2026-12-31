@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Services;
+using Volo.Abp.Content;
 
 namespace AuxiliarContable.Sistema;
 
@@ -16,6 +17,12 @@ public interface IBitacoraFiscalAppService : IApplicationService
 
     /// <summary>Los movimientos de las pólizas ya generadas del mes (mes 0 = todo el año), renglón por renglón, para filtrarlos por cuenta.</summary>
     Task<BitacoraContableDto> GetPolizasAsync(Guid organizacionId, int anio, int mes);
+
+    /// <summary>Lo informativo: los complementos de pago del mes con las facturas que pagan (parcialidad y saldos) y sus PDF.</summary>
+    Task<ComplementosDelMesDto> GetComplementosAsync(Guid organizacionId, int anio, int mes);
+
+    /// <summary>Los complementos de pago del mes en un .zip: una carpeta por complemento con su XML y PDF y los de las facturas que paga.</summary>
+    Task<IRemoteStreamContent> GetComplementosZipAsync(Guid organizacionId, int anio, int mes);
 }
 
 public class BitacoraFiscalDto
@@ -104,3 +111,49 @@ public class RenglonContableDto
     public decimal Haber { get; set; }
     public string Texto { get; set; } = "";
 }
+
+public class ComplementosDelMesDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public List<ComplementoDto> Complementos { get; set; } = [];
+    public bool Recortada { get; set; }
+}
+
+public class ComplementoDto
+{
+    public Guid DocumentoId { get; set; }
+    public Guid? PdfId { get; set; }
+    public string? Uuid { get; set; }
+    public DateOnly? Fecha { get; set; }
+
+    /// <summary>emitido (cobro a un cliente) o recibido (pago a un proveedor).</summary>
+    public string Sentido { get; set; } = "";
+    public string ContraparteRfc { get; set; } = "";
+    public string? ContraparteNombre { get; set; }
+    public List<PagoDelComplementoDto> Pagos { get; set; } = [];
+}
+
+public class PagoDelComplementoDto
+{
+    public string? Fecha { get; set; }
+    public string? Forma { get; set; }
+    public string? Moneda { get; set; }
+    public decimal Monto { get; set; }
+    public List<FacturaPagadaDto> Facturas { get; set; } = [];
+}
+
+public class FacturaPagadaDto
+{
+    public string Uuid { get; set; } = "";
+    public string? SerieFolio { get; set; }
+    public int? Parcialidad { get; set; }
+    public decimal SaldoAnterior { get; set; }
+    public decimal Pagado { get; set; }
+    public decimal SaldoInsoluto { get; set; }
+
+    /// <summary>El XML y el PDF de la factura pagada, si están en la bóveda.</summary>
+    public Guid? DocumentoId { get; set; }
+    public Guid? PdfId { get; set; }
+}
+

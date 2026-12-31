@@ -78,11 +78,12 @@ export function polizasDeLaFactura(renglones: RenglonContableDto[]): PolizaDeLaF
 }
 
 /** Pestañas de la hoja de impuestos: el resumen y el cálculo de cada impuesto que le toca. */
-export type VistaDeImpuestos = 'resumen' | 'papel' | 'isr' | 'iva' | 'ieps' | 'isn';
+export type VistaDeImpuestos = 'resumen' | 'papel' | 'informativo' | 'isr' | 'iva' | 'ieps' | 'isn';
 
 export const VISTAS: { clave: VistaDeImpuestos; titulo: string }[] = [
   { clave: 'resumen', titulo: 'Resumen' },
   { clave: 'papel', titulo: 'Papel del mes' },
+  { clave: 'informativo', titulo: 'Lo informativo' },
   { clave: 'isr', titulo: 'ISR' },
   { clave: 'iva', titulo: 'IVA' },
   { clave: 'ieps', titulo: 'IEPS' },
@@ -91,7 +92,7 @@ export const VISTAS: { clave: VistaDeImpuestos; titulo: string }[] = [
 
 /** Las pestañas que se ven: el resumen y solo los impuestos que le aplican. */
 export function vistasQueAplican(claves: string[]): { clave: VistaDeImpuestos; titulo: string }[] {
-  return VISTAS.filter(v => v.clave === 'resumen' || v.clave === 'papel' || claves.includes(v.clave));
+  return VISTAS.filter(v => v.clave === 'resumen' || v.clave === 'papel' || v.clave === 'informativo' || claves.includes(v.clave));
 }
 
 /** Columnas (índice de mes 0-11) del papel: si acumula, de enero al mes; si es definitivo, solo el mes. */
