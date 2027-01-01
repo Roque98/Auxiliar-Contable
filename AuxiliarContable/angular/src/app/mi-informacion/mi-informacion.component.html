@@ -1,6 +1,19 @@
 <header class="mi-cabecera">
   <h1>Mi información</h1>
   <p class="mi-nota">Todo lo que le das al despacho. Cada compra o venta se amarra con su factura, su transacción y su control interno.</p>
+  @if (clientes(); as lista) {
+    @if (lista.length > 1) {
+      <label class="mi-cliente">
+        <span><i class="bi bi-building" aria-hidden="true"></i> Cliente</span>
+        <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegirCliente($event)" data-testid="cliente-arriba">
+          <option [ngValue]="null" disabled>Elige un cliente…</option>
+          @for (c of lista; track c.id) {
+            <option [ngValue]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </label>
+    }
+  }
   @if (modo.esEquipo) {
     <div class="mi-linterna" role="radiogroup" aria-label="Modo">
       <button type="button" role="radio" [class.mi-linterna-activa]="!modo.activo()" [attr.aria-checked]="!modo.activo()" (click)="modo.poner(false)">
@@ -42,4 +55,6 @@
   }
 }
 
-<router-outlet />
+@for (c of [clienteId()]; track c) {
+  <router-outlet />
+}

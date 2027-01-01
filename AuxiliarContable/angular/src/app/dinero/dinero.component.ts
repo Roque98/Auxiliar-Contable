@@ -6,6 +6,7 @@ import { DocumentosService, TipoDeDocumento } from '../documentos/documentos.ser
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { DineroDelMesDto, DineroService, GuardarMovimientoDto, MovimientoDto, TIPOS, TipoDeMovimiento } from './dinero.service';
+import { SELECTOR_DE_CLIENTE_ARRIBA } from '../mi-informacion/selector-de-cliente';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -29,6 +30,8 @@ function hoyIso(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DineroComponent implements OnInit {
+  /** Dentro de «Mi información» el selector de cliente está arriba, no aquí. */
+  readonly selectorArriba = inject(SELECTOR_DE_CLIENTE_ARRIBA, { optional: true }) ?? false;
   private readonly api = inject(DineroService);
   private readonly documentos = inject(DocumentosService);
   private readonly perfiles = inject(PerfilFiscalService);

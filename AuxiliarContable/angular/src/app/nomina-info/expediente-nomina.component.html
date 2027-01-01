@@ -1,6 +1,6 @@
 <div class="en">
   @if (clientes(); as lista) {
-    @if (lista.length > 1) {
+    @if (lista.length > 1 && !selectorArriba) {
       <label class="en-campo"><span>Cliente</span>
         <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
           <option [ngValue]="null" disabled>Elige un cliente…</option>

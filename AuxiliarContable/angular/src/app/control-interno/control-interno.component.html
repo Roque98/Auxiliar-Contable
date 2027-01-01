@@ -7,7 +7,7 @@
   </p>
   <div class="ci-filtros">
     @if (clientes(); as lista) {
-      @if (lista.length > 1) {
+      @if (lista.length > 1 && !selectorArriba) {
         <label class="ci-campo ci-campo-cliente">
           <span>Cliente</span>
           <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)" data-testid="cliente">

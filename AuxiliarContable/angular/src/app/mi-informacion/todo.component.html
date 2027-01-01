@@ -1,6 +1,6 @@
 <div class="td-barra">
   @if (clientes(); as lista) {
-    @if (lista.length > 1) {
+    @if (lista.length > 1 && !selectorArriba) {
       <label class="td-campo">
         <span>Cliente</span>
         <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">

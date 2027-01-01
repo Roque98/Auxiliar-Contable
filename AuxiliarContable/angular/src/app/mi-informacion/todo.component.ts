@@ -9,6 +9,7 @@ import { EstadoDePata, OperacionDto, OperacionesDelMesDto, OperacionesService, P
 import { PatasComponent } from './patas.component';
 import { CirculoComponent } from './circulo.component';
 import { Circulo, circulosDe, completa, grupoDe } from './circulos';
+import { SELECTOR_DE_CLIENTE_ARRIBA } from './selector-de-cliente';
 
 type Filtro = 'todas' | 'faltan' | 'completas';
 
@@ -25,6 +26,8 @@ type Filtro = 'todas' | 'faltan' | 'completas';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TodoComponent implements OnInit {
+  /** Dentro de «Mi información» el selector de cliente está arriba, no aquí. */
+  readonly selectorArriba = inject(SELECTOR_DE_CLIENTE_ARRIBA, { optional: true }) ?? false;
   private readonly api = inject(OperacionesService);
   private readonly perfiles = inject(PerfilFiscalService);
   private readonly ruta = inject(ActivatedRoute);
