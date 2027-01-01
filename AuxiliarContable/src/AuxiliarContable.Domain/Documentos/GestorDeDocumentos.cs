@@ -75,6 +75,19 @@ public class GestorDeDocumentos : DomainService
             return (existente, true);
         }
 
+        // La misma factura con otros bytes (la que bajó el SAT y la que mandó el proveedor casi nunca son idénticas): se
+        // reconoce por su folio fiscal y no entra como nueva, venga por donde venga.
+        var uuid = tipo == TipoDeDocumento.Cfdi ? DatosDelCfdi.Leer(contenido)?.Uuid : null;
+        if (uuid is { Length: DocumentoConsts.UuidLength })
+        {
+            var mismaFactura = await _documentos.FirstOrDefaultAsync(d => d.OrganizacionId == organizacionId
+                && d.Tipo == TipoDeDocumento.Cfdi && d.Uuid == uuid && !d.XmlDanado);
+            if (mismaFactura != null)
+            {
+                return (mismaFactura, true);
+            }
+        }
+
         // Antivirus antes de guardar. Si no hay (o no responde) se acepta y se avisa en el log: un
         // ClamAV caído no debe impedir que el cliente suba su constancia. Lo vigila el health check.
         var escaneo = await _escaner.EscanearAsync(contenido);

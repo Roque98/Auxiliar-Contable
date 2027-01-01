@@ -186,6 +186,55 @@ public class DescargadorMasivo : ITransientDependency
         return await SolicitarAsync(organizacionId, anio, mes, tipos, desde, hasta, automatica, ahoraUtc);
     }
 
+    /// <summary>
+    /// Pide al SAT solo unos días de un mes (del <paramref name="diaDesde"/> al <paramref name="diaHasta"/>, completos). Lo
+    /// que ya está en proceso de ese mes no se vuelve a pedir. Si el último día es hoy, hasta este momento.
+    /// </summary>
+    public async Task<List<SolicitudDeDescargaMasiva>> PedirDiasAsync(Guid organizacionId, int anio, int mes, int diaDesde, int diaHasta,
+        bool emitidas, bool recibidas)
+    {
+        if (!emitidas && !recibidas)
+        {
+            throw new UserFriendlyException("Elige emitidas, recibidas o las dos.");
+        }
+
+        var dias = DateTime.DaysInMonth(anio, mes);
+        if (diaDesde < 1 || diaHasta > dias || diaDesde > diaHasta)
+        {
+            throw new UserFriendlyException($"Los días van del 1 al {dias} y el primero no puede ser después del último.");
+        }
+
+        var ahoraUtc = _reloj.Now.ToUniversalTime();
+        var hoy = TimeZoneInfo.ConvertTimeFromUtc(ahoraUtc, ActualizadorDeImpuestos.ZonaDeMexico);
+        var desde = new DateTime(anio, mes, diaDesde);
+        if (desde > hoy)
+        {
+            throw new UserFriendlyException("Esos días todavía no llegan.");
+        }
+
+        var finDelRango = new DateTime(anio, mes, diaHasta).AddDays(1).AddSeconds(-1);
+        var hasta = finDelRango < hoy ? finDelRango : new DateTime(hoy.Year, hoy.Month, hoy.Day, hoy.Hour, hoy.Minute, 0).AddMinutes(-1);
+        var activas = await _solicitudes.GetListAsync(s => s.OrganizacionId == organizacionId && s.Anio == anio && s.Mes == mes
+                                                           && s.Estado == EstadoDeDescargaMasiva.EnProceso);
+        var tipos = new List<bool>();
+        if (emitidas && !activas.Any(s => s.Emitidas))
+        {
+            tipos.Add(true);
+        }
+
+        if (recibidas && !activas.Any(s => !s.Emitidas))
+        {
+            tipos.Add(false);
+        }
+
+        if (tipos.Count == 0)
+        {
+            throw new UserFriendlyException("Ya hay una descarga de ese mes en proceso: el SAT avisa cuando esté lista.");
+        }
+
+        return await SolicitarAsync(organizacionId, anio, mes, tipos, desde, hasta, automatica: false, ahoraUtc);
+    }
+
     private async Task<List<SolicitudDeDescargaMasiva>> SolicitarAsync(Guid organizacionId, int anio, int mes, List<bool> tipos,
         DateTime desde, DateTime hasta, bool automatica, DateTime ahoraUtc)
     {

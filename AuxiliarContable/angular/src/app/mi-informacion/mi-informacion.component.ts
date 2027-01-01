@@ -35,6 +35,8 @@ export class MiInformacionComponent {
       formas: [
         { ruta: 'facturas', nombre: 'Subir XML o PDF · Mis facturas' },
         { ruta: 'facturas/pedir', nombre: 'Pedir factura' },
+        { ruta: 'facturas/descargador', nombre: 'Descargador SAT' },
+        { ruta: 'facturas/automatica', nombre: 'Descarga automática' },
       ],
     },
     {
