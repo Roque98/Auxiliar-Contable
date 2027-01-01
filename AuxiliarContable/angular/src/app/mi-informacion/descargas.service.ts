@@ -70,7 +70,7 @@ export class DescargasService {
   private readonly base = '/api/app/descargas-del-cliente';
 
   get(organizacionId: string, anio: number): Observable<DescargasDelCliente> {
-    return this.rest.request<void, DescargasDelCliente>({ method: 'GET', url: `${this.base}/${organizacionId}`, params: { anio } }, { apiName: 'Default' });
+    return this.rest.request<void, DescargasDelCliente>({ method: 'GET', url: this.base, params: { organizacionId, anio } }, { apiName: 'Default' });
   }
 
   pedirAlDespacho(organizacionId: string, p: PedidoDeDescarga): Observable<DescargasDelCliente> {
