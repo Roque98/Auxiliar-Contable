@@ -43,6 +43,13 @@ public interface IOperacionesAppService : IApplicationService
     /// <summary>Junta <paramref name="conOperacionId"/> en <paramref name="operacionId"/>: lo que falte en una lo pone la otra.</summary>
     Task<OperacionDelClienteDto> JuntarAsync(Guid organizacionId, Guid operacionId, Guid conOperacionId);
 
+    /// <summary>
+    /// «De una vez»: lo que se subió de UN movimiento (la transferencia, la factura, el control interno y, si tiene que
+    /// ver, la nómina) queda en una sola operación del mes elegido: conciliado por movimiento. Si alguno ya estaba en otra
+    /// operación, se juntan.
+    /// </summary>
+    Task<OperacionDelClienteDto> DeMovimientoAsync(Guid organizacionId, MovimientoSubidoDto input);
+
     /// <summary>Borra la operación; los documentos y los registros de efectivo y crédito se quedan.</summary>
     Task BorrarAsync(Guid organizacionId, Guid operacionId);
 }
@@ -217,4 +224,15 @@ public class GuardarPataDto
 
     /// <summary>A crédito: cuándo vence.</summary>
     public DateTime? Vence { get; set; }
+}
+
+/// <summary>Los documentos (ya subidos a la bóveda) de un movimiento, por pata. Los que no hay van en null.</summary>
+public class MovimientoSubidoDto
+{
+    public int Anio { get; set; }
+    public int Mes { get; set; }
+    public Guid? TransaccionDocumentoId { get; set; }
+    public Guid? FacturaDocumentoId { get; set; }
+    public Guid? ControlDocumentoId { get; set; }
+    public Guid? NominaDocumentoId { get; set; }
 }

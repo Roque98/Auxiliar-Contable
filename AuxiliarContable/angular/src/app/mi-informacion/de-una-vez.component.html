@@ -1,0 +1,98 @@
+<section class="sp-aviso" role="note">
+  <i class="bi bi-lightbulb" aria-hidden="true"></i>
+  <p><strong>De una vez: sube todo lo de un movimiento junto.</strong>
+    Elige el mes y el año, pica «Subir movimiento» y sube la transferencia, la factura, el control interno y, si tiene que ver, la nómina.
+    Al final pica «Ya subí todo»: queda conciliado por movimiento y clasificado en ese mes.</p>
+</section>
+
+<div class="sp-barra">
+  <label class="sp-campo">
+    <span>Mes</span>
+    <select class="ig-control" [ngModel]="mes()" (ngModelChange)="mes.set(+$event)" [disabled]="abierto()">
+      @for (m of meses; track m; let i = $index) {
+        <option [ngValue]="i + 1">{{ m }}</option>
+      }
+    </select>
+  </label>
+  <label class="sp-campo">
+    <span>Año</span>
+    <select class="ig-control" [ngModel]="anio()" (ngModelChange)="anio.set(+$event)" [disabled]="abierto()">
+      @for (a of anios; track a) {
+        <option [ngValue]="a">{{ a }}</option>
+      }
+    </select>
+  </label>
+  @if (!abierto()) {
+    <button type="button" class="ig-btn ig-btn-principal" (click)="empezar()" [disabled]="!clienteId()">
+      <i class="bi bi-plus-circle" aria-hidden="true"></i> Subir movimiento
+    </button>
+  }
+</div>
+
+@if (error(); as e) {
+  <div class="ig-alerta ig-alerta-error" role="alert">{{ e }}</div>
+}
+
+@if (!clienteId()) {
+  <p class="ig-ayuda">Elige un cliente arriba.</p>
+} @else if (abierto()) {
+  <p class="sp-nota">Movimiento de {{ nombreDelMes(mes()) }} de {{ anio() }}. Sube un archivo en cada casilla que tengas; la que no, déjala vacía.
+    La factura va al mes de su XML.</p>
+  <div class="sp-zonas">
+    @for (c of casillas; track c.clave) {
+      <div class="ig-panel sp-zona">
+        <h3><i [class]="'bi ' + c.icono" aria-hidden="true"></i> {{ c.titulo }}</h3>
+        <p class="sp-nota">{{ c.ayuda }}</p>
+        @if (subidos()[c.clave]; as s) {
+          <p class="sp-avance" role="status">
+            @switch (s.estado) {
+              @case ('subiendo') { <span class="ig-girando" aria-hidden="true"></span> Subiendo {{ s.nombre }}… }
+              @case ('ok') {
+                <i class="bi bi-check2-circle" aria-hidden="true"></i> {{ s.nombre }}
+                @if (s.yaEstaba) { · ya estaba en el sistema, no se duplica }
+              }
+              @case ('error') { <i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {{ s.nombre }}: {{ s.motivo }} }
+            }
+          </p>
+          @if (s.estado !== 'subiendo') {
+            <button type="button" class="ig-btn ig-btn-texto sp-boton" (click)="quitar(c)">
+              <i class="bi bi-x-circle" aria-hidden="true"></i> Quitar</button>
+          }
+        } @else {
+          <label class="ig-btn ig-btn-secundario sp-boton">
+            <i class="bi bi-upload" aria-hidden="true"></i> Subir {{ c.titulo.toLowerCase() }}
+            <input type="file" [accept]="c.acepta" (change)="subir($event, c)" hidden />
+          </label>
+        }
+      </div>
+    }
+  </div>
+  <div class="sp-barra">
+    <button type="button" class="ig-btn ig-btn-principal" (click)="terminar()" [disabled]="!hayAlgo() || subiendo() || amarrando()">
+      @if (amarrando()) { <span class="ig-girando" aria-hidden="true"></span> }
+      <i class="bi bi-check2-all" aria-hidden="true"></i> Ya subí todo
+    </button>
+    <button type="button" class="ig-btn ig-btn-texto" (click)="cancelar()" [disabled]="amarrando()">Cancelar</button>
+  </div>
+}
+
+@if (hechos().length) {
+  <section class="ig-panel sp-zona">
+    <h3><i class="bi bi-link-45deg" aria-hidden="true"></i> Conciliados en esta visita</h3>
+    <ul class="sp-hechos">
+      @for (o of hechos(); track o.id) {
+        <li>
+          <strong>{{ o.descripcion }}</strong>
+          @if (o.importe) { · {{ o.importe | currency: 'MXN' : 'symbol-narrow' }} }
+          @if (o.contraparte) { · {{ o.contraparte }} }
+          <span class="sp-nota"> · {{ o.fecha.substring(0, 10) }}</span>
+          @if (faltan(o); as f) {
+            @if (f.length) { <span class="sp-chip">Falta {{ f.join(', ') }}</span> } @else { <span class="sp-chip">Completo</span> }
+          }
+        </li>
+      }
+    </ul>
+    <p class="sp-nota">Los ves todos en la
+      <a routerLink="/mi-informacion/todo" [queryParams]="{ cliente: clienteId() }">Bitácora de conciliación</a>.</p>
+  </section>
+}
