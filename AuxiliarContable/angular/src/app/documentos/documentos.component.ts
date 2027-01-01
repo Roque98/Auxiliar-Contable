@@ -22,6 +22,7 @@ import {
   ResumenDelMesDto,
   TipoDeDocumento,
 } from './documentos.service';
+import { SELECTOR_DE_CLIENTE_ARRIBA } from '../mi-informacion/selector-de-cliente';
 
 interface Subida {
   nombre: string;
@@ -56,6 +57,8 @@ const POR_PAGINA = 20;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentosComponent implements OnInit {
+  /** Dentro de «Mi información» el selector de cliente está arriba, no aquí. */
+  readonly selectorArriba = inject(SELECTOR_DE_CLIENTE_ARRIBA, { optional: true }) ?? false;
   private readonly api = inject(DocumentosService);
   private readonly perfiles = inject(PerfilFiscalService);
   private readonly ruta = inject(ActivatedRoute);

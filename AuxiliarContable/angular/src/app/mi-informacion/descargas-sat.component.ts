@@ -6,6 +6,7 @@ import { MESES } from '../documentos/documentos.service';
 import { mensajeDeError } from '../invitaciones/invitaciones.service';
 import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
 import { DescargasDelCliente, DescargasService, PedidoDeDescarga, diasDelMes, estadoDeLaAutomatica } from './descargas.service';
+import { SELECTOR_DE_CLIENTE_ARRIBA } from './selector-de-cliente';
 
 /** 'portal' = Descargador SAT (el despacho entra al portal con la CIEC); 'automatica' = con la e.firma, sola. */
 export type ModoDeDescarga = 'portal' | 'automatica';
@@ -25,6 +26,8 @@ export type ModoDeDescarga = 'portal' | 'automatica';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DescargasSatComponent implements OnInit {
+  /** Dentro de «Mi información» el selector de cliente está arriba, no aquí. */
+  readonly selectorArriba = inject(SELECTOR_DE_CLIENTE_ARRIBA, { optional: true }) ?? false;
   private readonly servicio = inject(DescargasService);
   private readonly perfiles = inject(PerfilFiscalService);
   private readonly ruta = inject(ActivatedRoute);

@@ -5,7 +5,7 @@
     receptor tienen que ser exactos como en su Constancia de Situación Fiscal: lo más fácil es subirla.
   </p>
   @if (clientes(); as lista) {
-    @if (lista.length > 1) {
+    @if (lista.length > 1 && !selectorArriba) {
       <label class="fc-campo fc-campo-cliente">
         <span>Cliente</span>
         <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)" data-testid="cliente">

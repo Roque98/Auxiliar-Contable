@@ -10,6 +10,7 @@ import { MesaService } from '../mesa/mesa.service';
 import { ModoContador } from '../shared/modo-contador';
 import { OperacionesService } from './operaciones.service';
 import { MAX_POR_TIPO, Periodo, ZONAS_DEL_PERIODO, ZONA_AUTOMATICA, ZonaDelPeriodo, destinoDe, detectarZona, esBasura, mesDelPeriodo, textoDelPeriodo } from './periodo';
+import { SELECTOR_DE_CLIENTE_ARRIBA } from './selector-de-cliente';
 
 /** En modo contador caben más archivos por subida (un mes entero de un cliente). */
 const MAX_DEL_CONTADOR = 500;
@@ -39,6 +40,8 @@ interface Avance {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SubirPeriodoComponent implements OnInit {
+  /** Dentro de «Mi información» el selector de cliente está arriba, no aquí. */
+  readonly selectorArriba = inject(SELECTOR_DE_CLIENTE_ARRIBA, { optional: true }) ?? false;
   private readonly boveda = inject(DocumentosService);
   private readonly perfiles = inject(PerfilFiscalService);
   private readonly ruta = inject(ActivatedRoute);

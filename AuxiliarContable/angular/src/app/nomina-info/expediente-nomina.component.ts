@@ -10,6 +10,7 @@ import { BarraDeFiltrosComponent } from '../shared/filtros/barra-de-filtros.comp
 import { CambioDeFiltro, ColumnaDeFiltro } from '../shared/filtros/barra-de-filtros';
 import { FiltrosDeNomina, GENERAL, agrupar, filtrar } from './agrupar';
 import { DocumentoDeNominaDto, ExpedienteDeNominaDto, ExpedienteNominaService, MATERIAS, tituloDeMateria } from './expediente-nomina.service';
+import { SELECTOR_DE_CLIENTE_ARRIBA } from '../mi-informacion/selector-de-cliente';
 
 const SIN_FILTROS: FiltrosDeNomina = { texto: '', trabajadores: [], materias: [], periodos: [] };
 
@@ -26,6 +27,8 @@ const SIN_FILTROS: FiltrosDeNomina = { texto: '', trabajadores: [], materias: []
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ExpedienteNominaComponent implements OnInit {
+  /** Dentro de «Mi información» el selector de cliente está arriba, no aquí. */
+  readonly selectorArriba = inject(SELECTOR_DE_CLIENTE_ARRIBA, { optional: true }) ?? false;
   private readonly api = inject(ExpedienteNominaService);
   private readonly documentos = inject(DocumentosService);
   private readonly perfiles = inject(PerfilFiscalService);

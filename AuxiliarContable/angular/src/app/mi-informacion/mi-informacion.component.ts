@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { ModoContador } from '../shared/modo-contador';
+import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-fiscal.service';
+import { SELECTOR_DE_CLIENTE_ARRIBA } from './selector-de-cliente';
 
 interface Pestana {
   ruta: string;
@@ -24,7 +27,9 @@ interface Pestana {
 @Component({
   selector: 'app-mi-informacion',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [FormsModule, RouterLink, RouterLinkActive, RouterOutlet],
+  // Las pestañas esconden su propio selector de cliente: está arriba, uno solo para todas.
+  providers: [{ provide: SELECTOR_DE_CLIENTE_ARRIBA, useValue: true }],
   templateUrl: './mi-informacion.component.html',
   styleUrls: ['./mi-informacion.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,6 +37,22 @@ interface Pestana {
 export class MiInformacionComponent {
   private readonly router = inject(Router);
   readonly modo = inject(ModoContador);
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly perfiles = inject(PerfilFiscalService);
+
+  /** Los clientes que ve quien entra (el de prueba y los del despacho); el selector sale si son dos o más. */
+  readonly clientes = signal<ClienteVisibleDto[] | null>(null);
+
+  /** El cliente elegido viaja en ?cliente=; al cambiarlo, la pestaña se vuelve a abrir con él. */
+  readonly clienteId = toSignal(this.ruta.queryParamMap.pipe(map(q => q.get('cliente'))), { initialValue: null as string | null });
+
+  constructor() {
+    this.perfiles.clientes().subscribe({ next: lista => this.clientes.set(lista), error: () => this.clientes.set([]) });
+  }
+
+  elegirCliente(id: string | null): void {
+    void this.router.navigate([], { relativeTo: this.ruta.firstChild ?? this.ruta, queryParams: { cliente: id }, queryParamsHandling: 'merge' });
+  }
 
   readonly pestanas: Pestana[] = [
     {

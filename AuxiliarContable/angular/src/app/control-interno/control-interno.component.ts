@@ -14,6 +14,7 @@ import {
   TIPOS_DE_EVIDENCIA,
   TipoDeEvidencia,
 } from './control-interno.service';
+import { SELECTOR_DE_CLIENTE_ARRIBA } from '../mi-informacion/selector-de-cliente';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -36,6 +37,8 @@ function idDe(o: OperacionDto): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ControlInternoComponent implements OnInit {
+  /** Dentro de «Mi información» el selector de cliente está arriba, no aquí. */
+  readonly selectorArriba = inject(SELECTOR_DE_CLIENTE_ARRIBA, { optional: true }) ?? false;
   private readonly api = inject(ControlInternoService);
   private readonly documentos = inject(DocumentosService);
   private readonly perfiles = inject(PerfilFiscalService);

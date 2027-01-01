@@ -27,6 +27,7 @@ import {
 } from './facturar.service';
 import { OperacionDto, OperacionesService } from '../mi-informacion/operaciones.service';
 import { PatasComponent } from '../mi-informacion/patas.component';
+import { SELECTOR_DE_CLIENTE_ARRIBA } from '../mi-informacion/selector-de-cliente';
 
 const ESTADOS: Record<EstadoDeSolicitud, { texto: string; clase: string }> = {
   [EstadoDeSolicitud.Pendiente]: { texto: 'Pendiente', clase: 'ig-etiqueta-alerta' },
@@ -53,6 +54,8 @@ function redondea(n: number): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FacturarComponent implements OnInit {
+  /** Dentro de «Mi información» el selector de cliente está arriba, no aquí. */
+  readonly selectorArriba = inject(SELECTOR_DE_CLIENTE_ARRIBA, { optional: true }) ?? false;
   private readonly api = inject(FacturarService);
   private readonly documentos = inject(DocumentosService);
   private readonly perfiles = inject(PerfilFiscalService);
