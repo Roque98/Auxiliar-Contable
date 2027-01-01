@@ -16,7 +16,7 @@
 
 <nav class="mi-pestanas" aria-label="Mi información">
   @for (p of pestanas; track p.ruta) {
-    <a class="mi-pestana" [routerLink]="p.ruta" routerLinkActive="mi-activa" queryParamsHandling="preserve" #rla="routerLinkActive" [attr.aria-current]="rla.isActive ? 'page' : null">
+    <a class="mi-pestana" [routerLink]="p.entrada ?? p.ruta" [class.mi-activa]="seccionActual() === p.ruta" queryParamsHandling="preserve" [attr.aria-current]="seccionActual() === p.ruta ? 'page' : null">
       <i [class]="'bi ' + p.icono" aria-hidden="true"></i> {{ nombreDe(p) }}
     </a>
   }
@@ -25,9 +25,21 @@
 @if (formas().length) {
   <nav class="mi-formas" aria-label="Forma de darla">
     @for (f of formas(); track f.ruta) {
-      <a class="mi-forma" [routerLink]="f.ruta" routerLinkActive="mi-forma-activa" [routerLinkActiveOptions]="{ exact: true }" queryParamsHandling="preserve">{{ f.nombre }}</a>
+      <a class="mi-forma" [class.mi-forma-aparte]="f.aparte" [routerLink]="f.ruta" routerLinkActive="mi-forma-activa" [routerLinkActiveOptions]="{ exact: true }" queryParamsHandling="preserve" [attr.title]="f.detalle ?? null">{{ f.nombre }}</a>
     }
   </nav>
+  @if (pestanaActual()?.explicacion; as explicacion) {
+    <details class="mi-explica" open>
+      <summary><i class="bi bi-question-circle" aria-hidden="true"></i> <strong>¿Cuál uso?</strong> {{ explicacion }}</summary>
+      <dl>
+        @for (f of formas(); track f.ruta) {
+          @if (f.detalle) {
+            <div [class.mi-explica-aparte]="f.aparte"><dt>{{ f.nombre }}</dt><dd>{{ f.detalle }}</dd></div>
+          }
+        }
+      </dl>
+    </details>
+  }
 }
 
 <router-outlet />

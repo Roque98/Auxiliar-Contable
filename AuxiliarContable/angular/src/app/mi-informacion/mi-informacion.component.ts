@@ -9,7 +9,11 @@ interface Pestana {
   nombre: string;
   icono: string;
   /** Las formas de dar esa información (sub-pestañas). */
-  formas: { ruta: string; nombre: string }[];
+  formas: { ruta: string; nombre: string; detalle?: string; aparte?: boolean }[];
+  /** A dónde lleva la pestaña (la primera forma), si no es su ruta. */
+  entrada?: string;
+  /** Texto que explica en qué se parecen y en qué se distinguen las formas. */
+  explicacion?: string;
 }
 
 /**
@@ -31,13 +35,14 @@ export class MiInformacionComponent {
 
   readonly pestanas: Pestana[] = [
     {
-      ruta: 'facturas', nombre: 'Facturas', icono: 'bi-receipt',
+      ruta: 'facturas', nombre: 'Facturas', icono: 'bi-receipt', entrada: 'facturas/automatica',
       formas: [
-        { ruta: 'facturas', nombre: 'Subir XML o PDF · Mis facturas' },
-        { ruta: 'facturas/pedir', nombre: 'Pedir factura' },
-        { ruta: 'facturas/descargador', nombre: 'Descargador SAT' },
-        { ruta: 'facturas/automatica', nombre: 'Descarga automática' },
+        { ruta: 'facturas/automatica', nombre: '1 · Descarga automática', detalle: 'El sistema las baja solo del SAT con la e.firma que guardaste en Contraseñas. Tú no haces nada.' },
+        { ruta: 'facturas/descargador', nombre: '2 · Descargador SAT', detalle: 'Nos dices qué bajar (mes o días, emitidas o recibidas) y con tu contraseña del SAT el despacho entra al portal y las baja por ti.' },
+        { ruta: 'facturas', nombre: '3 · Subir XML o PDF · Mis facturas', detalle: 'Tú las subes desde tu celular o tu computadora. Aquí también ves todas tus facturas.' },
+        { ruta: 'facturas/pedir', nombre: 'Pedir factura', detalle: 'Esto es otra cosa: le pides al despacho que haga la factura por ti, sea una que emites (lo que vendes) o una que recibes (lo que compras).', aparte: true },
       ],
+      explicacion: 'Las tres primeras son tres formas diferentes de hacer lo mismo: que tus facturas emitidas y recibidas lleguen al sistema. Lo que cambia es quién las trae. Si una factura llega por más de un camino, se reconoce por su folio fiscal y no se cuenta dos veces.',
     },
     {
       ruta: 'dinero', nombre: 'Dinero', icono: 'bi-bank',
@@ -74,6 +79,14 @@ export class MiInformacionComponent {
   );
 
   formas(): Pestana['formas'] {
-    return this.pestanas.find(p => p.ruta === this.seccion())?.formas ?? [];
+    return this.pestanaActual()?.formas ?? [];
+  }
+
+  seccionActual(): string {
+    return this.seccion();
+  }
+
+  pestanaActual(): Pestana | undefined {
+    return this.pestanas.find(p => p.ruta === this.seccion());
   }
 }
