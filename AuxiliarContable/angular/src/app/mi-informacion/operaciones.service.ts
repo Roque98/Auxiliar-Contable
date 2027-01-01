@@ -108,6 +108,16 @@ export interface GuardarOperacionDto {
   nomina?: GuardarPataDto | null;
 }
 
+/** Los documentos (ya subidos) de un movimiento, por pata; lo que no hay va en null. */
+export interface MovimientoSubidoDto {
+  anio: number;
+  mes: number;
+  transaccionDocumentoId: string | null;
+  facturaDocumentoId: string | null;
+  controlDocumentoId: string | null;
+  nominaDocumentoId: string | null;
+}
+
 /** Lo que se contesta con un toque cuando una pata no existe. */
 export const MOTIVOS = {
   factura: ['No se facturó', 'No cuento con ella'],
@@ -150,6 +160,12 @@ export class OperacionesService {
   juntar(organizacionId: string, operacionId: string, conOperacionId: string): Observable<OperacionDto> {
     return this.rest.request<void, OperacionDto>(
       { method: 'POST', url: `${this.base}/juntar`, params: { organizacionId, operacionId, conOperacionId } }, this.opciones);
+  }
+
+  /** «De una vez»: lo subido de UN movimiento queda en una sola operación del mes. */
+  deMovimiento(organizacionId: string, m: MovimientoSubidoDto): Observable<OperacionDto> {
+    return this.rest.request<MovimientoSubidoDto, OperacionDto>(
+      { method: 'POST', url: `${this.base}/de-movimiento/${organizacionId}`, body: m }, this.opciones);
   }
 
   borrar(organizacionId: string, operacionId: string): Observable<void> {

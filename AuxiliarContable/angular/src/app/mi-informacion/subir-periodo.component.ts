@@ -9,6 +9,7 @@ import { ClienteVisibleDto, PerfilFiscalService } from '../perfil-fiscal/perfil-
 import { MesaService } from '../mesa/mesa.service';
 import { ModoContador } from '../shared/modo-contador';
 import { OperacionesService } from './operaciones.service';
+import { DeUnaVezComponent } from './de-una-vez.component';
 import { MAX_POR_TIPO, Periodo, ZONAS_DEL_PERIODO, ZONA_AUTOMATICA, ZonaDelPeriodo, destinoDe, detectarZona, esBasura, mesDelPeriodo, textoDelPeriodo } from './periodo';
 import { SELECTOR_DE_CLIENTE_ARRIBA } from './selector-de-cliente';
 
@@ -34,7 +35,7 @@ interface Avance {
 @Component({
   selector: 'app-subir-periodo',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DeUnaVezComponent],
   templateUrl: './subir-periodo.component.html',
   styleUrls: ['./subir-periodo.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -171,7 +172,7 @@ export class SubirPeriodoComponent implements OnInit {
     }
     const partes = [`${operaciones} operación(es) relacionada(s)`];
     if (meses.size) partes.push(`${amarradas} movimiento(s) del banco amarrado(s)`);
-    return `Listo: ${partes.join(' · ')}. Revisa lo que quedó pendiente en «Todo».`;
+    return `Listo: ${partes.join(' · ')}. Revisa lo que quedó pendiente en la «Bitácora de conciliación».`;
   }
 
   nombreDelMes(m: number): string {

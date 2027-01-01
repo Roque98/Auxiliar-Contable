@@ -170,7 +170,7 @@
       @if (porAmarrar().length) {
         <div class="dc-amarrar" data-testid="por-amarrar">
           <h3>Amarra lo que subiste</h3>
-          <p class="dc-nota">Para cada una dinos su factura, cómo se pagó y su ticket o nota. Lo que no tengas, dilo; lo que no sepas ahorita, déjalo: queda en gris en «Todo».</p>
+          <p class="dc-nota">Para cada una dinos su factura, cómo se pagó y su ticket o nota. Lo que no tengas, dilo; lo que no sepas ahorita, déjalo: queda en gris en la «Bitácora de conciliación».</p>
           @for (o of porAmarrar(); track o.id) {
             <div class="dc-operacion">
               @if (zona === 'control' && o.controlInterno.documentoId) {

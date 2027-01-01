@@ -80,8 +80,8 @@ export class MiInformacionComponent {
       ],
     },
     { ruta: 'nomina', nombre: 'Nómina', icono: 'bi-people', formas: [] },
-    { ruta: 'todo', nombre: 'Todo', icono: 'bi-diagram-3', formas: [] },
-    { ruta: 'periodo', nombre: 'Subir varios días', icono: 'bi-calendar-week', formas: [] },
+    { ruta: 'todo', nombre: 'Bitácora de conciliación', icono: 'bi-diagram-3', formas: [] },
+    { ruta: 'periodo', nombre: 'De una vez', icono: 'bi-calendar-week', formas: [] },
   ];
 
   /** En modo contador la subida de golpe se llama «Carga del contador». */

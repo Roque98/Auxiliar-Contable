@@ -165,7 +165,7 @@ public class OperacionesAppService : AuxiliarContableAppService, IOperacionesApp
         var documento = await DocumentoDelClienteAsync(organizacionId, documentoId);
         var operacion = await _registro.DeDocumentoAsync(organizacionId, documento, await _registro.RfcAsync(organizacionId))
                         ?? throw new UserFriendlyException(
-                            "Un estado de cuenta trae muchos movimientos: cada uno se amarra en «Mi información → Todo» después de conciliar el mes.");
+                            "Un estado de cuenta trae muchos movimientos: cada uno se amarra en «Mi información › Bitácora de conciliación» después de conciliar el mes.");
         return (await DescribirAsync([operacion]))[0];
     }
 
@@ -232,6 +232,74 @@ public class OperacionesAppService : AuxiliarContableAppService, IOperacionesApp
         await _periodos.ExigirAbiertoAsync(organizacionId, otra.Fecha);
         await _registro.JuntarEnAsync(o, otra);
         return (await DescribirAsync([o]))[0];
+    }
+
+    public async Task<OperacionDelClienteDto> DeMovimientoAsync(Guid organizacionId, MovimientoSubidoDto input)
+    {
+        await _autorizador.ExigirAsync(organizacionId, AccionEnOrganizacion.Subir);
+        if (input.Anio < 2000 || input.Mes is < 1 or > 12)
+        {
+            throw new UserFriendlyException("Elige el mes y el año del movimiento.");
+        }
+
+        var delMes = new DateTime(input.Anio, input.Mes, 1);
+        await _periodos.ExigirAbiertoAsync(organizacionId, delMes);
+        // La factura primero: de ella salen la descripción, el importe, la contraparte y si es venta o compra.
+        var patas = new (PataDeOperacion Pata, Guid? Id)[]
+        {
+            (PataDeOperacion.Factura, input.FacturaDocumentoId),
+            (PataDeOperacion.Transaccion, input.TransaccionDocumentoId),
+            (PataDeOperacion.ControlInterno, input.ControlDocumentoId),
+            (PataDeOperacion.Nomina, input.NominaDocumentoId),
+        }.Where(x => x.Id != null).ToList();
+        if (patas.Count == 0)
+        {
+            throw new UserFriendlyException("Sube al menos un archivo del movimiento.");
+        }
+
+        var rfc = await _registro.RfcAsync(organizacionId);
+        Operacion? o = null;
+        foreach (var (pata, id) in patas)
+        {
+            var d = await DocumentoDelClienteAsync(organizacionId, id!.Value);
+            if (pata == PataDeOperacion.Nomina)
+            {
+                if (o == null)
+                {
+                    o = new Operacion(GuidGenerator.Create(), organizacionId);
+                    o.Describir(d.FechaDelDocumento ?? delMes, SentidoDeOperacion.Salida, null, "Movimiento de nómina", null);
+                    await _operaciones.InsertAsync(o, autoSave: true);
+                }
+
+                if (o.NominaDocumentoId != d.Id)
+                {
+                    if (o.NominaEstado == EstadoDePata.Ligada)
+                    {
+                        throw new UserFriendlyException("Esa operación ya tiene otro documento de nómina.");
+                    }
+
+                    o.LigarNomina(d.Id);
+                    await _operaciones.UpdateAsync(o, autoSave: true);
+                }
+
+                continue;
+            }
+
+            var suya = await _registro.DeDocumentoAsync(organizacionId, d, rfc)
+                       ?? throw new UserFriendlyException(pata == PataDeOperacion.Transaccion
+                           ? "En la transferencia va el comprobante de ese pago (captura o PDF), no el estado de cuenta entero."
+                           : $"«{d.NombreOriginal}» no se puede amarrar a un movimiento.");
+            if (o == null)
+            {
+                o = suya;
+            }
+            else if (suya.Id != o.Id)
+            {
+                await _registro.JuntarEnAsync(o, suya);
+            }
+        }
+
+        return (await DescribirAsync([o!]))[0];
     }
 
     public async Task BorrarAsync(Guid organizacionId, Guid operacionId)

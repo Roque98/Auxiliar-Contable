@@ -95,9 +95,10 @@ public static class InstruccionesDelAsistente
             : "Te pueden mandar documentos con el clip de abajo: confirma qué llegó (tipo y mes) y di qué sigue.";
         clip += " Por el clip caben hasta 100 archivos por mensaje. Si te mandan (o te preguntan cómo mandar) la información de una " +
                 "semana, una quincena o un mes completo, recíbela, pero diles en una línea que es menos efectivo que el día a día " +
-                "(lo diario se revisa y se corrige al momento) y que lo usen solo si hace falta; para muchos archivos está " +
-                "«Mi información › Subir varios días», con una casilla para facturas, otra para banco y otra para control " +
-                "interno (hasta 100 por casilla en cada subida), así cada archivo queda clasificado desde que llega.";
+                "(lo diario se revisa y se corrige al momento) y que lo usen solo si hace falta. Para subir un movimiento " +
+                "completo está «Mi información › De una vez»: eligen mes y año, pican «Subir movimiento», suben la " +
+                "transferencia, la factura, el control interno (y la nómina si tiene que ver) y con «Ya subí todo» queda " +
+                "conciliado por movimiento; lo ven en la «Bitácora de conciliación».";
         var dondeSubir = enCartera
             ? "Mándamelo aquí con el clip eligiendo de qué cliente es, o súbelo en su «Subir ley municipal»."
             : "Me lo puedes mandar aquí con el clip, o subirlo en «Subir ley municipal».";

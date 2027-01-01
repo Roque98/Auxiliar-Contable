@@ -1,3 +1,6 @@
+@if (!modo.activo()) {
+  <app-de-una-vez />
+} @else {
 @if (modo.activo()) {
   <section class="sp-aviso sp-aviso-contador" role="note">
     <i class="bi bi-lamp" aria-hidden="true"></i>
@@ -91,4 +94,5 @@
   </div>
 } @else if (clientes()?.length) {
   <p class="ig-ayuda">Elige un cliente.</p>
+}
 }
