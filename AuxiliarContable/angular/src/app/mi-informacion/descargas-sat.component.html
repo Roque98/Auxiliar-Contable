@@ -1,0 +1,217 @@
+@if (modo === 'portal') {
+  <section class="ds-aviso" role="note">
+    <i class="bi bi-globe2" aria-hidden="true"></i>
+    <p><strong>Descargador SAT.</strong> Dinos qué bajar (el mes o unos días, emitidas o recibidas) y tu RFC con tu contraseña del SAT.
+      El despacho entra al portal del SAT y las baja por ti. La contraseña se guarda cifrada en «Datos y accesos › Contraseñas».</p>
+  </section>
+} @else {
+  <section class="ds-aviso ds-aviso-auto" role="note">
+    <i class="bi bi-lightning-charge" aria-hidden="true"></i>
+    <p><strong>Descarga automática.</strong> No te pedimos nada: usamos la e.firma que guardaste en
+      <a routerLink="/credenciales" [queryParams]="{ cliente: clienteId() }">Datos y accesos › Contraseñas</a>
+      y se piden al servicio oficial del SAT. Entran solas en unos minutos (a veces horas).</p>
+  </section>
+}
+
+@if (error(); as e) {
+  <p class="ig-alerta ig-alerta-error" role="alert">{{ e }}</p>
+}
+
+@if (clientes(); as lista) {
+  @if (lista.length > 1) {
+    <label class="ds-campo">
+      <span>Cliente</span>
+      <select class="ig-control" [ngModel]="clienteId()" (ngModelChange)="elegir($event)">
+        <option [ngValue]="null" disabled>Elige un cliente…</option>
+        @for (c of lista; track c.id) {
+          <option [ngValue]="c.id">{{ c.nombre }}</option>
+        }
+      </select>
+    </label>
+  }
+}
+
+@if (clienteId()) {
+  <form class="ig-panel ds-forma" (ngSubmit)="mandar()">
+    <h3>¿Qué bajamos?</h3>
+    <div class="ds-fila">
+      <label class="ds-campo">
+        <span>Año</span>
+        <select class="ig-control" name="anio" [ngModel]="anio()" (ngModelChange)="ponerAnio($event)">
+          @for (a of anios; track a) {
+            <option [ngValue]="a">{{ a }}</option>
+          }
+        </select>
+      </label>
+      <label class="ds-campo">
+        <span>Mes</span>
+        <select class="ig-control" name="mes" [ngModel]="mes()" (ngModelChange)="ponerMes($event)">
+          @for (m of meses; track m; let i = $index) {
+            <option [ngValue]="i + 1">{{ m }}</option>
+          }
+        </select>
+      </label>
+      <label class="ds-casilla">
+        <input type="checkbox" name="porDias" [ngModel]="porDias()" (ngModelChange)="porDias.set($event)" /> Solo unos días
+      </label>
+      @if (porDias()) {
+        <label class="ds-campo">
+          <span>Del día</span>
+          <select class="ig-control" name="diaDesde" [ngModel]="diaDesde()" (ngModelChange)="diaDesde.set(+$event)">
+            @for (d of dias(); track d) {
+              <option [ngValue]="d">{{ d }}</option>
+            }
+          </select>
+        </label>
+        <label class="ds-campo">
+          <span>Al día</span>
+          <select class="ig-control" name="diaHasta" [ngModel]="diaHasta()" (ngModelChange)="diaHasta.set(+$event)">
+            @for (d of dias(); track d) {
+              <option [ngValue]="d">{{ d }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+    <div class="ds-fila">
+      <label class="ds-casilla">
+        <input type="checkbox" name="emitidas" [ngModel]="emitidas()" (ngModelChange)="emitidas.set($event)" /> Emitidas (las que tú hiciste)
+      </label>
+      <label class="ds-casilla">
+        <input type="checkbox" name="recibidas" [ngModel]="recibidas()" (ngModelChange)="recibidas.set($event)" /> Recibidas (las que te hicieron)
+      </label>
+    </div>
+
+    @if (modo === 'portal') {
+      @if (datos()?.tieneCiec && !cambiarContrasena()) {
+        <p class="ds-nota"><i class="bi bi-shield-lock" aria-hidden="true"></i>
+          Tu contraseña del SAT ya está guardada (RFC {{ datos()?.rfcDeLaCiec }}).
+          <button type="button" class="ig-btn ig-btn-texto ig-btn-chico" (click)="cambiarContrasena.set(true)">Cambiarla</button></p>
+      } @else {
+        <h3>Tus datos para entrar al SAT</h3>
+        <div class="ds-fila">
+          <label class="ds-campo">
+            <span>RFC</span>
+            <input class="ig-control" name="rfc" autocomplete="off" maxlength="13" [ngModel]="rfc()" (ngModelChange)="rfc.set($event)" />
+          </label>
+          <label class="ds-campo">
+            <span>Contraseña del SAT (CIEC)</span>
+            <input class="ig-control" type="password" name="contrasena" autocomplete="new-password" [ngModel]="contrasena()" (ngModelChange)="contrasena.set($event)" />
+          </label>
+        </div>
+        <label class="ds-casilla">
+          <input type="checkbox" name="consentimiento" [ngModel]="consentimiento()" (ngModelChange)="consentimiento.set($event)" />
+          Autorizo al despacho a guardar mi contraseña del SAT y usarla para bajar mis facturas.
+        </label>
+      }
+      <label class="ds-campo">
+        <span>Nota para el despacho (opcional)</span>
+        <input class="ig-control" name="nota" maxlength="300" [ngModel]="nota()" (ngModelChange)="nota.set($event)" placeholder="Ej.: me faltan las de la gasolinera" />
+      </label>
+    } @else if (datos() && !datos()!.automaticaDisponible) {
+      <p class="ig-alerta ig-alerta-aviso" role="note">{{ datos()!.problemaDeLaAutomatica }}
+        <a routerLink="/credenciales" [queryParams]="{ cliente: clienteId() }">Ir a Contraseñas</a></p>
+    }
+
+    <div class="ds-fila">
+      <button type="submit" class="ig-btn ig-btn-principal"
+        [disabled]="!!falta() || trabajando() || (modo === 'automatica' && !datos()?.automaticaDisponible)">
+        @if (trabajando()) { <span class="ig-girando" aria-hidden="true"></span> }
+        <i class="bi bi-cloud-download" aria-hidden="true"></i>
+        {{ modo === 'portal' ? 'Pedir al despacho que las baje' : 'Bajarlas ahora' }}
+      </button>
+      @if (falta(); as f) {
+        <span class="ds-nota">{{ f }}</span>
+      }
+    </div>
+  </form>
+
+  @if (datos()?.aviso; as a) {
+    <p class="ig-alerta ig-alerta-exito" role="status">{{ a }}</p>
+  }
+
+  @if (datos(); as d) {
+    <section class="ig-panel">
+      <h3>Lo que ya está en el sistema de {{ d.anio }}</h3>
+      <p class="ds-nota">Cuentan todas: las que subiste, las que bajó el despacho y las que llegaron solas del SAT.
+        Si una factura vuelve a llegar por otro camino, se reconoce por su folio fiscal y no se toma como nueva.
+        Para verlas una por una, abre <a routerLink="/mi-informacion/facturas" [queryParams]="{ cliente: clienteId() }">Mis facturas</a>.</p>
+      <div class="ig-tabla-caja">
+        <table class="ig-tabla ds-tabla">
+          <thead>
+            <tr><th scope="col">Mes</th><th scope="col">Emitidas</th><th scope="col">Recibidas</th><th scope="col">Por leer</th><th scope="col">Canceladas</th><th scope="col">Entró la última</th></tr>
+          </thead>
+          <tbody>
+            @for (m of d.meses; track m.mes) {
+              <tr [class.ds-vacio]="!m.emitidas && !m.recibidas && !m.sinLeer">
+                <th scope="row">{{ nombreDelMes(m.mes) }}</th>
+                <td>{{ m.emitidas }}</td>
+                <td>{{ m.recibidas }}</td>
+                <td>{{ m.sinLeer || '' }}</td>
+                <td>{{ m.canceladas || '' }}</td>
+                <td>{{ m.ultimaUtc ? (m.ultimaUtc | date: 'd MMM, HH:mm') : '—' }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr><th scope="row">Total</th><td>{{ totales().emitidas }}</td><td>{{ totales().recibidas }}</td><td>{{ totales().sinLeer || '' }}</td><td></td><td></td></tr>
+          </tfoot>
+        </table>
+      </div>
+      @if (totales().sinLeer) {
+        <p class="ds-nota">«Por leer»: ya están guardadas, pero todavía no se lee si son emitidas o recibidas (se hace solo en unos minutos).</p>
+      }
+    </section>
+
+    @if (modo === 'portal') {
+      <section class="ig-panel">
+        <h3>Lo que le has pedido al despacho</h3>
+        @if (!d.pedidos.length) {
+          <p class="ds-nota">Todavía nada.</p>
+        } @else {
+          <ul class="ds-lista">
+            @for (p of d.pedidos; track p.id) {
+              <li>
+                <span class="ds-chip" [attr.data-estado]="p.estado">{{ p.estado === 'Pendiente' ? 'Por bajar' : p.estado === 'Atendida' ? 'Ya se bajaron' : 'No se pudo' }}</span>
+                <span>{{ p.texto }}</span>
+                <small class="ds-nota">Pedido el {{ p.creadoUtc | date: 'd MMM y, HH:mm' }}@if (p.respuesta) { · {{ p.respuesta }} }</small>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    } @else {
+      <section class="ig-panel">
+        <div class="ds-fila ds-entre">
+          <h3>Tus descargas automáticas</h3>
+          @if (d.automaticaDisponible) {
+            <button type="button" class="ig-btn ig-btn-secundario ig-btn-chico" (click)="revisar()" [disabled]="trabajando()">
+              <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Revisar ahora con el SAT</button>
+          }
+        </div>
+        @if (!d.automaticas.length) {
+          <p class="ds-nota">Todavía ninguna.</p>
+        } @else {
+          <div class="ig-tabla-caja">
+            <table class="ig-tabla ds-tabla">
+              <thead>
+                <tr><th scope="col">Qué</th><th scope="col">Fechas</th><th scope="col">Cómo va</th><th scope="col">Nuevas</th><th scope="col">Ya estaban</th></tr>
+              </thead>
+              <tbody>
+                @for (a of d.automaticas; track a.id) {
+                  <tr>
+                    <td>{{ a.emitidas ? 'Emitidas' : 'Recibidas' }}@if (a.automatica) { <small class="ds-nota">(cierre de mes)</small> }</td>
+                    <td>{{ a.desde | date: 'd MMM' }} – {{ a.hasta | date: 'd MMM y' }}</td>
+                    <td>{{ estadoDeLaAutomatica(a) }}@if (a.estado === 'Rechazada' && a.mensaje) { <small class="ds-nota">{{ a.mensaje }}</small> }</td>
+                    <td>{{ a.nuevas }}</td>
+                    <td>{{ a.repetidas }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+}

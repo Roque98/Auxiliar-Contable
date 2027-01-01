@@ -26,6 +26,9 @@ public enum TipoDeSolicitud
 
     Documento = 1,
     Aclaracion = 2,
+
+    /// <summary>Bajar facturas del portal del SAT (Descargador SAT de «Mi información»).</summary>
+    DescargaDelSat = 3,
 }
 
 public enum EstadoDeSolicitud

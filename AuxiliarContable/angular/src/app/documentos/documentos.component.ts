@@ -322,7 +322,7 @@ export class DocumentosComponent implements OnInit {
             resolver({
               nombre: archivos[i].name,
               estado: r.aviso ? 'aviso' : r.esDuplicado ? 'duplicado' : 'ok',
-              mensaje: r.aviso ?? (r.esDuplicado ? 'Ya estaba en la bóveda.' : undefined),
+              mensaje: r.aviso ?? (r.esDuplicado ? 'Ya estaba en el sistema (mismo archivo o mismo folio fiscal): no se tomó como nueva.' : undefined),
               revisar: r.documento.tipo === TipoDeDocumento.EstadoDeCuenta ? r.documento.id : undefined,
             });
           },

@@ -74,6 +74,8 @@ export const APP_ROUTES: Routes = [
         data: { zona: 'facturas' },
       },
       { path: 'facturas/pedir', loadComponent: () => import('./facturar/facturar.component').then(c => c.FacturarComponent) },
+      { path: 'facturas/descargador', loadComponent: () => import('./mi-informacion/descargas-sat.component').then(c => c.DescargasSatComponent), data: { modo: 'portal' } },
+      { path: 'facturas/automatica', loadComponent: () => import('./mi-informacion/descargas-sat.component').then(c => c.DescargasSatComponent), data: { modo: 'automatica' } },
       {
         path: 'dinero',
         loadComponent: () => import('./documentos/documentos.component').then(c => c.DocumentosComponent),

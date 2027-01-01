@@ -1,0 +1,24 @@
+/* Descargador SAT y descarga automática: primero el teléfono; los campos se acomodan en renglones. */
+:host { display: flex; flex-direction: column; gap: var(--ig-esp-3); }
+.ds-aviso { display: flex; gap: var(--ig-esp-2); align-items: flex-start; padding: var(--ig-esp-3); border-radius: var(--ig-radio-md);
+  background: var(--ig-acento-suave); color: var(--ig-acento-texto); }
+.ds-aviso p { margin: 0; font-size: var(--ig-texto-md); max-width: 80ch; }
+.ds-aviso i { font-size: 1.2rem; }
+.ds-aviso-auto { background: var(--ig-alerta-suave); color: var(--ig-alerta-texto); }
+.ds-forma, .ig-panel { display: flex; flex-direction: column; gap: var(--ig-esp-3); }
+h3 { margin: 0; font-size: var(--ig-titulo-3); font-weight: var(--ig-peso-semi); }
+.ds-fila { display: flex; flex-wrap: wrap; gap: var(--ig-esp-3); align-items: flex-end; }
+.ds-entre { justify-content: space-between; align-items: center; }
+.ds-campo { display: flex; flex-direction: column; gap: var(--ig-esp-1); font-size: var(--ig-texto-sm); min-width: 0; }
+.ds-casilla { display: inline-flex; gap: var(--ig-esp-1); align-items: center; font-size: var(--ig-texto-sm); }
+.ds-nota { margin: 0; color: var(--ig-texto-secundario); font-size: var(--ig-texto-sm); max-width: 80ch; }
+.ds-tabla td, .ds-tabla tfoot td { text-align: right; font-variant-numeric: tabular-nums; }
+.ds-tabla td:first-child, .ds-tabla td:nth-child(2):not(:last-child) { text-align: left; }
+.ds-vacio { color: var(--ig-texto-secundario); }
+.ds-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ig-esp-2); }
+.ds-lista li { display: flex; flex-wrap: wrap; gap: var(--ig-esp-1) var(--ig-esp-2); align-items: baseline; }
+.ds-lista small { flex-basis: 100%; }
+.ds-chip { font-size: var(--ig-texto-xs); padding: .1rem .5rem; border-radius: var(--ig-radio-pastilla);
+  background: var(--ig-gris-fondo); color: var(--ig-tinta-suave); }
+.ds-chip[data-estado='Atendida'] { background: var(--ig-exito-suave, #e3f4e8); color: var(--ig-exito-texto, #1d6b3a); }
+.ds-chip[data-estado='Rechazada'] { background: var(--ig-error-suave, #fbe4e4); color: var(--ig-error-texto); }
