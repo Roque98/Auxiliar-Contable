@@ -55,6 +55,7 @@ export class MiInformacionComponent {
   }
 
   readonly pestanas: Pestana[] = [
+    { ruta: 'periodo', nombre: 'De una vez', icono: 'bi-calendar-week', formas: [] },
     {
       ruta: 'facturas', nombre: 'Facturas', icono: 'bi-receipt', entrada: 'facturas/automatica',
       formas: [
@@ -81,7 +82,6 @@ export class MiInformacionComponent {
     },
     { ruta: 'nomina', nombre: 'Nómina', icono: 'bi-people', formas: [] },
     { ruta: 'todo', nombre: 'Bitácora de conciliación', icono: 'bi-diagram-3', formas: [] },
-    { ruta: 'periodo', nombre: 'De una vez', icono: 'bi-calendar-week', formas: [] },
   ];
 
   /** En modo contador la subida de golpe se llama «Carga del contador». */

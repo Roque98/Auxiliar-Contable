@@ -67,7 +67,7 @@ export const APP_ROUTES: Routes = [
     loadComponent: () => import('./mi-informacion/mi-informacion.component').then(c => c.MiInformacionComponent),
     canActivate: [authGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'facturas/automatica' },
+      { path: '', pathMatch: 'full', redirectTo: 'periodo' },
       {
         path: 'facturas',
         loadComponent: () => import('./documentos/documentos.component').then(c => c.DocumentosComponent),
